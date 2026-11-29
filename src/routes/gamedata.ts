@@ -3,8 +3,12 @@ import type { HonoEnv } from "../lib/types"
 import { getActiveChannel, isPTUChannel, resolveTable } from "../lib/ptu";
 import { cachedJson, cacheSlug } from "../lib/cache"
 import { buyPriceSQL, sellPriceSQL } from "../lib/pricing-sql"
+import { lootRenderJoin, renderCols, withRender, type RenderCols } from "../lib/renders"
 import { resolvePOISlug } from "../lib/poi"
 import { getPOIDetail, getPOIChildren } from "../db/queries"
+
+/** Render columns for mining equipment, linked by the row's class_name. */
+const MINING_RENDER_COLS = `${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key, r.variant AS render_variant`
 
 /** SQL expression for shop display name — populated by extraction scripts */
 const SHOP_DISPLAY_NAME_EXPR = `COALESCE(s.display_name, REPLACE(REPLACE(REPLACE(s.name, 'Inv ', ''), '_', ' '), '  ', ' '))`
@@ -286,20 +290,23 @@ const [
           )
           .all(),
         db
-          .prepare(`SELECT * FROM ${t("mining_lasers")}
-             ORDER BY size, name`,
+          .prepare(`SELECT ml.*, ${MINING_RENDER_COLS} FROM ${t("mining_lasers")} ml
+             ${lootRenderJoin("r", "ml.class_name")}
+             ORDER BY ml.size, ml.name`,
           )
-          .all(),
+          .all<RenderCols & Record<string, unknown>>(),
         db
-          .prepare(`SELECT * FROM ${t("mining_modules")}
-             ORDER BY type, size, name`,
+          .prepare(`SELECT mm.*, ${MINING_RENDER_COLS} FROM ${t("mining_modules")} mm
+             ${lootRenderJoin("r", "mm.class_name")}
+             ORDER BY mm.type, mm.size, mm.name`,
           )
-          .all(),
+          .all<RenderCols & Record<string, unknown>>(),
         db
-          .prepare(`SELECT * FROM ${t("mining_gadgets")}
-             ORDER BY name`,
+          .prepare(`SELECT mg.*, ${MINING_RENDER_COLS} FROM ${t("mining_gadgets")} mg
+             ${lootRenderJoin("r", "mg.class_name")}
+             ORDER BY mg.name`,
           )
-          .all(),
+          .all<RenderCols & Record<string, unknown>>(),
         db
           .prepare(`SELECT * FROM ${t("mineable_rock_entities")}
              WHERE removed = 0 AND (is_deleted IS NULL OR is_deleted = 0)
@@ -333,9 +340,9 @@ const [
         deposits: deposits.results,
         quality_distributions: qualityDistributions.results,
         clustering_presets: presetsWithParams,
-        lasers: lasers.results,
-        modules: modules.results,
-        gadgets: gadgets.results,
+        lasers: lasers.results.map(withRender),
+        modules: modules.results.map(withRender),
+        gadgets: gadgets.results.map(withRender),
         rock_entities: rockEntities.results,
         global_params: globalParams.results,
       }
@@ -409,20 +416,24 @@ const [
              ${buyPriceSQL("ti")} as buy_price,
              ${sellPriceSQL("ti")} as sell_price,
              ti.base_inventory, ti.max_inventory,
-             COALESCE(fi.name, v.name, ti.item_name) as resolved_name
+             COALESCE(fi.name, v.name, ti.item_name) as resolved_name,
+             ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key,
+             r.variant AS render_variant
            FROM ${t("terminal_inventory")} ti
            JOIN ${t("terminals")} t ON t.id = ti.terminal_id
            JOIN ${t("shops")} s ON s.id = t.shop_id
            LEFT JOIN ${t("loot_map")} fi ON fi.uuid = ti.item_uuid
            LEFT JOIN ${t("vehicles")} v ON v.uuid = ti.item_uuid
+           -- A loot item's render (stock or finish), else a vehicle's stock render.
+           ${lootRenderJoin("r", "COALESCE(fi.class_name, v.class_name)")}
            WHERE s.slug = ?
            ORDER BY COALESCE(fi.name, v.name, ti.item_name),
                     ${buyPriceSQL("ti")} DESC`,
         )
         .bind(slug)
-        .all()
+        .all<RenderCols & Record<string, unknown>>()
 
-      return results
+      return results.map(withRender)
     })
   })
 
@@ -766,15 +777,19 @@ return cachedJson(c, `gd:loc-shops:${cacheSlug(slug)}`, async () => {
         const loadoutIds = loadouts.map((l) => l.id as number)
         const placeholders = loadoutIds.map(() => "?").join(",")
         const { results } = await db
-          .prepare(`SELECT nli.*, nli.loot_map_uuid as loot_uuid
+          .prepare(`SELECT nli.*, nli.loot_map_uuid as loot_uuid,
+               ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key,
+               r.variant AS render_variant
              FROM ${t("npc_loadout_items")} nli
+             LEFT JOIN ${t("loot_map")} lm ON lm.uuid = nli.loot_map_uuid
+             ${lootRenderJoin("r", "lm.class_name")}
              WHERE nli.loadout_id IN (${placeholders})
                AND nli.is_hidden = 0
              ORDER BY nli.loadout_id, nli.id`,
           )
           .bind(...loadoutIds)
-          .all()
-        items = results
+          .all<RenderCols & Record<string, unknown>>()
+        items = results.map(withRender)
       }
 
       const itemsByLoadout = new Map<number, typeof items>()
@@ -1096,8 +1111,10 @@ return cachedJson(c, `gd:missions`, async () => {
     const db = c.env.DB
 return cachedJson(c, `gd:crafting`, async () => {
       const [bpResult, slotResult, modResult, propResult, resResult] = await Promise.all([
-        db.prepare(`SELECT cb.id, cb.uuid, cb.tag, cb.name, cb.type, cb.sub_type, cb.craft_time_seconds, cb.is_default
+        db.prepare(`SELECT cb.id, cb.uuid, cb.tag, cb.name, cb.type, cb.sub_type, cb.craft_time_seconds, cb.is_default,
+                  ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key, r.variant AS render_variant
            FROM ${t("crafting_blueprints")} cb
+           ${lootRenderJoin("r", "REPLACE(cb.tag, 'BP_CRAFT_', '')")}
 
            ORDER BY cb.type, cb.sub_type, cb.name`
         ).all(),
@@ -1337,7 +1354,7 @@ return cachedJson(c, `gd:crafting`, async () => {
           ? null
           : bp.sub_type
         return {
-          ...bp,
+          ...withRender(bp as RenderCols & typeof bp),
           sub_type: subType,
           slots: slotsByBp.get(bp.id as number) ?? [],
           ...(baseStats ? { base_stats: baseStats } : {}),
@@ -1614,7 +1631,8 @@ return cachedJson(c, `gd:crafting`, async () => {
                     rp.key as pool_key, rp.name as pool_name,
                     rpi.crafting_blueprint_id, cb.name as blueprint_name,
                     COALESCE(fw.name, fa.name, fh.name, fam.name) as item_name,
-                    cb.type as blueprint_type, cb.sub_type as blueprint_sub_type
+                    cb.type as blueprint_type, cb.sub_type as blueprint_sub_type,
+                    ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key, r.variant AS render_variant
              FROM ${t("contract_generator_blueprint_pools")} cgbp
              JOIN ${t("crafting_blueprint_reward_pools")} rp ON rp.id = cgbp.crafting_blueprint_reward_pool_id
              JOIN ${t("crafting_blueprint_reward_pool_items")} rpi ON rpi.crafting_blueprint_reward_pool_id = rp.id
@@ -1623,9 +1641,22 @@ return cachedJson(c, `gd:crafting`, async () => {
              LEFT JOIN ${t("fps_armour")} fa ON fa.class_name = REPLACE(cb.tag, 'BP_CRAFT_', '')
              LEFT JOIN ${t("fps_helmets")} fh ON fh.class_name = REPLACE(cb.tag, 'BP_CRAFT_', '')
              LEFT JOIN ${t("fps_ammo_types")} fam ON fam.class_name = REPLACE(cb.tag, 'BP_CRAFT_', '')
+             ${lootRenderJoin("r", "REPLACE(cb.tag, 'BP_CRAFT_', '')")}
              WHERE cgbp.contract_generator_contract_id IN (${contractIds.join(",")})`
           ).all()
         : { results: [] }
+
+      // The output item's render for a reward blueprint row, in the fields RenderThumb takes.
+      type RewardBlueprint = { id: number; name: string; type: string; sub_type: string } & Record<string, unknown>
+      const rewardRender = (row: Record<string, unknown>) => {
+        const { render } = withRender(row as RenderCols & Record<string, unknown>)
+        return {
+          render,
+          render_variants_kind: row.render_variants_kind ?? null,
+          render_item_key: row.render_item_key ?? null,
+          render_variant: row.render_variant ?? null,
+        }
+      }
 
       // Group bp pools by contract
       const bpByContract = new Map<number, Record<string, unknown>[]>()
@@ -1662,7 +1693,7 @@ return cachedJson(c, `gd:crafting`, async () => {
       }
 
       // Collect all unique blueprints across all contracts
-      const allBlueprints = new Map<number, { id: number; name: string; type: string; sub_type: string }>()
+      const allBlueprints = new Map<number, RewardBlueprint>()
       for (const row of bpPools.results) {
         const id = row.crafting_blueprint_id as number
         if (!allBlueprints.has(id)) {
@@ -1671,6 +1702,7 @@ return cachedJson(c, `gd:crafting`, async () => {
             name: (row.item_name as string) || (row.blueprint_name as string),
             type: row.blueprint_type as string,
             sub_type: row.blueprint_sub_type as string,
+            ...rewardRender(row),
           })
         }
       }

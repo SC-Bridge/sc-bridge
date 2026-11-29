@@ -12,12 +12,17 @@ import type {
   SyncHistory,
   UserLLMConfig,
   AIAnalysis,
+  PaintHullRender,
+  RenderRef,
 } from "../lib/types";
-import { extractSetName, makeSetSlug, parseRewardItemNames } from "../lib/loot-sets";
+import { armourSetRenderKey, extractSetName, makeSetSlug, parseRewardItemNames } from "../lib/loot-sets";
 import { normaliseTitle } from "../lib/titleNorm";
 import { ptuShadowExists, resolveTable } from "../lib/ptu";
 import { humanizePortName } from "../lib/loadout-format";
 import { buyPriceSQL, sellPriceSQL, priceSourceSQL, pricedSQL, buyablePricedSQL } from "../lib/pricing-sql";
+import {
+  lootRenderJoin, renderCols, renderJoin, renderViewFilter, renderViewRank, toRenderRef, withRender, type RenderCols,
+} from "../lib/renders";
 
 // --- Loot summary stats (category-aware card display) ---
 // LEFT JOINs to detail tables for key stats shown on item cards.
@@ -104,14 +109,16 @@ export async function getAllVehicles(db: D1Database): Promise<Vehicle[]> {
         v.image_url, v.image_url_small, v.image_url_medium, v.image_url_large,
         v.pledge_url,
         m.name as manufacturer_name, m.code as manufacturer_code,
-        ps.key as production_status
+        ps.key as production_status,
+        ${renderCols("r")}
       FROM vehicles v
       LEFT JOIN manufacturers m ON m.id = v.manufacturer_id
       LEFT JOIN production_statuses ps ON ps.id = v.production_status_id
+      ${renderJoin("r", "v.class_name")}
       ORDER BY v.name`,
     )
-    .all();
-  return result.results as unknown as Vehicle[];
+    .all<RenderCols>();
+  return result.results.map(withRender) as unknown as Vehicle[];
 }
 
 export async function getVehicleBySlug(db: D1Database, slug: string): Promise<Vehicle | null> {
@@ -124,15 +131,17 @@ export async function getVehicleBySlug(db: D1Database, slug: string): Promise<Ve
         v.image_url, v.image_url_small, v.image_url_medium, v.image_url_large,
         v.pledge_url,
         m.name as manufacturer_name, m.code as manufacturer_code,
-        ps.key as production_status
+        ps.key as production_status,
+        ${renderCols("r")}
       FROM vehicles v
       LEFT JOIN manufacturers m ON m.id = v.manufacturer_id
       LEFT JOIN production_statuses ps ON ps.id = v.production_status_id
+      ${renderJoin("r", "v.class_name")}
       WHERE v.slug = ?`,
     )
     .bind(slug)
-    .first();
-  return row as unknown as Vehicle | null;
+    .first<RenderCols>();
+  return row ? (withRender(row) as unknown as Vehicle) : null;
 }
 
 export async function getVehicleCount(db: D1Database): Promise<number> {
@@ -428,6 +437,7 @@ export async function getShipLoadout(db: D1Database, slug: string): Promise<Reco
         -- Buyable item class for the Location Planner shop join (#94): prefer the
         -- deepest real component (the actual gun/shield), fall back to the mount.
         COALESCE(d.class_name, mount.class_name) AS class_name,
+        ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key,
         COALESCE(wc.cnt, 0) AS weapon_count,
         COALESCE(mc.cnt, 0) AS missile_count
       FROM ship_ports p
@@ -443,6 +453,7 @@ export async function getShipLoadout(db: D1Database, slug: string): Promise<Reco
       LEFT JOIN deepest d ON d.root_id = p.id AND d.rn = 1
       LEFT JOIN weapon_count wc ON wc.root_id = p.id
       LEFT JOIN missile_count mc ON mc.rack_id = p.id
+      ${renderJoin("r", "COALESCE(d.class_name, mount.class_name)")}
       WHERE p.category_label IS NOT NULL
         AND p.port_type IN ('weapon', 'turret', 'missile', 'shield', 'power', 'cooler',
             'quantum_drive', 'jump_drive', 'countermeasure', 'sensor', 'module',
@@ -483,9 +494,9 @@ export async function getShipLoadout(db: D1Database, slug: string): Promise<Reco
         p.max_size DESC, p.port_name`,
     )
     .bind(slug, slug)
-    .all();
+    .all<RenderCols>();
 
-  const components = result.results as Record<string, unknown>[];
+  const components = result.results.map(withRender) as Record<string, unknown>[];
 
   // Attach shop availability so the Location Planner (#94) can show where to buy
   // each installed component. Same join the component picker uses: loot_map.uuid
@@ -636,7 +647,8 @@ export async function getHeadGadgets(
   if (isMining) {
     const r = await db
       .prepare(
-        `SELECT mm.id, mm.name, mm.size, mm.grade, mm.type,
+        `SELECT g.*, ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key
+           FROM (SELECT mm.id, mm.name, mm.size, mm.grade, mm.type,
                 mm.damage_multiplier, mm.mod_resistance, mm.mod_optimal_window_size, mm.mod_instability,
                 mm.mod_shatter_damage, mm.mod_cluster_factor, mm.mod_optimal_charge_rate,
                 mm.mod_catastrophic_charge_rate, mm.mod_filter, mm.charges, mm.lifetime,
@@ -644,11 +656,14 @@ export async function getHeadGadgets(
                 (SELECT ROUND(MIN(${buyPriceSQL("ti")})) FROM ${ti} ti
                    JOIN ${lm} lm ON lm.uuid = ti.item_uuid
                   WHERE lm.name = mm.name AND ${buyablePricedSQL("ti")}) AS price
-           FROM ${mm} mm WHERE mm.is_deleted = 0
-          ORDER BY mm.name`,
+           FROM ${mm} mm WHERE mm.is_deleted = 0) g
+           -- The render is the linked loot item's, found by its uuid.
+           LEFT JOIN ${lm} glm ON glm.uuid = g.loot_uuid
+           ${lootRenderJoin("r", "glm.class_name")}
+          ORDER BY g.name`,
       )
-      .all<Record<string, unknown>>();
-    candidates = r.results.map((m) => ({
+      .all<RenderCols & Record<string, unknown>>();
+    candidates = r.results.map(withRender).map((m) => ({
       ...m,
       uuid: (m.loot_uuid as string | null) ?? `mining-${m.id}`,
     }));
@@ -657,15 +672,17 @@ export async function getHeadGadgets(
       .prepare(
         `SELECT vc.uuid, vc.name, vc.size, vc.grade, vc.sub_type,
                 (SELECT ROUND(MIN(${buyPriceSQL("ti")})) FROM ${ti} ti
-                  WHERE ti.item_uuid = vc.uuid AND ${buyablePricedSQL("ti")}) AS price
+                  WHERE ti.item_uuid = vc.uuid AND ${buyablePricedSQL("ti")}) AS price,
+                ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key
            FROM ${vc} vc
+           ${renderJoin("r", "vc.class_name")}
           WHERE vc.type = 'SalvageModifier' AND COALESCE(vc.sub_type, '') NOT LIKE '%TractorBeam%'
           ORDER BY vc.name`,
       )
-      .all<Record<string, unknown>>();
+      .all<RenderCols & Record<string, unknown>>();
     // Dedup by name (some scraper modules have duplicate component rows); keep a priced one.
     const byName = new Map<string, Record<string, unknown>>();
-    for (const g of r.results) {
+    for (const g of r.results.map(withRender)) {
       const prev = byName.get(g.name as string);
       if (!prev || (prev.price == null && g.price != null)) byName.set(g.name as string, g);
     }
@@ -838,6 +855,23 @@ export async function upsertPaint(
   return row?.id ?? 0;
 }
 
+/**
+ * LEFT JOIN of the render of paint `p` on its first fitted hull, by vehicle
+ * name, among the hulls (paint_vehicles) that have a render of it. One row
+ * per paint: the lookup returns a single id. Views as in `renderJoin`.
+ */
+function firstHullRenderJoin(alias: string): string {
+  return `LEFT JOIN item_renders ${alias} ON ${alias}.id = (
+    SELECT _hr.id FROM paint_vehicles _hpv
+    JOIN vehicles _hv ON _hv.id = _hpv.vehicle_id
+    JOIN item_renders _hr ON _hr.item_key = lower(_hv.class_name)
+      AND _hr.variant = lower(p.class_name)
+      AND ${renderViewFilter("_hr")}
+    WHERE _hpv.paint_id = p.id
+    ORDER BY _hv.name, ${renderViewRank("_hr")}
+    LIMIT 1)`;
+}
+
 export async function getAllPaints(db: D1Database): Promise<Paint[]> {
   const paintResult = await db
     .prepare(
@@ -851,8 +885,10 @@ export async function getAllPaints(db: D1Database): Promise<Paint[]> {
           ELSE p.description
         END AS description,
         p.image_url, p.image_url_small, p.image_url_medium, p.image_url_large,
-        p.created_at, p.updated_at
+        p.created_at, p.updated_at,
+        ${renderCols("r")}, r.item_key AS render_item_key
       FROM paints p
+      ${firstHullRenderJoin("r")}
       WHERE p.is_base_variant = 0
         -- Synthetic "Standard" liveries (0289) are not items; the ship page lists them.
         AND COALESCE(p.is_standard, 0) = 0
@@ -864,10 +900,10 @@ export async function getAllPaints(db: D1Database): Promise<Paint[]> {
              OR p.image_url_small IS NOT NULL OR p.image_url_large IS NOT NULL)
       ORDER BY p.name`,
     )
-    .all();
+    .all<RenderCols>();
 
   const paints: Paint[] = paintResult.results.map((row) => ({
-    ...(row as unknown as Paint),
+    ...(withRender(row) as unknown as Paint),
     vehicles: [],
   }));
 
@@ -904,7 +940,11 @@ export async function getAllPaints(db: D1Database): Promise<Paint[]> {
 export async function getPaintBySlug(
   db: D1Database,
   slug: string,
-): Promise<(Paint & { manufacturer_code: string | null; manufacturer_name: string | null }) | null> {
+): Promise<(Paint & {
+  manufacturer_code: string | null;
+  manufacturer_name: string | null;
+  hull_renders: PaintHullRender[];
+}) | null> {
   const row = (await db
     .prepare(
       `SELECT p.id, p.uuid, p.name, p.slug, p.class_name,
@@ -929,24 +969,45 @@ export async function getPaintBySlug(
     .prepare(
       `SELECT v.id, v.name, v.slug, v.image_url,
         COALESCE(rm.name, m.name) AS manufacturer_name,
-        COALESCE(rm.code, m.code) AS manufacturer_code
+        COALESCE(rm.code, m.code) AS manufacturer_code,
+        ${renderCols("r")}, r.item_key AS render_item_key
        FROM paint_vehicles pv
        JOIN vehicles v ON v.id = pv.vehicle_id
+       JOIN paints p ON p.id = pv.paint_id
        LEFT JOIN manufacturers m ON m.id = v.manufacturer_id
        LEFT JOIN vehicles rv ON rv.id = v.replaced_by_vehicle_id
        LEFT JOIN manufacturers rm ON rm.id = rv.manufacturer_id
+       ${renderJoin("r", "v.class_name", "p.class_name")}
        WHERE pv.paint_id = ?
        ORDER BY v.name`,
     )
     .bind(row.id)
-    .all<{ id: number; name: string; slug: string; image_url: string | null; manufacturer_name: string | null; manufacturer_code: string | null }>();
+    .all<RenderCols & { render_item_key: string | null; id: number; name: string; slug: string; image_url: string | null; manufacturer_name: string | null; manufacturer_code: string | null }>();
 
   const manufacturerName = vRes.results[0]?.manufacturer_name ?? null;
   const manufacturerCode = vRes.results[0]?.manufacturer_code ?? null;
 
+  // The paint on each fitted hull that has a render of it, by vehicle name.
+  // The paint's own `render` is the first of them.
+  const hullRenders: PaintHullRender[] = [];
+  for (const v of vRes.results) {
+    const render = toRenderRef(v);
+    if (render && v.render_item_key) hullRenders.push({ vehicle_slug: v.slug, vehicle_name: v.name, item_key: v.render_item_key, render });
+  }
+  const vehicles = vRes.results.map((v) => ({
+    id: v.id,
+    name: v.name,
+    slug: v.slug,
+    image_url: v.image_url,
+    manufacturer_name: v.manufacturer_name,
+    manufacturer_code: v.manufacturer_code,
+  }));
+
   return {
     ...row,
-    vehicles: vRes.results,
+    render: hullRenders[0]?.render ?? null,
+    vehicles,
+    hull_renders: hullRenders,
     manufacturer_code: manufacturerCode,
     manufacturer_name: manufacturerName,
   } as any;
@@ -959,20 +1020,22 @@ export async function getPaintsForVehicle(db: D1Database, vehicleSlug: string): 
         p.description, p.image_url, p.image_url_small, p.image_url_medium, p.image_url_large,
         p.created_at, p.updated_at,
         COALESCE(p.is_standard, 0) AS is_standard,
-        MAX(COALESCE(pv.is_default_for_vehicle, 0)) AS is_default
+        MAX(COALESCE(pv.is_default_for_vehicle, 0)) AS is_default,
+        ${renderCols("r")}
       FROM paints p
       JOIN paint_vehicles pv ON pv.paint_id = p.id
       JOIN vehicles v ON v.id = pv.vehicle_id
+      ${renderJoin("r", "v.class_name", "p.class_name")}
       WHERE p.is_base_variant = 0 AND v.slug = ?
       GROUP BY p.id
       -- The hull's default (its Standard, or a special edition's own livery) leads.
       ORDER BY is_default DESC, p.name`,
     )
     .bind(vehicleSlug)
-    .all();
+    .all<RenderCols>();
 
   const paints: Paint[] = paintResult.results.map((row) => ({
-    ...(row as unknown as Paint),
+    ...(withRender(row) as unknown as Paint),
     vehicles: [],
   }));
 
@@ -1032,19 +1095,21 @@ export async function updatePaintImages(
 export async function getPaintsByVehicleSlug(
   db: D1Database,
   vehicleSlug: string,
-): Promise<Array<{ name: string; class_name: string }>> {
+): Promise<Array<{ name: string; class_name: string; render: RenderRef | null }>> {
   const result = await db
     .prepare(
-      `SELECT p.name, p.class_name
+      `SELECT p.name, p.class_name,
+        ${renderCols("r")}
       FROM paints p
       JOIN paint_vehicles pv ON pv.paint_id = p.id
       JOIN vehicles v ON v.id = pv.vehicle_id
+      ${renderJoin("r", "v.class_name", "p.class_name")}
       WHERE p.is_base_variant = 0 AND v.slug = ?
       ORDER BY p.name`,
     )
     .bind(vehicleSlug)
-    .all();
-  return result.results as Array<{ name: string; class_name: string }>;
+    .all<RenderCols & { name: string; class_name: string }>();
+  return result.results.map(withRender);
 }
 
 export async function getVehicleSlugsWithPaints(db: D1Database): Promise<string[]> {
@@ -1170,7 +1235,9 @@ export async function getFleetForAnalysis(
         COALESCE(rm.name, m.name) as manufacturer_name,
         COALESCE(rm.code, m.code) as manufacturer_code,
         it.label as insurance_label, it.duration_months, it.is_lifetime,
-        COALESCE(rps.key, ps.key) as production_status
+        COALESCE(rps.key, ps.key) as production_status,
+        COALESCE(p.image_url, rv.image_url, v.image_url) as image_url,
+        ${renderCols("ir")}
       FROM user_fleet uf
       JOIN vehicles v ON v.id = uf.vehicle_id
       LEFT JOIN vehicles rv ON rv.id = v.replaced_by_vehicle_id
@@ -1179,13 +1246,16 @@ export async function getFleetForAnalysis(
       LEFT JOIN insurance_types it ON it.id = uf.insurance_type_id
       LEFT JOIN production_statuses ps ON ps.id = v.production_status_id
       LEFT JOIN production_statuses rps ON rps.id = rv.production_status_id
+      LEFT JOIN paints p ON p.id = uf.equipped_paint_id
+      -- The hull in its equipped paint, as /api/vehicles shows it.
+      ${renderJoin("ir", "COALESCE(rv.class_name, v.class_name)", "COALESCE(p.class_name, '')")}
       WHERE uf.user_id = ?
         AND (? IS NULL OR uf.rsi_account_id IN (SELECT value FROM json_each(?)))
       ORDER BY COALESCE(rv.name, v.name)`,
     )
     .bind(userId, accountJson, accountJson)
-    .all();
-  return result.results as unknown as UserFleetEntry[];
+    .all<RenderCols & Record<string, unknown>>();
+  return result.results.map(withRender) as unknown as UserFleetEntry[];
 }
 
 // ============================================================
@@ -1367,14 +1437,28 @@ export async function getGameVersions(db: D1Database): Promise<{ code: string; c
   return result.results;
 }
 
-export async function getLootItems(db: D1Database, isPTU = false): Promise<LootItem[]> {
+/**
+ * Every listable loot item with its render (see lootRenderJoin: the stock
+ * render, or for a weapon finish the base weapon's render of that finish).
+ * item_renders has no PTU shadow, so both channels join the same table;
+ * lootRenderJoin attaches at most one row per item.
+ */
+export async function getLootItems(
+  db: D1Database,
+  isPTU = false,
+): Promise<Array<LootItem & { render: RenderRef | null }>> {
   const lm = isPTU ? "ptu_loot_map" : "loot_map";
+  const lil = isPTU ? "ptu_loot_item_locations" : "loot_item_locations";
+  const ti = isPTU ? "ptu_terminal_inventory" : "terminal_inventory";
   const sql = `SELECT lm.id, lm.uuid, lm.name, lm.type, lm.sub_type, lm.rarity,
         lm.category, lm.manufacturer_name,
         ${lootHasFlags(isPTU)},
-        ${LOOT_SUMMARY_COLS}
+        ${LOOT_SUMMARY_COLS},
+        ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key,
+        r.variant AS render_variant
       FROM ${lm} lm
       ${lootSummaryJoins(isPTU)}
+      ${lootRenderJoin("r", "lm.class_name")}
       WHERE lm.name NOT IN ('<= PLACEHOLDER =>')
         AND lm.name NOT LIKE 'EntityClassDefinition.%'
         AND (lm.type IS NOT NULL AND lm.type != '' OR lm.category IS NOT NULL)
@@ -1395,9 +1479,15 @@ export async function getLootItems(db: D1Database, isPTU = false): Promise<LootI
         -- without a class_name (test seeds, legacy rows) still pass.
         AND (lm.class_name IS NULL OR lm.class_name NOT LIKE '%_placeholder_%')
         AND NOT (lm.class_name LIKE 'vncl_%' AND lm.category IN ('ship_component', 'ship_weapon'))
+        -- Built-in ship parts (hull armour, doors, seats, beds, fixed turrets, tanks) load as
+        -- untyped ship components and cannot be bought, looted or swapped. Keep an untyped
+        -- one only when something sells or drops it.
+        AND NOT (lm.category = 'ship_component' AND COALESCE(lm.type, '') = ''
+          AND NOT EXISTS(SELECT 1 FROM ${lil} _src WHERE _src.loot_map_id = lm.id)
+          AND NOT EXISTS(SELECT 1 FROM ${ti} _sti WHERE _sti.item_uuid = lm.uuid AND ${pricedSQL("_sti")}))
       ORDER BY lm.name ASC`;
-  const result = await db.prepare(sql).all();
-  return result.results as unknown as LootItem[];
+  const result = await db.prepare(sql).all<LootItem & RenderCols>();
+  return result.results.map(withRender);
 }
 
 /**
@@ -1531,14 +1621,19 @@ export async function getLootByUuid(db: D1Database, uuid: string, isPTU = false)
   // stay unprefixed.
   const t = (name: string) => (isPTU ? `ptu_${name}` : name);
 
-  const sql = `SELECT lm.*
+  // The render rides along (lootRenderJoin: stock, or the base weapon's render
+  // of this finish). The page passes render_variants_kind + render_item_key to
+  // GET /api/renders/:kind/:itemKey and preselects render_variant.
+  const sql = `SELECT lm.*, ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key,
+        r.variant AS render_variant
       FROM ${t("loot_map")} lm
+      ${lootRenderJoin("r", "lm.class_name")}
       WHERE lm.uuid = ?`;
-  const row = await db.prepare(sql).bind(uuid).first();
+  const row = await db.prepare(sql).bind(uuid).first<Record<string, unknown> & RenderCols>();
   if (!row) return null;
 
   // Fetch linked item details based on which FK is set
-  const item = row as Record<string, unknown>;
+  const item: Record<string, unknown> = withRender(row);
   let details: Record<string, unknown> | null = null;
 
   if (item.fps_weapon_id) {
@@ -2224,6 +2319,10 @@ export interface LootSetDetail {
   setName: string;
   manufacturer: string | null;
   pieces: Record<string, unknown>[];
+  /** The set's render (item_renders keyed by armourSetRenderKey), or null. */
+  render: RenderRef | null;
+  /** The item_renders key the set render was matched on (for the large view), or null. */
+  render_item_key: string | null;
 }
 
 export async function getLootSets(
@@ -2377,7 +2476,49 @@ export async function getLootSetBySlug(
     return { ...item, item_details: details, locations };
   });
 
-  return { setName, manufacturer, pieces };
+  const { render, renderItemKey } = await getArmourSetRender(
+    db,
+    matchingItems.map((i) => i.class_name as string | null).filter((c): c is string => !!c),
+    fpsArmour,
+  );
+
+  return { setName, manufacturer, pieces, render, render_item_key: renderItemKey };
+}
+
+/**
+ * The render of an armour set, keyed by `armourSetRenderKey` of its pieces.
+ * Undersuits (fps_armour sub_type 'UNDEFINED') are looked up in `fpsArmour`
+ * (fps_armour or its PTU shadow) and left out of the key. item_renders has
+ * no PTU shadow.
+ */
+async function getArmourSetRender(
+  db: D1Database,
+  pieceClassNames: string[],
+  fpsArmour: string,
+): Promise<{ render: RenderRef | null; renderItemKey: string | null }> {
+  const none = { render: null, renderItemKey: null };
+  if (pieceClassNames.length === 0) return none;
+  const lowered = [...new Set(pieceClassNames.map((c) => c.toLowerCase()))];
+  const undersuits = await db
+    .prepare(
+      `SELECT DISTINCT lower(class_name) AS class_name FROM ${fpsArmour}
+       WHERE sub_type = 'UNDEFINED' AND lower(class_name) IN (${lowered.map(() => "?").join(",")})`,
+    )
+    .bind(...lowered)
+    .all<{ class_name: string }>();
+  const key = armourSetRenderKey(lowered, undersuits.results.map((u) => u.class_name));
+  if (!key) return none;
+  const row = await db
+    .prepare(
+      `SELECT r.hash AS render_hash, r.width AS render_width, r.height AS render_height, r.view AS render_view
+       FROM item_renders r
+       WHERE r.item_key = ? AND r.variant = '' AND ${renderViewFilter("r")}
+       ORDER BY ${renderViewRank("r")}
+       LIMIT 1`,
+    )
+    .bind(key)
+    .first<RenderCols>();
+  return row ? { render: toRenderRef(row), renderItemKey: key } : none;
 }
 
 /**
@@ -2712,6 +2853,27 @@ interface LocationItem {
   sellPrice?: number;
   probability?: number;
   slot?: string;
+  render: RenderRef | null;
+  render_variants_kind: string | null;
+  render_item_key: string | null;
+  render_variant: string | null;
+}
+
+/** The render columns `lootRenderJoin` adds to a location's item rows. */
+interface LocationRenderRow extends RenderCols {
+  render_variants_kind: string | null;
+  render_item_key: string | null;
+  render_variant: string | null;
+}
+
+/** The render fields of a location item, from its row. */
+function locationRender(row: LocationRenderRow) {
+  return {
+    render: toRenderRef(row),
+    render_variants_kind: row.render_variants_kind,
+    render_item_key: row.render_item_key,
+    render_variant: row.render_variant,
+  };
 }
 
 interface LocationDetailResult {
@@ -2743,15 +2905,17 @@ export async function getLootLocationDetail(
 
   const sql = `SELECT DISTINCT
       lm.uuid, lm.name, lm.type, lm.sub_type, lm.rarity, lm.category
-      ${extraCols}
+      ${extraCols},
+      ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key, r.variant AS render_variant
     FROM ${lil} lil
     JOIN ${lm} lm ON lm.id = lil.loot_map_id
+    ${lootRenderJoin("r", "lm.class_name")}
     WHERE lil.source_type = ?
       AND lil.location_key = ?
       AND ${LOOT_EXCLUSION_FILTER}
     ORDER BY lm.name`;
 
-  const result = await db.prepare(sql).bind(sourceType, slug).all<{
+  const result = await db.prepare(sql).bind(sourceType, slug).all<LocationRenderRow & {
     uuid: string;
     name: string;
     type: string | null;
@@ -2777,6 +2941,7 @@ export async function getLootLocationDetail(
       sub_type: row.sub_type,
       rarity: row.rarity,
       category: row.category,
+      ...locationRender(row),
     };
     if (locType === "container") {
       if (row.per_container != null) item.perContainer = row.per_container;
@@ -2807,16 +2972,18 @@ async function getShopLocationDetail(
       COALESCE(lm.uuid, ti.item_uuid) as uuid,
       COALESCE(lm.name, ti.item_name) as name,
       lm.type, lm.sub_type, lm.rarity, lm.category,
-      ${buyPriceSQL("ti")} as buy_price, ${sellPriceSQL("ti")} as sell_price
+      ${buyPriceSQL("ti")} as buy_price, ${sellPriceSQL("ti")} as sell_price,
+      ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key, r.variant AS render_variant
     FROM ${ti} ti
     JOIN ${term} t ON t.id = ti.terminal_id
     JOIN ${shops} s ON s.id = t.shop_id
     LEFT JOIN ${lm} lm ON lm.uuid = ti.item_uuid
+    ${lootRenderJoin("r", "lm.class_name")}
     WHERE (s.slug = ? OR s.name = ?)
       AND ${pricedSQL("ti")}
     ORDER BY COALESCE(lm.name, ti.item_name)`;
 
-  const result = await db.prepare(sql).bind(slug, slug).all<{
+  const result = await db.prepare(sql).bind(slug, slug).all<LocationRenderRow & {
     uuid: string;
     name: string;
     type: string | null;
@@ -2842,6 +3009,7 @@ async function getShopLocationDetail(
       category: row.category || "unknown",
       buyPrice: row.buy_price ?? undefined,
       sellPrice: row.sell_price ?? undefined,
+      ...locationRender(row),
     });
   }
 
@@ -2935,17 +3103,19 @@ export async function listSalvageableShips(
          v.image_url_small,
          m.name as manufacturer_name, m.code as manufacturer_code,
          COUNT(ss.id) as variant_count,
-         GROUP_CONCAT(DISTINCT ss.variant_type) as variant_types
+         GROUP_CONCAT(DISTINCT ss.variant_type) as variant_types,
+         ${renderCols("r")}
        FROM salvageable_ships ss
        JOIN vehicles v ON v.id = ss.base_vehicle_id
        LEFT JOIN manufacturers m ON m.id = v.manufacturer_id
+       ${renderJoin("r", "v.class_name")}
        WHERE ss.base_vehicle_id IS NOT NULL
        GROUP BY v.id
        ORDER BY v.name`,
     )
-    .all();
+    .all<RenderCols & Record<string, unknown>>();
 
-  return results;
+  return results.map(withRender);
 }
 
 // ============================================================================
@@ -2994,6 +3164,10 @@ export interface POILootPool {
     rarity: string | null;
     per_roll: number;
     per_container_odds: number;
+    render: RenderRef | null;
+    render_variants_kind: string | null;
+    render_item_key: string | null;
+    render_variant: string | null;
   }>;
 }
 
@@ -3248,9 +3422,11 @@ async function getPOILootPools(
     const { results: itemRows } = await db
       .prepare(
         `SELECT lm.uuid, lm.name, lm.category, lm.rarity,
-           MAX(COALESCE(lil.per_roll, 0)) AS per_roll
+           MAX(COALESCE(lil.per_roll, 0)) AS per_roll,
+           ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key, r.variant AS render_variant
          FROM ${t("loot_item_locations")} lil
          JOIN ${t("loot_map")} lm ON lm.id = lil.loot_map_id
+         ${lootRenderJoin("r", "lm.class_name")}
          WHERE lil.source_type = 'container'
            AND lil.location_key = ?
            AND lil.loot_table = ?
@@ -3276,6 +3452,7 @@ async function getPOILootPools(
           rarity: i.rarity,
           per_roll: per,
           per_container_odds: perContainer,
+          ...locationRender(i),
         };
       }),
     });
@@ -3791,4 +3968,44 @@ export async function renameChat(db: D1Database, userId: string, chatId: number,
     .bind(title, chatId, userId)
     .run();
   return (r.meta.changes ?? 0) > 0;
+}
+
+export interface RenderVariant {
+  variant: string;
+  view: string;
+  hash: string;
+  width: number;
+  height: number;
+  name: string | null;
+}
+
+/**
+ * Every render of one item (all views, stock and variants). A vehicle paint is
+ * named from `paints`; a weapon finish from its own FPS record in the default
+ * LIVE game version, else from its loot_map row (ship weapons and anything
+ * else without an FPS record). Joined on item_key, never kind. Stock first,
+ * then by name.
+ */
+export async function getRendersForItem(db: D1Database, itemKey: string): Promise<RenderVariant[]> {
+  const liveVersions = `SELECT id FROM game_versions WHERE channel = 'LIVE' AND is_default = 1`;
+  const finishName = (table: string) =>
+    `(SELECT t.name FROM ${table} t WHERE t.class_name = r.variant
+        AND t.game_version_id IN (${liveVersions}) ORDER BY t.game_version_id DESC LIMIT 1)`;
+  const { results } = await db
+    .prepare(
+      `SELECT r.variant, r.view, r.hash, r.width, r.height,
+        CASE WHEN r.variant = '' THEN NULL ELSE COALESCE(
+          (SELECT p.name FROM paints p WHERE p.class_name = r.variant ORDER BY p.id LIMIT 1),
+          ${finishName("fps_weapons")},
+          ${finishName("fps_melee")},
+          ${finishName("fps_attachments")},
+          (SELECT lm.name FROM loot_map lm WHERE lm.class_name = r.variant LIMIT 1)
+        ) END AS name
+      FROM item_renders r
+      WHERE r.item_key = ?
+      ORDER BY (r.variant <> ''), name, r.variant, r.view`,
+    )
+    .bind(itemKey)
+    .all<RenderVariant>();
+  return results;
 }

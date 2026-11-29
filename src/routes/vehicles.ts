@@ -2,6 +2,17 @@ import { Hono } from "hono";
 import type { HonoEnv } from "../lib/types";
 import { cachedJson, cacheSlug } from "../lib/cache";
 import { getActiveChannel, isPTUChannel, resolveTable } from "../lib/ptu";
+import { renderCols, renderJoin, stockViewJoin, viewRenderRef, withRender, type RenderCols } from "../lib/renders";
+
+/** The ships list's side-view columns (`stockViewJoin` aliased `sr`). */
+type SideRenderCols = {
+  side_render_hash: string | null;
+  side_render_width: number | null;
+  side_render_height: number | null;
+  side_render_view: string | null;
+  side_render_mpp: number | null;
+  side_render_span_m: number | null;
+};
 
 /** One structural hull part, as the tools pipeline writes it to vehicles.hull_parts_json. */
 export interface HullPart {
@@ -74,17 +85,30 @@ export function vehicleRoutes<E extends HonoEnv>() {
             v.is_pledgeable,
             m.name as manufacturer_name, m.code as manufacturer_code,
             CASE WHEN v.parent_vehicle_id IS NOT NULL AND pps.key IS NOT NULL
-              THEN pps.key ELSE ps.key END as production_status
+              THEN pps.key ELSE ps.key END as production_status,
+            ${renderCols("r")},
+            sr.hash AS side_render_hash, sr.width AS side_render_width,
+            sr.height AS side_render_height, sr.view AS side_render_view,
+            sr.metres_per_pixel AS side_render_mpp, sr.span_m AS side_render_span_m
           FROM ${vehiclesT} v
           LEFT JOIN ${manufacturersT} m ON m.id = v.manufacturer_id
           LEFT JOIN production_statuses ps ON ps.id = v.production_status_id
           LEFT JOIN ${vehiclesT} pv ON pv.id = v.parent_vehicle_id
           LEFT JOIN production_statuses pps ON pps.id = pv.production_status_id
+          ${renderJoin("r", "v.class_name")}
+          -- The stock side view, for the Ship DB size lineup.
+          ${stockViewJoin("sr", "v.class_name", "side")}
           WHERE ${whereClauses.join(" AND ")}
           ORDER BY v.name`,
         )
-        .all();
-      return result.results;
+        .all<RenderCols & SideRenderCols>();
+      return result.results.map(({ side_render_hash, side_render_width, side_render_height, side_render_view,
+        side_render_mpp, side_render_span_m, ...row }) => {
+        const side = viewRenderRef({ hash: side_render_hash, width: side_render_width, height: side_render_height, view: side_render_view });
+        // The real-world scale (migration 0292), only where the publisher measured it.
+        const scale = side && side_render_mpp != null ? { metres_per_pixel: side_render_mpp, span_m: side_render_span_m } : {};
+        return { ...withRender(row), side_render: side ? { ...side, ...scale } : null };
+      });
     });
   });
 
@@ -122,20 +146,22 @@ export function vehicleRoutes<E extends HonoEnv>() {
             v.claim_time, v.expedited_claim_time, v.expedited_claim_cost,
             m.name as manufacturer_name, m.code as manufacturer_code,
             CASE WHEN v.parent_vehicle_id IS NOT NULL AND pps.key IS NOT NULL
-              THEN pps.key ELSE ps.key END as production_status
+              THEN pps.key ELSE ps.key END as production_status,
+            ${renderCols("r")}
           FROM ${vehiclesT} v
           LEFT JOIN ${manufacturersT} m ON m.id = v.manufacturer_id
           LEFT JOIN production_statuses ps ON ps.id = v.production_status_id
           LEFT JOIN ${vehiclesT} pv ON pv.id = v.parent_vehicle_id
           LEFT JOIN production_statuses pps ON pps.id = pv.production_status_id
+          ${renderJoin("r", "v.class_name")}
           WHERE (v.slug = ? OR v.short_slug = ?) AND v.is_paint_variant = 0
           ORDER BY CASE WHEN v.slug = ? THEN 0 ELSE 1 END
           LIMIT 1`,
         )
         .bind(slug, slug, slug)
-        .first<Record<string, unknown>>();
+        .first<RenderCols & Record<string, unknown>>();
       if (!vehicle) return vehicle;
-      const { hull_parts_json, ...rest } = vehicle;
+      const { hull_parts_json, ...rest } = withRender(vehicle);
       return { ...rest, hull_parts: parseHullParts(hull_parts_json) };
     });
   });

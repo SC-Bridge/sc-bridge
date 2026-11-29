@@ -1,4 +1,5 @@
 import React from 'react'
+import ItemImage from '../../components/ItemImage'
 import { useDroppable } from '@dnd-kit/core'
 import { isValidTarget } from './dnd'
 import { SLOT_FAMILY, labelForSlotKey as sharedLabelForSlotKey } from './portCapacity'
@@ -237,7 +238,7 @@ function SlotTile({ slotKey, entry, selected, inert, onSelectSlot, activeDrag, d
       aria-pressed={selected}
       className="relative flex flex-col items-center justify-center gap-1 rounded cursor-pointer text-left"
       style={{
-        height: 92,
+        height: 112,
         padding: '6px 6px',
         background: isOver && validTarget ? 'rgba(0,232,255,0.10)' : PANEL2,
         border: `1px solid ${isOver && validTarget ? CYAN : validTarget ? 'rgba(0,232,255,0.55)' : overflow ? WANT : selected ? CYAN : filled ? LINE2 : LINE}`,
@@ -249,16 +250,24 @@ function SlotTile({ slotKey, entry, selected, inert, onSelectSlot, activeDrag, d
       }}
     >
       <SlotBadge owned={owned} wishlisted={wishlisted} />
-      <img
-        src={ICON(`${iconForSlotKey(slotKey)}.svg`)}
-        alt=""
-        style={{
-          width: 30,
-          height: 30,
-          filter: selected || owned ? ICO_FILTER_ACTIVE : ICO_FILTER_DIM,
-          opacity: filled ? 1 : 0.5,
-        }}
-      />
+      {filled && entry.render ? (
+        // The equipped item's render; not clickable, as the whole tile is a button.
+        // A soft light glow behind it, so dark armour stays visible on the dark tile.
+        <div className="rounded" style={{ background: 'radial-gradient(closest-side, rgba(192,246,254,0.16), transparent)' }}>
+          <ItemImage render={entry.render} alt={entry.item_name} aspectRatio="thumbnail" className="!bg-transparent" />
+        </div>
+      ) : (
+        <img
+          src={ICON(`${iconForSlotKey(slotKey)}.svg`)}
+          alt=""
+          style={{
+            width: 30,
+            height: 30,
+            filter: selected || owned ? ICO_FILTER_ACTIVE : ICO_FILTER_DIM,
+            opacity: filled ? 1 : 0.5,
+          }}
+        />
+      )}
       <div
         className="text-center leading-tight"
         style={{ fontSize: 11, color: overflow ? WANT : nameColor }}
