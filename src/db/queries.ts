@@ -4009,3 +4009,20 @@ export async function getRendersForItem(db: D1Database, itemKey: string): Promis
     .all<RenderVariant>();
   return results;
 }
+
+/** An item's published 3D model: its manifest (R2 `3d/m/<manifest>.json`) and stock download size. */
+export interface ItemModel {
+  manifest: string;
+  bytesStock: number;
+}
+
+/**
+ * The 3D model of one item, or null when none is published. item_models is
+ * unique on (kind, item_key), so unlike getRendersForItem this matches the kind.
+ */
+export async function getModelForItem(db: D1Database, kind: string, itemKey: string): Promise<ItemModel | null> {
+  return db
+    .prepare("SELECT manifest, bytes_stock AS bytesStock FROM item_models WHERE kind = ? AND item_key = ?")
+    .bind(kind, itemKey)
+    .first<ItemModel>();
+}
