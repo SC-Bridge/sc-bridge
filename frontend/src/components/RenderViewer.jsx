@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { useRenderVariants } from '../hooks/useRenderVariants'
 import { renderUrl } from '../lib/renders'
+import { hasWebGL2 } from '../lib/webgl'
 import ItemImage from './ItemImage'
+
+// three.js and the 3D view: their own chunk, fetched only when 3D is opened.
+const ModelViewer = lazy(() => import('./ModelViewer'))
+const NO_WEBGL = "3D isn't available in this browser"
 
 // Keep the first entry for each hash; variants that share an image appear once.
 function dedupeByHash(variants) {
@@ -20,9 +25,11 @@ function dedupeByHash(variants) {
  * Large render view: the 2048 image of the selected variant with a strip of 512 thumbnails.
  * The selected variant is mirrored to `?render=<variant>` (history replaced) and removed again by the close handler.
  * Not `view`: pages already use that for their own layout.
+ * Where the item has a model (useRenderVariants gives none while `model3d` is off), a 3D toggle swaps the picture for
+ * ModelViewer; `?render3d=1` beside `?render=` marks it open, so a link opens straight into 3D.
  */
 export default function RenderViewer({ kind, itemKey, initialVariant = '', title, onClose }) {
-  const { variants, loading } = useRenderVariants(kind, itemKey)
+  const { variants, model, loading } = useRenderVariants(kind, itemKey)
   const [searchParams, setSearchParams] = useSearchParams()
   const items = useMemo(() => dedupeByHash(variants), [variants])
   const [selected, setSelected] = useState(() => searchParams.get('render') ?? initialVariant)
@@ -35,6 +42,47 @@ export default function RenderViewer({ kind, itemKey, initialVariant = '', title
   const [failure, setFailure] = useState({ hash: null, stage: 0 })
   // 0 = 2048 render, 1 = 512 render, 2 = placeholder; resets when the shown hash changes
   const stage = current && failure.hash === current.hash ? failure.stage : 0
+
+  const can3d = Boolean(model)
+  const wants3d = can3d && searchParams.get('render3d') === '1'
+  // Checked before the 3D chunk is requested; a browser without WebGL2 never downloads three.js.
+  const webgl = useMemo(() => (wants3d ? hasWebGL2() : null), [wants3d])
+  const [unavailable, setUnavailable] = useState(false)
+  const show3d = wants3d && webgl === true
+  // The paint asked for (possibly deduped into an earlier entry's picture), for setPaint.
+  const variant = requested ? requested.variant : (current?.variant ?? '')
+
+  const set3d = useCallback(
+    (on) => {
+      setSearchParams(
+        (prev) => {
+          const p = new URLSearchParams(prev)
+          if (on) p.set('render3d', '1')
+          else p.delete('render3d')
+          return p
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
+
+  const leave3dUnavailable = useCallback(() => {
+    setUnavailable(true)
+    set3d(false)
+  }, [set3d])
+
+  // A render3d link opened in a browser without WebGL2: show the picture and say why.
+  useEffect(() => {
+    if (wants3d && webgl === false) leave3dUnavailable()
+  }, [wants3d, webgl, leave3dUnavailable])
+
+  const toggle3d = () => {
+    if (show3d) return set3d(false)
+    if (!hasWebGL2()) return setUnavailable(true)
+    setUnavailable(false)
+    set3d(true)
+  }
 
   const select = useCallback(
     (i) => {
@@ -59,6 +107,7 @@ export default function RenderViewer({ kind, itemKey, initialVariant = '', title
       (prev) => {
         const p = new URLSearchParams(prev)
         p.delete('render')
+        p.delete('render3d')
         return p
       },
       { replace: true },
@@ -118,8 +167,36 @@ export default function RenderViewer({ kind, itemKey, initialVariant = '', title
           <X className="h-5 w-5" />
         </button>
 
+        {can3d && (
+          <div className="flex items-center gap-3 pr-8">
+            <button
+              type="button"
+              aria-pressed={show3d}
+              onClick={toggle3d}
+              className={`rounded border px-2 py-0.5 text-xs font-semibold ${show3d ? 'border-sc-accent text-sc-accent' : 'border-gray-600 text-gray-300 hover:text-white'}`}
+            >
+              3D
+            </button>
+            {unavailable && (
+              <p role="status" className="text-xs text-gray-400">
+                {NO_WEBGL}
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
-          {current && stage < 2 ? (
+          {show3d ? (
+            <Suspense fallback={<p className="py-16 text-sm text-gray-400">Loading 3D viewer…</p>}>
+              <ModelViewer
+                manifest={model.manifest}
+                bytesStock={model.bytesStock}
+                kind={kind}
+                variant={variant}
+                onUnavailable={leave3dUnavailable}
+              />
+            </Suspense>
+          ) : current && stage < 2 ? (
             <img
               src={renderUrl(current, stage === 0 ? 2048 : 512)}
               onError={() => setFailure({ hash: current.hash, stage: stage + 1 })}

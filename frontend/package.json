@@ -25,7 +25,8 @@
     "react-router-dom": "^7.18.7",
     "recharts": "^2.13.3",
     "rehype-sanitize": "^6.0.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "three": "0.170.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",
