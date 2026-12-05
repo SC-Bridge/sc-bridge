@@ -9,6 +9,9 @@ import { armourSetRenderKey } from "../src/lib/loot-sets";
 const INSERT_SQL =
   "INSERT INTO item_renders (kind, item_key, variant, view, hash, width, height, source_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
+const MODEL_SQL =
+  "INSERT INTO item_models (kind, item_key, manifest, bytes_stock, source_version) VALUES (?, ?, ?, ?, ?)";
+
 function insertRender(variant: string) {
   return env.DB
     .prepare(INSERT_SQL)
@@ -58,6 +61,36 @@ describe("GET /api/renders/:kind/:itemKey", () => {
     expect(body.variants[0]).toEqual({
       variant: "", view: "iso", hash: "aaaaaaaaaaaaaaaa", width: 2048, height: 1536, name: null,
     });
+  });
+
+  it("gives the item's 3D model as { manifest, bytesStock }", async () => {
+    await env.DB
+      .prepare(MODEL_SQL)
+      .bind("vehicle", "aegs_gladius", "1430752cf2f217a9", 18300000, "4.10.3-live")
+      .run();
+    const res = await SELF.fetch("http://localhost/api/renders/vehicle/aegs_gladius");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { model: unknown };
+    expect(body.model).toEqual({ manifest: "1430752cf2f217a9", bytesStock: 18300000 });
+  });
+
+  it("gives model: null for an item with renders but no 3D model", async () => {
+    await env.DB.prepare(INSERT_SQL).bind("prop", "no_model_prop", "", "iso", "dddddddddddddddd", 1024, 1024, "4.10.3-live").run();
+    const res = await SELF.fetch("http://localhost/api/renders/prop/no_model_prop");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { variants: unknown[]; model: unknown };
+    expect(body.variants).toHaveLength(1);
+    expect(body.model).toBeNull();
+  });
+
+  it("matches the model on kind as well as item_key", async () => {
+    await env.DB.batch([
+      env.DB.prepare(INSERT_SQL).bind("carryable", "same_key_item", "", "iso", "eeeeeeeeeeeeeeee", 1024, 1024, "4.10.3-live"),
+      env.DB.prepare(MODEL_SQL).bind("prop", "same_key_item", "ffffffffffffffff", 1000, "4.10.3-live"),
+    ]);
+    const res = await SELF.fetch("http://localhost/api/renders/carryable/same_key_item");
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { model: unknown }).model).toBeNull();
   });
 
   it("returns 404 for an unknown item and caches nothing", async () => {
