@@ -3,7 +3,7 @@
 // Camera, framing and lighting follow model-poc viewer.html (adopt / setView).
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { loadPackage } from './sbscene.js'
+import { applyPoseFrame, loadPackage } from './sbscene.js'
 import { createStudio } from './studio.js'
 
 // VITE_MODEL_ROOT points a local build at a local copy of a release's 3d/ folder.
@@ -36,6 +36,23 @@ function visibleBox(object) {
     }
   })
   return box
+}
+
+/**
+ * Poses a worn item the way its pictures show it: the manifest's `pose` names a baked frame
+ * (bone name -> local transform) of the shop pose, for the body the item is worn on. Items with no
+ * `pose` are left as loaded. If the frame cannot be fetched the item stays in its rest pose, which
+ * still shows it. Returns the number of nodes posed.
+ */
+export async function poseWorn(group, manifest, resolve, fetchFrame = fetchJson) {
+  if (!manifest.pose) return 0
+  try {
+    const frame = await fetchFrame(resolve(manifest.pose))
+    return applyPoseFrame(group, frame.bones)
+  } catch (e) {
+    console.warn('3D pose frame failed to load; showing the rest pose', e)
+    return 0
+  }
 }
 
 function disposeTree(object) {
@@ -139,6 +156,8 @@ export function createModelView(container, { manifestId, kind, variant = '', onP
       skipMeshes: options.skipMeshes || [],
       resolve,
     })
+    // Posed before framing, so the camera fits the posed body.
+    await poseWorn(loaded.group, manifest, resolve)
     if (disposed) {
       disposeTree(loaded.group)
       return
@@ -159,8 +178,17 @@ export function createModelView(container, { manifestId, kind, variant = '', onP
     const centre = box.getCenter(new THREE.Vector3())
     const radius = box.getSize(new THREE.Vector3()).length() / 2 || 1
     studio.fit(box, radius)
-    const direction = options.skipMeshes?.length ? DIRECTION.worn : DIRECTION[preset]
-    camera.position.copy(centre).add(new THREE.Vector3(...direction).normalize().multiplyScalar(radius * 2.6))
+    const worn = Boolean(options.skipMeshes?.length)
+    const direction = worn ? DIRECTION.worn : DIRECTION[preset]
+    // viewer.html's distance (2.6 radii) suits wide shapes; a posed body is tall and narrow, so it
+    // backs off until the body's height fits with a margin.
+    let distance = radius * 2.6
+    if (worn) {
+      const size = box.getSize(new THREE.Vector3())
+      const fit = (size.y / 2) * 1.12 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) + Math.max(size.x, size.z) / 2
+      distance = Math.max(distance, fit)
+    }
+    camera.position.copy(centre).add(new THREE.Vector3(...direction).normalize().multiplyScalar(distance))
     camera.near = radius / 500
     camera.far = radius * 100
     camera.updateProjectionMatrix()

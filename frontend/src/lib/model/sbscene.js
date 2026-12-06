@@ -1,4 +1,4 @@
-// Copied from research-development/model-poc/sbscene.js at commit 4bb625e (Stage C1).
+// Copied from research-development/model-poc/sbscene.js at commit bff8d8d (Stage C9).
 // Do not edit here: change model-poc first, then copy it again with a new header.
 
 // Loads a StarBreaker decomposed GLB package (scene.json + Data/) and builds three.js
@@ -12,20 +12,33 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 // copy of the player skeleton (same bone names and bind pose), and the exporter drops body clips from
 // GLB packages, so the clip comes from a separate GLB (`armour export --kind glb --body-anim`): sample its
 // first clip at `time` seconds and copy each animated bone's local transform onto every skeleton node of
-// that name under `object`.
+// that name under `object`. The pose GLBs hold a whole body (45 MB and more), so the site uses a frame
+// baked from one (samplePose, pipeline/c9_pose.mjs) with applyPoseFrame; applyPose is the two in turn.
 const poseCache = new Map();
 export async function applyPose(object, url, time = 0) {
   if (!poseCache.has(url)) poseCache.set(url, new GLTFLoader().loadAsync(encodeURI(url)));
-  const gltf = await poseCache.get(url);
+  return applyPoseFrame(object, samplePose(await poseCache.get(url), time));
+}
+
+// One frame of a pose GLB's first clip: animated bone name -> [px, py, pz, qx, qy, qz, qw, sx, sy, sz]
+// (its local transform at `time` seconds). Where a name occurs twice, the last node in traversal wins.
+export function samplePose(gltf, time = 0) {
   const clip = gltf.animations[0];
-  if (!clip) throw Error(`no clip in ${url}`);
+  if (!clip) throw Error('no clip in the pose GLB');
   const source = cloneSkinned(gltf.scene);
   const mixer = new THREE.AnimationMixer(source);
   mixer.clipAction(clip).play();
   mixer.setTime(Math.min(time, clip.duration));
   const animated = new Set(clip.tracks.map(t => t.name.split('.')[0]));
-  const pose = new Map();
-  source.traverse(o => { if (animated.has(o.name)) pose.set(o.name, o); });
+  const bones = {};
+  source.traverse(o => {
+    if (animated.has(o.name)) bones[o.name] = [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray()];
+  });
+  return bones;
+}
+
+// Set every skeleton node under `object` named in `bones` (samplePose's shape) to that local transform.
+export function applyPoseFrame(object, bones) {
   // A part's skin lists only the joints it is weighted to, so a joint between two of them (Spine2 in a
   // shirt) loads as a plain node, not a Bone. Left at rest it bends everything below it, so pose every
   // node that is a bone or has one beneath it.
@@ -33,9 +46,9 @@ export async function applyPose(object, url, time = 0) {
   object.traverse(o => { if (o.isBone) for (let p = o; p && p !== object; p = p.parent) skeletal.add(p); });
   let posed = 0;
   object.traverse(o => {
-    const p = skeletal.has(o) && pose.get(o.name);
-    if (!p) return;
-    o.position.copy(p.position); o.quaternion.copy(p.quaternion); o.scale.copy(p.scale);
+    const t = skeletal.has(o) && Object.hasOwn(bones, o.name) && bones[o.name];
+    if (!t) return;
+    o.position.fromArray(t, 0); o.quaternion.fromArray(t, 3); o.scale.fromArray(t, 7);
     posed++;
   });
   object.updateMatrixWorld(true);
