@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import RenderViewer from './RenderViewer'
@@ -10,8 +10,17 @@ const VARIANTS = [
   { variant: 'paint_y', view: 'front', hash: 'h1', width: 2048, height: 1024, name: 'Paint Y' },
 ]
 
+// A ship publishes an iso and a side picture of each paint: same variant, different view.
+const SHIP_VIEWS = [
+  { variant: '', view: 'iso', hash: 'a0', width: 2048, height: 1536, name: null },
+  { variant: '', view: 'side', hash: 'a1', width: 2048, height: 640, name: null },
+  { variant: 'paint_x', view: 'iso', hash: 'b0', width: 2048, height: 1536, name: 'Paint X' },
+  { variant: 'paint_x', view: 'side', hash: 'b1', width: 2048, height: 640, name: 'Paint X' },
+]
+const state = vi.hoisted(() => ({ variants: null }))
+
 vi.mock('../hooks/useRenderVariants', () => ({
-  useRenderVariants: () => ({ variants: VARIANTS, loading: false, error: null }),
+  useRenderVariants: () => ({ variants: state.variants ?? VARIANTS, loading: false, error: null }),
 }))
 
 function Search() {
@@ -154,6 +163,44 @@ describe('RenderViewer', () => {
     // Changing variant resets the failure state
     fireEvent.keyDown(document, { key: 'ArrowRight' })
     expect(main().getAttribute('src')).toBe('https://renders.scbridge.app/h1/2048.webp')
+  })
+
+  describe('pictures of one paint from more than one view', () => {
+    const mainSrc = () => screen.getByRole('dialog').querySelector('img[width]').getAttribute('src')
+    beforeEach(() => {
+      state.variants = SHIP_VIEWS
+    })
+    afterEach(() => {
+      state.variants = null
+    })
+
+    it('shows the side picture when its thumbnail is picked, and names the view in the link', () => {
+      setup()
+      fireEvent.click(screen.getAllByRole('button', { name: /^Show / })[1])
+      expect(mainSrc()).toBe('https://renders.scbridge.app/a1/2048.webp')
+      expect(screen.getAllByRole('button', { name: /^Show / })[1].getAttribute('aria-current')).toBe('true')
+      expect(screen.getByTestId('search').textContent).toBe('?render=&render_view=side')
+    })
+
+    it('steps through both views of each paint with the arrow keys', () => {
+      setup()
+      fireEvent.keyDown(document, { key: 'ArrowRight' })
+      expect(mainSrc()).toBe('https://renders.scbridge.app/a1/2048.webp')
+      fireEvent.keyDown(document, { key: 'ArrowRight' })
+      expect(mainSrc()).toBe('https://renders.scbridge.app/b0/2048.webp')
+      expect(screen.getByTestId('search').textContent).toBe('?render=paint_x')
+    })
+
+    it('opens on the view named in the link', () => {
+      setup('/ships/x?render=paint_x&render_view=side')
+      expect(mainSrc()).toBe('https://renders.scbridge.app/b1/2048.webp')
+    })
+
+    it('removes render_view when it is closed', () => {
+      setup('/ships/x?render=paint_x&render_view=side')
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.getByTestId('search').textContent).toBe('')
+    })
   })
 
   it('only sets aria-current on the selected thumbnail', () => {
