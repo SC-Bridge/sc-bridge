@@ -98,7 +98,7 @@ describe("Health & Status", () => {
   });
 
   describe("Feature flags", () => {
-    it("/api/status turns model3d on outside production", async () => {
+    it("/api/status turns model3d on", async () => {
       const res = await SELF.fetch("http://localhost/api/status");
       const body = (await res.json()) as { features: { model3d: boolean } };
       expect(body.features.model3d).toBe(true);
