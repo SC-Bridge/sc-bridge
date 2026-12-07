@@ -9,8 +9,9 @@ import { createStudio } from './studio.js'
 // VITE_MODEL_ROOT points a local build at a local copy of a release's 3d/ folder.
 export const MODEL_ROOT = import.meta.env.VITE_MODEL_ROOT || 'https://renders.scbridge.app/3d/'
 
-// Same preset choice as the published pictures (side_render.mjs).
-const presetFor = (kind) => (kind === 'vehicle' ? 'ship' : 'fps')
+// The studio the picture of `view` was lit with (side_render.mjs PRESET): an iso picture, or any
+// picture of a ship, under the ship studio; side and worn pictures of everything else under the FPS one.
+export const presetFor = (kind, view) => (view === 'iso' || kind === 'vehicle' ? 'ship' : 'fps')
 // Render kinds whose side pictures use the gun camera (side_render.mjs GUN_RULE).
 const GUN_KINDS = new Set(['fps_weapon', 'fps_attachment', 'ship_weapon', 'vehicle'])
 // Margin round the model, as the pictures' framing leaves (side_render.mjs).
@@ -173,11 +174,14 @@ export function createModelView(container, { manifestId, kind, variant = '', vie
   let controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
   const studio = createStudio(renderer, scene, camera)
-  const preset = presetFor(kind)
-  const look = studio.set(preset)
   renderer.toneMapping = THREE.NeutralToneMapping
-  renderer.toneMappingExposure = look.exposure
-  container.style.background = look.background
+  // Lights the model as the picture of `pictureView` was lit.
+  function light(pictureView) {
+    const look = studio.set(presetFor(kind, pictureView))
+    renderer.toneMappingExposure = look.exposure
+    container.style.background = look.background
+  }
+  light(view)
 
   const resize = new ResizeObserver(() => {
     const w = container.clientWidth
@@ -292,7 +296,9 @@ export function createModelView(container, { manifestId, kind, variant = '', vie
     setView(next) {
       if (!next || next === aimedView) return
       aimedView = next
-      if (pack && !disposed) aim(next)
+      if (disposed) return
+      light(next)
+      if (pack) aim(next)
     },
     dispose() {
       if (disposed) return
