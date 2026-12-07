@@ -9,10 +9,15 @@ import { createStudio } from './studio.js'
 // VITE_MODEL_ROOT points a local build at a local copy of a release's 3d/ folder.
 export const MODEL_ROOT = import.meta.env.VITE_MODEL_ROOT || 'https://renders.scbridge.app/3d/'
 
-// Same preset choice as the published pictures (side_render.mjs).
-const presetFor = (kind) => (kind === 'vehicle' ? 'ship' : 'fps')
-// Default angles: viewer.html setView. Worn items face the camera from the front three-quarter.
-const DIRECTION = { ship: [-0.85, 0.65, -1], fps: [1, 0.14, -0.24], worn: [-0.55, 0.12, -1] }
+// The studio the picture of `view` was lit with (side_render.mjs PRESET): an iso picture, or any
+// picture of a ship, under the ship studio; side and worn pictures of everything else under the FPS one.
+export const presetFor = (kind, view) => (view === 'iso' || kind === 'vehicle' ? 'ship' : 'fps')
+// Render kinds whose side pictures use the gun camera (side_render.mjs GUN_RULE).
+const GUN_KINDS = new Set(['fps_weapon', 'fps_attachment', 'ship_weapon', 'vehicle'])
+// Margin round the model, as the pictures' framing leaves (side_render.mjs).
+const MARGIN = 1.06
+// Vertical field of view, degrees.
+const FOV = 15
 
 async function fetchJson(url) {
   const r = await fetch(url)
@@ -20,10 +25,79 @@ async function fetchJson(url) {
   return r.json()
 }
 
-// Box of the vertices visible meshes actually draw (parts share vertex buffers; skinned parts
-// go through their bones), as viewer.html adopt does.
-function visibleBox(object) {
-  const box = new THREE.Box3()
+/**
+ * The camera a published picture was taken from (model-poc side_render.mjs sideView): `eye` points
+ * from the model to the camera, `right` and `up` are the picture's screen axes. `view` is the
+ * picture's view; `size` the model's Box3.setFromObject size, as the renderer measured it.
+ * - iso, and the worn pictures: from the right front quarter and above, horizon level (ISO_RULE).
+ * - side, gun kinds: from +X, barrel (-Z) to the right.
+ * - side, anything else: the longest axis left to right, its - end on the right, looking along the
+ *   shortest; a model standing on +Y stays standing, seen level from its broader side.
+ */
+export function pictureBasis(kind, view, size) {
+  const axis = (k) => new THREE.Vector3(+(k === 'x'), +(k === 'y'), +(k === 'z'))
+  let eye
+  let right
+  if (view !== 'side') {
+    eye = new THREE.Vector3(1, 0.75, -1).normalize()
+    right = new THREE.Vector3().crossVectors(axis('y'), eye).normalize()
+  } else if (GUN_KINDS.has(kind)) {
+    eye = axis('x')
+    right = axis('z').negate()
+  } else {
+    const axes = ['x', 'y', 'z'].sort((a, b) => size[b] - size[a])
+    if (axes[0] === 'y') {
+      eye = axis(size.x <= size.z ? 'x' : 'z')
+      right = new THREE.Vector3().crossVectors(axis('y'), eye)
+    } else {
+      right = axis(axes[0]).negate()
+      eye = axis(axes[2])
+    }
+  }
+  return { eye, right, up: new THREE.Vector3().crossVectors(eye, right) }
+}
+
+/**
+ * Frames the points forEachPoint(fn) gives as a picture is framed: seen along -basis.eye, as large
+ * as the view allows with the margin, the drawn edges equally far from the view's edges. With a
+ * perspective lens the near end of a model looks larger, so the camera is placed by solving each
+ * screen axis: a point (r, u, e) fits when |r - cr|·m ≤ (d - e)·tan·aspect (and the same for u),
+ * the tightest d for an axis is (A + B) / 2 with A = max(e + r/k), B = max(e - r/k), at
+ * cr = k(A - B)/2. The camera stands at the larger of the two axes' d.
+ * Returns { position, target }: target is on the view's axis at the model's middle depth, for orbiting.
+ */
+export function fitView(forEachPoint, basis, fovDegrees, aspect) {
+  const tan = Math.tan(THREE.MathUtils.degToRad(fovDegrees) / 2)
+  const kr = (tan * aspect) / MARGIN
+  const ku = tan / MARGIN
+  let ar = -Infinity
+  let br = -Infinity
+  let au = -Infinity
+  let bu = -Infinity
+  let near = -Infinity
+  let far = Infinity
+  forEachPoint((p) => {
+    const r = p.dot(basis.right)
+    const u = p.dot(basis.up)
+    const e = p.dot(basis.eye)
+    ar = Math.max(ar, e + r / kr)
+    br = Math.max(br, e - r / kr)
+    au = Math.max(au, e + u / ku)
+    bu = Math.max(bu, e - u / ku)
+    near = Math.max(near, e)
+    far = Math.min(far, e)
+  })
+  if (!Number.isFinite(ar)) return { position: basis.eye.clone(), target: new THREE.Vector3() }
+  const cr = (kr * (ar - br)) / 2
+  const cu = (ku * (au - bu)) / 2
+  const d = Math.max((ar + br) / 2, (au + bu) / 2)
+  const onAxis = (depth) => new THREE.Vector3().addScaledVector(basis.right, cr).addScaledVector(basis.up, cu).addScaledVector(basis.eye, depth)
+  return { position: onAxis(d), target: onAxis((near + far) / 2) }
+}
+
+// Calls fn(point) for each vertex visible meshes actually draw, in world space (parts share vertex
+// buffers; skinned parts go through their bones), as viewer.html adopt does.
+function eachVisibleVertex(object, fn) {
   const point = new THREE.Vector3()
   object.updateMatrixWorld(true)
   object.traverseVisible((o) => {
@@ -32,10 +106,9 @@ function visibleBox(object) {
     const index = o.geometry.index
     const count = index ? index.count : o.geometry.attributes.position.count
     for (let i = 0; i < count; i += 3) {
-      box.expandByPoint(o.getVertexPosition(index ? index.getX(i) : i, point).applyMatrix4(o.matrixWorld))
+      fn(o.getVertexPosition(index ? index.getX(i) : i, point).applyMatrix4(o.matrixWorld))
     }
   })
-  return box
 }
 
 /**
@@ -68,17 +141,20 @@ function disposeTree(object) {
 }
 
 /**
- * Starts loading `manifestId` into `container`.
+ * Starts loading `manifestId` into `container`, the camera where the picture of view `view`
+ * (iso, side, worn_male...) was taken.
  * onProgress(fraction) reports files loaded out of the manifest's file count (the manifest has no
  * per-file sizes); onLost() fires if the WebGL context is lost.
- * Returns { ready, setVariant(variant), dispose() } at once; `ready` settles when the stock model is shown.
+ * Returns { ready, setVariant(variant), setView(view), dispose() } at once; `ready` settles when the
+ * stock model is shown.
  */
-export function createModelView(container, { manifestId, kind, variant = '', onProgress = () => {}, onLost = () => {} }) {
+export function createModelView(container, { manifestId, kind, variant = '', view = 'iso', onProgress = () => {}, onLost = () => {} }) {
   let disposed = false
   let wanted = variant
   let shown = null
   let pack = null
   let manifest = null
+  let aimedView = view
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
@@ -91,15 +167,21 @@ export function createModelView(container, { manifestId, kind, variant = '', onP
   container.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(35, (container.clientWidth || 1) / (container.clientHeight || 1), 0.01, 5000)
-  const controls = new OrbitControls(camera, renderer.domElement)
+  // A long lens: the pictures are near-orthographic (4°), and a wide one makes a long ship's near
+  // end loom over the rest of it.
+  const camera = new THREE.PerspectiveCamera(FOV,(container.clientWidth || 1) / (container.clientHeight || 1), 0.01, 5000)
+  // Rebuilt by aim(): OrbitControls orbits about the camera's up as it was when they were made.
+  let controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
   const studio = createStudio(renderer, scene, camera)
-  const preset = presetFor(kind)
-  const look = studio.set(preset)
   renderer.toneMapping = THREE.NeutralToneMapping
-  renderer.toneMappingExposure = look.exposure
-  container.style.background = look.background
+  // Lights the model as the picture of `pictureView` was lit.
+  function light(pictureView) {
+    const look = studio.set(presetFor(kind, pictureView))
+    renderer.toneMappingExposure = look.exposure
+    container.style.background = look.background
+  }
+  light(view)
 
   const resize = new ResizeObserver(() => {
     const w = container.clientWidth
@@ -174,35 +256,49 @@ export function createModelView(container, { manifestId, kind, variant = '', onP
     })
     studio.track(materials)
 
-    const box = visibleBox(pack.group)
-    const centre = box.getCenter(new THREE.Vector3())
-    const radius = box.getSize(new THREE.Vector3()).length() / 2 || 1
-    studio.fit(box, radius)
-    const worn = Boolean(options.skipMeshes?.length)
-    const direction = worn ? DIRECTION.worn : DIRECTION[preset]
-    // viewer.html's distance (2.6 radii) suits wide shapes; a posed body is tall and narrow, so it
-    // backs off until the body's height fits with a margin.
-    let distance = radius * 2.6
-    if (worn) {
-      const size = box.getSize(new THREE.Vector3())
-      const fit = (size.y / 2) * 1.12 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) + Math.max(size.x, size.z) / 2
-      distance = Math.max(distance, fit)
-    }
-    camera.position.copy(centre).add(new THREE.Vector3(...direction).normalize().multiplyScalar(distance))
-    camera.near = radius / 500
-    camera.far = radius * 100
-    camera.updateProjectionMatrix()
-    controls.target.copy(centre)
-    controls.update()
+    const { box } = aim(aimedView)
+    studio.fit(box, box.getSize(new THREE.Vector3()).length() / 2 || 1)
     await applyVariant()
     onProgress(1)
   })()
+
+  // Puts the camera where the picture of `pictureView` was taken, framing the model as it does.
+  function aim(pictureView) {
+    aimedView = pictureView
+    const basis = pictureBasis(kind, pictureView, new THREE.Box3().setFromObject(pack.group).getSize(new THREE.Vector3()))
+    const box = new THREE.Box3()
+    const { position, target } = fitView((fn) => eachVisibleVertex(pack.group, (p) => {
+      box.expandByPoint(p)
+      fn(p)
+    }), basis, camera.fov, camera.aspect)
+    const radius = box.getSize(new THREE.Vector3()).length() / 2 || 1
+    camera.up.copy(basis.up)
+    camera.position.copy(position)
+    camera.lookAt(target)
+    camera.near = radius / 500
+    camera.far = (position.distanceTo(target) + radius) * 10
+    camera.updateProjectionMatrix()
+    controls.dispose()
+    controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = true
+    controls.target.copy(target)
+    controls.update()
+    return { box }
+  }
 
   return {
     ready,
     setVariant(next) {
       wanted = next ?? ''
       return applyVariant()
+    },
+    // A picture of another view picked while in 3D: the camera moves to that picture's.
+    setView(next) {
+      if (!next || next === aimedView) return
+      aimedView = next
+      if (disposed) return
+      light(next)
+      if (pack) aim(next)
     },
     dispose() {
       if (disposed) return

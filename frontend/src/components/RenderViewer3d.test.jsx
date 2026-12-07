@@ -20,8 +20,8 @@ vi.mock('../lib/webgl', () => ({ hasWebGL2 }))
 // The real viewer needs WebGL; this stands in for the lazy chunk. That the chunk is
 // never fetched without 3D is checked on the production build, not here.
 vi.mock('./ModelViewer', () => ({
-  default: ({ manifest, variant, onUnavailable }) => (
-    <div data-testid="model-viewer" data-manifest={manifest} data-variant={variant}>
+  default: ({ manifest, variant, view, onUnavailable }) => (
+    <div data-testid="model-viewer" data-manifest={manifest} data-variant={variant} data-view={view}>
       <button type="button" onClick={onUnavailable}>lose context</button>
     </div>
   ),
@@ -77,6 +77,12 @@ describe('RenderViewer 3D toggle', () => {
     setup('/ships/x?render=paint_x&render3d=1')
     const viewer = await screen.findByTestId('model-viewer')
     expect(viewer.dataset.variant).toBe('paint_x')
+  })
+
+  it('opens the model at the view of the picture it replaces', async () => {
+    setup('/ships/x?render=paint_x&render3d=1')
+    const viewer = await screen.findByTestId('model-viewer')
+    expect(viewer.dataset.view).toBe('front')
   })
 
   it('passes a newly selected variant to the open model', async () => {
