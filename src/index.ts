@@ -514,11 +514,18 @@ app.get("*", async (c) => {
   const ct = res.headers.get("Content-Type") ?? "";
   if (!ct.startsWith("text/html")) return res;
 
+  // A missing build file is not a client route. Just after a deploy, a page from the previous
+  // build can ask for its old chunk; given the page instead, the browser refuses the HTML as a
+  // script and the page stays blank. A 404 lets index.html's script-error reload take over.
+  const url = new URL(c.req.url);
+  if (url.pathname.startsWith("/assets/")) {
+    return c.text("Not Found", 404, { "Cache-Control": "no-store" });
+  }
+
   const headers = new Headers(res.headers);
   headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
   const shell = new Response(res.body, { status: res.status, headers });
 
-  const url = new URL(c.req.url);
   const target = matchPreviewPath(url.pathname);
   if (target) {
     // Ship, paint, loot item and armour set pages get a link preview built
