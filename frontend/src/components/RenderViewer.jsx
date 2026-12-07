@@ -23,7 +23,8 @@ function dedupeByHash(variants) {
 
 /**
  * Large render view: the 2048 image of the selected variant with a strip of 512 thumbnails.
- * The selected variant is mirrored to `?render=<variant>` (history replaced) and removed again by the close handler.
+ * The selected variant is mirrored to `?render=<variant>` (history replaced), plus `?render_view=<view>` when the
+ * variant has pictures from several views and another one is shown; the close handler removes both.
  * Not `view`: pages already use that for their own layout.
  * Where the item has a model (useRenderVariants gives none while `model3d` is off), a 3D toggle swaps the picture for
  * ModelViewer; `?render3d=1` beside `?render=` marks it open, so a link opens straight into 3D.
@@ -32,11 +33,19 @@ export default function RenderViewer({ kind, itemKey, initialVariant = '', title
   const { variants, model, loading } = useRenderVariants(kind, itemKey)
   const [searchParams, setSearchParams] = useSearchParams()
   const items = useMemo(() => dedupeByHash(variants), [variants])
-  const [selected, setSelected] = useState(() => searchParams.get('render') ?? initialVariant)
+  // A paint can have pictures from more than one view (a ship's iso and side), so a picture is
+  // named by variant and view; `?render_view=` is only in the link when the variant alone would
+  // open a different picture.
+  const [selected, setSelected] = useState(() => ({
+    variant: searchParams.get('render') ?? initialVariant,
+    view: searchParams.get('render_view'),
+  }))
   const dialogRef = useRef(null)
 
   // Resolve against every variant first: the requested one may share a hash with an earlier entry.
-  const requested = variants.find((v) => v.variant === selected)
+  const requested =
+    (selected.view && variants.find((v) => v.variant === selected.variant && v.view === selected.view)) ||
+    variants.find((v) => v.variant === selected.variant)
   const index = requested ? Math.max(0, items.findIndex((v) => v.hash === requested.hash)) : 0
   const current = items[index] ?? null
   const [failure, setFailure] = useState({ hash: null, stage: 0 })
@@ -88,17 +97,20 @@ export default function RenderViewer({ kind, itemKey, initialVariant = '', title
     (i) => {
       const next = items[i]
       if (!next) return
-      setSelected(next.variant)
+      setSelected({ variant: next.variant, view: next.view })
+      const byVariant = variants.find((v) => v.variant === next.variant)
       setSearchParams(
         (prev) => {
           const p = new URLSearchParams(prev)
           p.set('render', next.variant)
+          if (byVariant && byVariant.hash !== next.hash) p.set('render_view', next.view)
+          else p.delete('render_view')
           return p
         },
         { replace: true },
       )
     },
-    [items, setSearchParams],
+    [items, variants, setSearchParams],
   )
 
   // Every way of closing (Esc, backdrop, close button) removes ?render= first.
@@ -107,6 +119,7 @@ export default function RenderViewer({ kind, itemKey, initialVariant = '', title
       (prev) => {
         const p = new URLSearchParams(prev)
         p.delete('render')
+        p.delete('render_view')
         p.delete('render3d')
         return p
       },
