@@ -3,15 +3,12 @@ name: Greetings
 on:
   issues:
     types: [opened]
-  pull_request_target:
-    types: [opened]
 
 jobs:
   greeting:
     runs-on: ubuntu-latest
     permissions:
       issues: write
-      pull-requests: write
     steps:
       - uses: actions/first-interaction@v1
         with:
@@ -25,7 +22,3 @@ jobs:
             - If it's data-related (wrong ship stats, missing items), include the game version
 
             I'll take a look shortly.
-          pr-message: |
-            Thanks for your first pull request!
-
-            Please make sure TypeScript passes (`npm run typecheck`) and the frontend builds (`cd frontend && npm run build`) before I review.
