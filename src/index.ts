@@ -122,7 +122,8 @@ app.use("*", async (c, next) => {
   c.header(
     "Content-Security-Policy",
     "default-src 'self'; " +
-    "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://static.cloudflareinsights.com; " +
+    // 'wasm-unsafe-eval': the 3D viewer's meshopt decoder compiles WebAssembly (no JS eval).
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://static.cloudflareinsights.com; " +
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
     "font-src 'self' https://fonts.gstatic.com; " +
     "img-src 'self' https://imagedelivery.net https://robertsspaceindustries.com " +
@@ -132,7 +133,9 @@ app.use("*", async (c, next) => {
     // F249: gtag.js beacons /g/collect to www.google.com in some GA4 configs,
     // not the *.google-analytics.com / analytics.google.com hosts. Without
     // this connect-src entry the tracker is silently CSP-blocked.
-    "connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com https://static.cloudflareinsights.com; " +
+    "connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com https://static.cloudflareinsights.com " +
+    // The 3D viewer fetches manifests, package JSON and GLBs from the renders bucket.
+    "https://renders.scbridge.app; " +
     "frame-ancestors 'none'; base-uri 'self'; form-action 'self' http://localhost:* http://127.0.0.1:*",
   );
 });
@@ -415,6 +418,7 @@ app.get("/api/status", async (c) => {
       hangarCleanup: true, // launched 2026-11-08
       fpsLoadout: true, // live everywhere behind the page-level WIP banner
       multiAccount: multiAccountEnabled(c.env),
+      model3d: c.env.ENVIRONMENT !== "production", // Stage C: on in prod with the first model upload (C8)
     },
     build: VITE_BUILD_ID ?? c.env.BUILD_ID ?? "dev",
   });

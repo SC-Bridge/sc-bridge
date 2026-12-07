@@ -85,5 +85,23 @@ describe("Health & Status", () => {
       const imgSrc = csp.split(";").map((d) => d.trim()).find((d) => d.startsWith("img-src"));
       expect(imgSrc).toContain("https://renders.scbridge.app");
     });
+
+    // The 3D viewer fetches manifests, package JSON and GLBs from the renders
+    // origin, and three.js's meshopt decoder compiles WebAssembly.
+    it("lets the 3D viewer fetch models and compile the meshopt decoder", async () => {
+      const res = await SELF.fetch("http://localhost/api/health");
+      const directives = (res.headers.get("Content-Security-Policy") ?? "").split(";").map((d) => d.trim());
+      expect(directives.find((d) => d.startsWith("connect-src"))).toContain("https://renders.scbridge.app");
+      expect(directives.find((d) => d.startsWith("script-src"))).toContain("'wasm-unsafe-eval'");
+      expect(directives.find((d) => d.startsWith("script-src"))).not.toContain("'unsafe-eval'");
+    });
+  });
+
+  describe("Feature flags", () => {
+    it("/api/status turns model3d on outside production", async () => {
+      const res = await SELF.fetch("http://localhost/api/status");
+      const body = (await res.json()) as { features: { model3d: boolean } };
+      expect(body.features.model3d).toBe(true);
+    });
   });
 });
