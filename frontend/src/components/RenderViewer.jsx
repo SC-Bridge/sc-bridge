@@ -193,6 +193,7 @@ export default function RenderViewer({ kind, itemKey, initialVariant = '', title
                 bytesStock={model.bytesStock}
                 kind={kind}
                 variant={variant}
+                view={current?.view}
                 onUnavailable={leave3dUnavailable}
               />
             </Suspense>

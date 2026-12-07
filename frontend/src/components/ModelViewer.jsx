@@ -14,15 +14,17 @@ function coarsePointer() {
  * The 3D view of one item, loaded on demand by RenderViewer (React.lazy): this module
  * and three.js form their own chunk.
  */
-export default function ModelViewer({ manifest, bytesStock, kind, variant = '', onUnavailable }) {
+export default function ModelViewer({ manifest, bytesStock, kind, variant = '', view = 'iso', onUnavailable }) {
   const [confirmed, setConfirmed] = useState(() => !(coarsePointer() && bytesStock > PHONE_LIMIT))
   const [progress, setProgress] = useState(0)
   const [status, setStatus] = useState('loading') // loading | ready | failed
   const containerRef = useRef(null)
   const viewRef = useRef(null)
   const variantRef = useRef(variant)
+  const viewRef3d = useRef(view)
   const lostRef = useRef(onUnavailable)
   variantRef.current = variant
+  viewRef3d.current = view
   lostRef.current = onUnavailable
 
   useEffect(() => {
@@ -33,6 +35,7 @@ export default function ModelViewer({ manifest, bytesStock, kind, variant = '', 
       manifestId: manifest,
       kind,
       variant: variantRef.current,
+      view: viewRef3d.current,
       onProgress: setProgress,
       onLost: () => lostRef.current?.(),
     })
@@ -55,6 +58,10 @@ export default function ModelViewer({ manifest, bytesStock, kind, variant = '', 
   useEffect(() => {
     viewRef.current?.setVariant(variant)
   }, [variant])
+
+  useEffect(() => {
+    viewRef.current?.setView(view)
+  }, [view])
 
   if (!confirmed) {
     return (
