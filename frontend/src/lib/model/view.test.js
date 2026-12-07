@@ -1,11 +1,31 @@
 import { describe, it, expect, vi } from 'vitest'
 import * as THREE from 'three'
-import { fitView, pictureBasis, poseWorn } from './view.js'
+import { fitView, pictureBasis, poseWorn, presetFor } from './view.js'
 
 const round = (v) => v.toArray().map((x) => Math.round(x * 1000) / 1000 + 0)
 const size = (x, y, z) => new THREE.Vector3(x, y, z)
 
 // Expected vectors are the cameras the published pictures recorded (model-poc renders/*/frames.json).
+// side_render.mjs: --view iso, or a run of ships, renders under the ship studio; side and worn
+// pictures of everything else under the FPS studio.
+describe('presetFor', () => {
+  it('lights an iso picture as a ship whatever the kind', () => {
+    expect(presetFor('ship_component', 'iso')).toBe('ship')
+    expect(presetFor('missile', 'iso')).toBe('ship')
+    expect(presetFor('vehicle', 'iso')).toBe('ship')
+  })
+
+  it('lights a ship side-on as a ship', () => {
+    expect(presetFor('vehicle', 'side')).toBe('ship')
+  })
+
+  it('lights side and worn pictures of everything else with the FPS studio', () => {
+    expect(presetFor('fps_weapon', 'side')).toBe('fps')
+    expect(presetFor('fps_armour', 'worn_male')).toBe('fps')
+    expect(presetFor('fps_clothing', 'worn_female')).toBe('fps')
+  })
+})
+
 describe('pictureBasis', () => {
   it('puts iso and worn pictures at the right front quarter, above, horizon level', () => {
     for (const [kind, view] of [['vehicle', 'iso'], ['fps_armour', 'worn_male'], ['fps_clothing', 'worn_female'], ['cargo_crate', 'iso']]) {
