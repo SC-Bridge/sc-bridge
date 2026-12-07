@@ -418,7 +418,7 @@ app.get("/api/status", async (c) => {
       hangarCleanup: true, // launched 2026-11-08
       fpsLoadout: true, // live everywhere behind the page-level WIP banner
       multiAccount: multiAccountEnabled(c.env),
-      model3d: c.env.ENVIRONMENT !== "production", // Stage C: on in prod with the first model upload (C8)
+      model3d: true, // Stage C: launched 2026-12-07 (C8)
     },
     build: VITE_BUILD_ID ?? c.env.BUILD_ID ?? "dev",
   });
