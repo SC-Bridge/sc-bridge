@@ -1,6 +1,8 @@
-/* tokens.css — Design language foundation (dark mode).
- * Extracted from the Crafting v2 spec (tools/docs/design/crafting-v2-design-language.md).
- * Future light and colorblind modes will define parallel :root[data-theme="..."] blocks.
+/* tokens.css — Design language foundation.
+ * The :root block is the original dark look, extracted from the Crafting v2 spec
+ * (tools/docs/design/crafting-v2-design-language.md).
+ * The :root[data-theme] blocks at the end are the Showroom tokens
+ * (tools/docs/ux-overhaul/design.md §1).
  */
 
 :root {
@@ -110,6 +112,47 @@
   --scrollbar-thumb:        rgba(91, 155, 213, 0.25);
   --scrollbar-thumb-hover:  rgba(34, 211, 238, 0.4);
   --scrollbar-thumb-active: rgba(34, 211, 238, 0.6);
+}
+
+/* Showroom semantic tokens (UX overhaul, plan 01).
+ * Rebuilt pages use only these, through the Tailwind names in tailwind.config.js
+ * (bg-surface-*, text-ink, text-ink-muted, border-line, text-accent, rarity-*).
+ * The variables above stay for pages not yet rebuilt.
+ * There is deliberately no "faint" text colour: it cannot reach WCAG AA.
+ * src/styles/tokens.test.js checks every text colour against every surface. */
+
+:root[data-theme="dark"] {
+  --bg-page:   #15171b;
+  --bg-card:   #1f2228;
+  --bg-raised: #262a31;
+  --bg-floor:  #121418;
+  --ink:       #f1f2f4;
+  --ink-muted: #a2a8b3;
+  --line:      #2e323a;
+  --accent:    #7d9bff;
+
+  --rarity-common:    #9aa3ad;
+  --rarity-uncommon:  #4fd28a;
+  --rarity-rare:      #4aa8ff;
+  --rarity-epic:      #b77bff;
+  --rarity-legendary: #ffb23e;
+}
+
+:root[data-theme="light"] {
+  --bg-page:   #eceef1;
+  --bg-card:   #ffffff;
+  --bg-raised: #f7f8f9;
+  --bg-floor:  #dfe2e7;
+  --ink:       #12151a;
+  --ink-muted: #5a616d;
+  --line:      #e3e6ea;
+  --accent:    #1f4fff;
+
+  --rarity-common:    #9aa3ad;
+  --rarity-uncommon:  #4fd28a;
+  --rarity-rare:      #4aa8ff;
+  --rarity-epic:      #b77bff;
+  --rarity-legendary: #ffb23e;
 }
 
 /* Global default: tabular figures so numeric columns align cleanly. */

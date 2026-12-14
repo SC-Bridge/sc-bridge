@@ -17,6 +17,27 @@ export default {
         'sc-success': '#2ec4b6',
         'sc-lti': '#a78bfa',
         'sc-melt': '#f0c674',
+        // Showroom semantic tokens (UX overhaul plan 01) — values live in
+        // src/styles/tokens.css per data-theme. Rebuilt pages use only these.
+        surface: {
+          page: 'var(--bg-page)',
+          card: 'var(--bg-card)',
+          raised: 'var(--bg-raised)',
+          floor: 'var(--bg-floor)',
+        },
+        ink: {
+          DEFAULT: 'var(--ink)',
+          muted: 'var(--ink-muted)',
+        },
+        line: 'var(--line)',
+        accent: 'var(--accent)',
+        rarity: {
+          common: 'var(--rarity-common)',
+          uncommon: 'var(--rarity-uncommon)',
+          rare: 'var(--rarity-rare)',
+          epic: 'var(--rarity-epic)',
+          legendary: 'var(--rarity-legendary)',
+        },
       },
       fontFamily: {
         mono: ['"JetBrains Mono"', '"Fira Code"', 'monospace'],
