@@ -2,10 +2,10 @@ import { useState, useEffect, useRef } from 'react'
 import { useSession } from '../lib/auth-client'
 import { usePreferences, setPreferences as persistPreferences } from './useAPI'
 
-const FONT_PRESETS = {
+export const FONT_PRESETS = {
   default: {
-    body: '"Inter", "Segoe UI"',
-    display: '"Electrolize", "Rajdhani"',
+    body: '"Archivo", "Segoe UI", system-ui, sans-serif',
+    display: '"Archivo", "Segoe UI", system-ui, sans-serif',
   },
   lexend: {
     body: '"Lexend"',
