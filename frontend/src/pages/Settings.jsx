@@ -12,7 +12,7 @@ import { formatDate } from '../lib/dates'
 import { derivePreviewOptions } from '../lib/previewChannel'
 
 const FONT_OPTIONS = [
-  { key: 'default', label: 'Default', desc: 'Inter body + Electrolize headings', preview: '"Inter", "Segoe UI"' },
+  { key: 'default', label: 'Default', desc: 'Archivo, the site\'s own typeface', preview: '"Archivo", "Segoe UI", system-ui, sans-serif' },
   { key: 'lexend', label: 'Lexend', desc: 'Designed for improved reading fluency', preview: '"Lexend"' },
   { key: 'atkinson', label: 'Atkinson Hyperlegible', desc: 'Maximum character distinction', preview: '"Atkinson Hyperlegible"' },
   { key: 'opendyslexic', label: 'OpenDyslexic', desc: 'Weighted bottoms to reduce letter swapping', preview: '"OpenDyslexic"' },

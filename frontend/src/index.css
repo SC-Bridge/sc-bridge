@@ -5,8 +5,10 @@
 
 @layer base {
   :root {
-    --font-body: "Inter", "Segoe UI";
-    --font-display: "Electrolize", "Rajdhani";
+    /* Showroom type (UX overhaul plan 02). useFontPreference overrides both
+     * when a player picks Lexend, Atkinson Hyperlegible or OpenDyslexic. */
+    --font-body: "Archivo", "Segoe UI", system-ui, sans-serif;
+    --font-display: "Archivo", "Segoe UI", system-ui, sans-serif;
   }
 
   body {
@@ -114,10 +116,8 @@
   }
 
   .stat-value {
-    /* Electrolize ships one weight (400). `font-bold` (700) forced the browser
-     * to synthesize bold, which renders "0" as a tofu square in Chromium on
-     * some platforms (F218/F232). Keep the display font but drop the synthetic
-     * bold — Electrolize is distinctive enough at 400. */
+    /* No font-bold here: with the old one-weight display font it forced a
+     * synthetic bold that drew "0" as a tofu square in Chromium (F218/F232). */
     @apply text-2xl font-display text-white;
   }
 
@@ -267,4 +267,9 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Showroom wide cut for names and headings (UX overhaul plan 02). */
+@layer utilities {
+  .font-wide { font-stretch: 125%; }
 }

@@ -39,6 +39,19 @@ export default {
           legendary: 'var(--rarity-legendary)',
         },
       },
+      // Showroom type scale (UX overhaul plan 02): nothing below 14 px, so
+      // text-xs is lifted to the same floor as text-sm. Sizes above 4xl stay
+      // Tailwind's own.
+      fontSize: {
+        xs: ['14px', { lineHeight: '20px' }],
+        sm: ['14px', { lineHeight: '20px' }],
+        base: ['16px', { lineHeight: '24px' }],
+        lg: ['19px', { lineHeight: '28px' }],
+        xl: ['24px', { lineHeight: '32px' }],
+        '2xl': ['32px', { lineHeight: '38px' }],
+        '3xl': ['46px', { lineHeight: '52px' }],
+        '4xl': ['64px', { lineHeight: '68px' }],
+      },
       fontFamily: {
         mono: ['"JetBrains Mono"', '"Fira Code"', 'monospace'],
         display: ['var(--font-display)', 'sans-serif'],
