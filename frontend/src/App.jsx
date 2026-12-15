@@ -6,6 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary'
 import RequireAuth from './components/RequireAuth'
 import RequireFeature from './components/RequireFeature'
 import useFontPreference from './hooks/useFontPreference'
+import useTheme from './hooks/useTheme'
 import { useStatus, usePreferences, setPreferences } from './hooks/useAPI'
 import { useVersionSkewGuard } from './hooks/useVersionSkewGuard'
 import { authClient, useSession, signOut } from './lib/auth-client'
@@ -599,6 +600,7 @@ function ImpersonationBanner() {
 
 export default function App() {
   useFontPreference()
+  useTheme()
   const [expandedMenu, setExpandedMenu] = useState(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
