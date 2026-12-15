@@ -170,6 +170,38 @@ describe("Settings — /api/settings/preferences", () => {
     });
   });
 
+  // UX overhaul plan 05: the theme follows the player to every device.
+  describe("PUT /api/settings/preferences -- theme", () => {
+    const put = (headers: Record<string, string>, body: unknown) =>
+      SELF.fetch("http://localhost/api/settings/preferences", {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    it.each(["light", "dark"])("stores and returns theme %s", async (theme) => {
+      const { sessionToken } = await createTestUser(env.DB);
+      const headers = await authHeaders(sessionToken);
+
+      expect((await put(headers, { theme })).status).toBe(200);
+
+      const getRes = await SELF.fetch("http://localhost/api/settings/preferences", { headers });
+      const body = (await getRes.json()) as Record<string, string>;
+      expect(body.theme).toBe(theme);
+    });
+
+    it.each(["neon", "Dark", "", 1, null])("rejects theme %j with 400 and stores nothing", async (theme) => {
+      const { sessionToken } = await createTestUser(env.DB);
+      const headers = await authHeaders(sessionToken);
+
+      const res = await put(headers, { theme, privacyMode: "hidden" });
+      expect(res.status).toBe(400);
+
+      const getRes = await SELF.fetch("http://localhost/api/settings/preferences", { headers });
+      expect(await getRes.json()).toEqual({});
+    });
+  });
+
   describe("PUT /api/settings/preferences -- publicFleetShare", () => {
     it("accepts publicFleetShare='true' and persists it", async () => {
       const { sessionToken } = await createTestUser(env.DB);

@@ -183,6 +183,8 @@ export function settingsRoutes() {
     validate("json", z.object({
       timezone: z.string().max(200).optional(),
       fontPreference: z.string().max(200).optional(),
+      // Showroom theme (UX overhaul plan 05). Only these two values are valid.
+      theme: z.enum(['dark', 'light']).optional(),
       adminPreviewPatch: z.string().max(100).nullable().optional(),
       sync_consent: z.string().max(100).nullable().optional(),
       preferredGameVersion: z.string().max(100).nullable().optional(),
