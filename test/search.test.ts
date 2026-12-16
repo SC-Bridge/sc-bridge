@@ -9,7 +9,7 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import { SELF, env } from "cloudflare:test";
 import { setupTestDatabase, TEST_GAME_VERSION_ID } from "./apply-migrations";
-import { normaliseQuery, searchCacheKey, buildSearchStatements, SEARCH_KINDS } from "../src/lib/search";
+import { normaliseQuery, searchCacheKey, buildSearchStatements, SEARCH_KINDS, missionTypeLabel } from "../src/lib/search";
 
 const V = TEST_GAME_VERSION_ID;
 
@@ -58,13 +58,13 @@ async function seed(db: D1Database) {
        VALUES ('qzv-loc-cluster', 'Qzv Clusterparent', 'qzv-clusterparent', 'unknown', ?)`,
     ).bind(V),
     db.prepare(
-      `INSERT INTO missions (uuid, title, mission_giver, category, game_version_id)
-       VALUES ('qzv-m-1', 'Qzv Bounty', 'Bounty Hunters Guild', 'bounty', ?)`,
+      `INSERT INTO missions (uuid, title, mission_giver, mission_type, game_version_id)
+       VALUES ('qzv-m-1', 'Qzv Bounty', 'northrock_bounty', 'bountyhunter', ?)`,
     ).bind(V),
     // Same title twice: one result.
     db.prepare(
-      `INSERT INTO missions (uuid, title, mission_giver, category, game_version_id)
-       VALUES ('qzv-m-2', 'Qzv Bounty', 'Bounty Hunters Guild', 'bounty', ?)`,
+      `INSERT INTO missions (uuid, title, mission_giver, mission_type, game_version_id)
+       VALUES ('qzv-m-2', 'Qzv Bounty', 'northrock_bounty', 'bountyhunter', ?)`,
     ).bind(V),
     db.prepare(
       `INSERT INTO missions (uuid, title, not_for_release, game_version_id)
@@ -122,7 +122,7 @@ describe("GET /api/search", () => {
     const { body } = await search("q=qzv");
     expect(body.items[0]).toMatchObject({ kind: "item", name: "Qzv Rifle", href: "/loot/qzv-item-1/detail" });
     expect(body.locations.find((l) => l.name === "Qzv Station")).toMatchObject({ kind: "location", name: "Qzv Station", href: "/poi/qzv-station", subtitle: "Space station" });
-    expect(body.missions[0]).toMatchObject({ kind: "mission", name: "Qzv Bounty", href: "/missions?q=Qzv%20Bounty", subtitle: "Bounty Hunters Guild" });
+    expect(body.missions[0]).toMatchObject({ kind: "mission", name: "Qzv Bounty", href: "/missions?q=Qzv%20Bounty", subtitle: "Bounty hunter" });
   });
 
   it("matches case-insensitively: name prefix, then word start, then anywhere", async () => {
@@ -177,6 +177,21 @@ describe("GET /api/search", () => {
 });
 
 describe("search helpers", () => {
+  it("labels mission types in plain words", () => {
+    // The mission_type values found in the live data.
+    expect(missionTypeLabel("bountyhunter")).toBe("Bounty hunter");
+    expect(missionTypeLabel("servicebeacon")).toBe("Service beacon");
+    expect(missionTypeLabel("hauling_planetary")).toBe("Planetary hauling");
+    expect(missionTypeLabel("hauling_interstellar")).toBe("Interstellar hauling");
+    expect(missionTypeLabel("hauling")).toBe("Hauling");
+    expect(missionTypeLabel("missiontype.delivery")).toBe("Delivery");
+    expect(missionTypeLabel("missiontype.search")).toBe("Search and rescue");
+    expect(missionTypeLabel("mercenary")).toBe("Mercenary");
+    expect(missionTypeLabel("ecn")).toBe("ECN");
+    expect(missionTypeLabel("unknown")).toBeNull();
+    expect(missionTypeLabel(null)).toBeNull();
+  });
+
   it("normalises the query: trimmed, lower-case, single spaces", () => {
     expect(normaliseQuery("  Qzv   ARROW ")).toBe("qzv arrow");
   });

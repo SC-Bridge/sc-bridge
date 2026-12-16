@@ -58,6 +58,30 @@ function humanise(value: string | null | undefined): string | null {
   return text ? text[0].toUpperCase() + text.slice(1) : null;
 }
 
+// Mission-type keys that humanise() can't read: run-together words, CIG's
+// shorthand, and the "hauling_<range>" family.
+const MISSION_TYPE_LABELS: Record<string, string> = {
+  bountyhunter: "Bounty hunter",
+  servicebeacon: "Service beacon",
+  search: "Search and rescue",
+  ecn: "ECN",
+};
+
+/**
+ * A mission's type in plain words: "missiontype.delivery" → "Delivery",
+ * "hauling_planetary" → "Planetary hauling". missions.category is empty in the
+ * live data and mission_giver holds internal keys, so the type is the subtitle.
+ */
+export function missionTypeLabel(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const key = raw.trim().toLowerCase().replace(/^missiontype\./, "");
+  if (!key || key === "unknown") return null;
+  if (MISSION_TYPE_LABELS[key]) return MISSION_TYPE_LABELS[key];
+  const hauling = /^hauling_(\w+)$/.exec(key);
+  if (hauling) return humanise(`${hauling[1]} hauling`);
+  return humanise(key);
+}
+
 // LIKE patterns with %, _ and \ in the query taken as text.
 function likePatterns(q: string): { contains: string; prefix: string; wordStart: string } {
   const esc = q.replace(/[\\%_]/g, (m) => `\\${m}`);
@@ -122,7 +146,7 @@ export function buildSearchStatements(db: D1Database, q: string, limit: number, 
 
   // One row per title: many generated missions share one.
   const missions = db.prepare(
-    `SELECT ${MISSION_TITLE} AS title, MIN(m.mission_giver) AS giver, MIN(m.category) AS category
+    `SELECT ${MISSION_TITLE} AS title, MIN(COALESCE(m.category, m.mission_type)) AS mission_type
      FROM ${t("missions")} m
      WHERE COALESCE(m.not_for_release, 0) = 0
        AND COALESCE(m.removed, 0) = 0 AND COALESCE(m.is_deleted, 0) = 0
@@ -140,7 +164,7 @@ export function buildSearchStatements(db: D1Database, q: string, limit: number, 
 type ShipRow = RenderCols & { name: string; slug: string; manufacturer: string | null };
 type ItemRow = RenderCols & { uuid: string; name: string; category: string | null; manufacturer_name: string | null };
 type LocationRow = { name: string; slug: string; location_type: string | null; parent: string | null };
-type MissionRow = { title: string; giver: string | null; category: string | null };
+type MissionRow = { title: string; mission_type: string | null };
 
 /** Run the search. `q` must already be normalised and long enough. */
 export async function runSearch(db: D1Database, q: string, limit: number, isPTU: boolean): Promise<SearchResult> {
@@ -175,7 +199,7 @@ export async function runSearch(db: D1Database, q: string, limit: number, isPTU:
     missions: (missions.results as MissionRow[]).map((r) => ({
       kind: "mission",
       name: r.title,
-      subtitle: r.giver ?? humanise(r.category),
+      subtitle: missionTypeLabel(r.mission_type),
       href: `/missions?q=${encodeURIComponent(r.title)}`,
       render: null,
     })),
