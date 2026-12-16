@@ -1438,28 +1438,13 @@ export async function getGameVersions(db: D1Database): Promise<{ code: string; c
 }
 
 /**
- * Every listable loot item with its render (see lootRenderJoin: the stock
- * render, or for a weapon finish the base weapon's render of that finish).
- * item_renders has no PTU shadow, so both channels join the same table;
- * lootRenderJoin attaches at most one row per item.
+ * The Item Finder's rule for which loot_map rows a player sees (alias `lm`).
+ * Shared by getLootItems and the site search, so both show the same items.
+ * lil, ti: the loot_item_locations and terminal_inventory table names for the
+ * channel (ptu_ prefixed on PTU).
  */
-export async function getLootItems(
-  db: D1Database,
-  isPTU = false,
-): Promise<Array<LootItem & { render: RenderRef | null }>> {
-  const lm = isPTU ? "ptu_loot_map" : "loot_map";
-  const lil = isPTU ? "ptu_loot_item_locations" : "loot_item_locations";
-  const ti = isPTU ? "ptu_terminal_inventory" : "terminal_inventory";
-  const sql = `SELECT lm.id, lm.uuid, lm.name, lm.type, lm.sub_type, lm.rarity,
-        lm.category, lm.manufacturer_name,
-        ${lootHasFlags(isPTU)},
-        ${LOOT_SUMMARY_COLS},
-        ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key,
-        r.variant AS render_variant
-      FROM ${lm} lm
-      ${lootSummaryJoins(isPTU)}
-      ${lootRenderJoin("r", "lm.class_name")}
-      WHERE lm.name NOT IN ('<= PLACEHOLDER =>')
+export function lootVisibleWhere(lil: string, ti: string): string {
+  return `lm.name NOT IN ('<= PLACEHOLDER =>')
         AND lm.name NOT LIKE 'EntityClassDefinition.%'
         AND (lm.type IS NOT NULL AND lm.type != '' OR lm.category IS NOT NULL)
         AND COALESCE(lm.type, '') NOT IN (
@@ -1484,7 +1469,32 @@ export async function getLootItems(
         -- one only when something sells or drops it.
         AND NOT (lm.category = 'ship_component' AND COALESCE(lm.type, '') = ''
           AND NOT EXISTS(SELECT 1 FROM ${lil} _src WHERE _src.loot_map_id = lm.id)
-          AND NOT EXISTS(SELECT 1 FROM ${ti} _sti WHERE _sti.item_uuid = lm.uuid AND ${pricedSQL("_sti")}))
+          AND NOT EXISTS(SELECT 1 FROM ${ti} _sti WHERE _sti.item_uuid = lm.uuid AND ${pricedSQL("_sti")}))`;
+}
+
+/**
+ * Every listable loot item with its render (see lootRenderJoin: the stock
+ * render, or for a weapon finish the base weapon's render of that finish).
+ * item_renders has no PTU shadow, so both channels join the same table;
+ * lootRenderJoin attaches at most one row per item.
+ */
+export async function getLootItems(
+  db: D1Database,
+  isPTU = false,
+): Promise<Array<LootItem & { render: RenderRef | null }>> {
+  const lm = isPTU ? "ptu_loot_map" : "loot_map";
+  const lil = isPTU ? "ptu_loot_item_locations" : "loot_item_locations";
+  const ti = isPTU ? "ptu_terminal_inventory" : "terminal_inventory";
+  const sql = `SELECT lm.id, lm.uuid, lm.name, lm.type, lm.sub_type, lm.rarity,
+        lm.category, lm.manufacturer_name,
+        ${lootHasFlags(isPTU)},
+        ${LOOT_SUMMARY_COLS},
+        ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key,
+        r.variant AS render_variant
+      FROM ${lm} lm
+      ${lootSummaryJoins(isPTU)}
+      ${lootRenderJoin("r", "lm.class_name")}
+      WHERE ${lootVisibleWhere(lil, ti)}
       ORDER BY lm.name ASC`;
   const result = await db.prepare(sql).all<LootItem & RenderCols>();
   return result.results.map(withRender);
