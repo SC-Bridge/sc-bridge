@@ -12,6 +12,12 @@ import Toggle from '../ui/Toggle'
 import Menu from '../ui/Menu'
 import Dialog from '../ui/Dialog'
 import Sheet from '../ui/Sheet'
+import PageHeader from '../ui/PageHeader'
+import FilterBar from '../ui/FilterBar'
+import Breadcrumb from '../ui/Breadcrumb'
+import EmptyState from '../ui/EmptyState'
+import LoadingState from '../ui/LoadingState'
+import ErrorState from '../ui/ErrorState'
 
 // Staff preview of the Showroom kit (UX overhaul plan 07): every component,
 // dark and light side by side. Admin-only route: /ui-kit.
@@ -35,6 +41,8 @@ function KitPanel({ theme, title }) {
   const [sort, setSort] = useState('name')
   const [owned, setOwned] = useState(false)
   const [hidden, setHidden] = useState(true)
+  const [ready, setReady] = useState(false)
+  const [order, setOrder] = useState('name')
   // Overlays render inside the panel so they keep its theme.
   const [panel, setPanel] = useState(null)
 
@@ -150,6 +158,47 @@ function KitPanel({ theme, title }) {
           </div>
         </Sheet>
       </Section>
+
+      <div className="space-y-3">
+        <h3 className="text-sm text-ink-muted">Page structure</h3>
+        <div className="space-y-4 rounded-lg border border-line p-4">
+          <Breadcrumb items={[{ label: 'Reference', to: '/ships' }, { label: 'Ships', to: '/ships' }, { label: 'Carrack' }]} />
+          <PageHeader
+            title="Ships"
+            description="Every flyable ship in the current patch."
+            actions={<Button variant="secondary">Compare</Button>}
+          />
+          <FilterBar
+            container={panel}
+            activeCount={ready ? 1 : 0}
+            filters={<Checkbox label="Flight ready only" checked={ready} onChange={setReady} />}
+            sort={
+              <Select
+                label="Order by"
+                value={order}
+                onChange={setOrder}
+                options={[
+                  { value: 'name', label: 'Name' },
+                  { value: 'price', label: 'Price' },
+                ]}
+              />
+            }
+          />
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <h3 className="text-sm text-ink-muted">States</h3>
+        <EmptyState
+          title="No ships in your fleet yet"
+          description="Import your hangar to see your ships here."
+          action={<Button>Import hangar</Button>}
+        />
+        <ErrorState title="Couldn't load ships" description="Check your connection and try again." onRetry={() => {}} />
+        <LoadingState shape="list" label="Loading ships" />
+        <LoadingState shape="grid" label="Loading ships" />
+        <LoadingState shape="detail" label="Loading ship" />
+      </div>
     </section>
   )
 }
