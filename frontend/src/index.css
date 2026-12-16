@@ -74,6 +74,15 @@
 }
 
 @layer components {
+  /* Showroom studio floor (UX overhaul plan 10): a soft pool of floor colour
+     under the object and a fade from the raised surface to the page. Soft
+     falloffs only, so there is no hard horizontal edge in either theme. */
+  .studio-floor {
+    background:
+      radial-gradient(75% 50% at 50% 96%, var(--bg-floor) 0%, transparent 72%),
+      linear-gradient(180deg, var(--bg-raised) 0%, var(--bg-raised) 45%, var(--bg-page) 100%);
+  }
+
   .panel {
     @apply bg-sc-panel/90 backdrop-blur-sm border border-sc-border rounded-lg transition-all duration-200;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);

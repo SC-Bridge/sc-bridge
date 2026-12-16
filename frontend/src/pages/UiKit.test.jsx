@@ -40,6 +40,9 @@ describe('UiKit preview', () => {
     panel.getByRole('heading', { name: 'No ships in your fleet yet' })
     panel.getByRole('alert')
     expect(panel.getAllByRole('status').map((s) => s.dataset.shape)).toEqual(['list', 'grid', 'detail'])
+    expect(panel.getAllByRole('heading', { level: 3, name: 'Carrack' })).toHaveLength(2)
+    expect(panel.getAllByRole('heading', { level: 1, name: 'Carrack' })).toHaveLength(1)
+    expect(panel.getAllByText('Ship with no render', { selector: 'span' }).length).toBeGreaterThan(0)
   })
 
   it('opens an overlay inside its own panel so it keeps that theme', async () => {
