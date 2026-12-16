@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
+import { LogOut, Settings, SlidersHorizontal, User } from 'lucide-react'
 import Button from '../ui/Button'
 import IconButton from '../ui/IconButton'
 import Pill from '../ui/Pill'
@@ -9,6 +9,9 @@ import SearchField from '../ui/SearchField'
 import Select from '../ui/Select'
 import Checkbox from '../ui/Checkbox'
 import Toggle from '../ui/Toggle'
+import Menu from '../ui/Menu'
+import Dialog from '../ui/Dialog'
+import Sheet from '../ui/Sheet'
 
 // Staff preview of the Showroom kit (UX overhaul plan 07): every component,
 // dark and light side by side. Admin-only route: /ui-kit.
@@ -32,11 +35,14 @@ function KitPanel({ theme, title }) {
   const [sort, setSort] = useState('name')
   const [owned, setOwned] = useState(false)
   const [hidden, setHidden] = useState(true)
+  // Overlays render inside the panel so they keep its theme.
+  const [panel, setPanel] = useState(null)
 
   const togglePill = (r) => setRarity((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]))
 
   return (
     <section
+      ref={setPanel}
       data-theme={theme}
       aria-label={title}
       className="space-y-8 rounded-xl border border-line bg-surface-page p-6 text-ink"
@@ -110,6 +116,39 @@ function KitPanel({ theme, title }) {
 
       <Section title="Toggle">
         <Toggle label="Show hidden items" checked={hidden} onChange={setHidden} />
+      </Section>
+
+      <Section title="Overlays">
+        <Menu
+          container={panel}
+          trigger={<IconButton label="Account" icon={User} />}
+          items={[
+            { id: 'settings', label: 'Settings', icon: Settings, onSelect: () => {} },
+            { id: 'signout', label: 'Sign out', icon: LogOut, onSelect: () => {} },
+          ]}
+        />
+        <Dialog
+          container={panel}
+          title="Remove this ship?"
+          description="It leaves your fleet. Your pledge history stays."
+          trigger={<Button variant="secondary">Open dialog</Button>}
+        >
+          <div className="flex justify-end gap-3">
+            <Button variant="quiet">Cancel</Button>
+            <Button>Remove ship</Button>
+          </div>
+        </Dialog>
+        <Sheet
+          container={panel}
+          title="Filters"
+          description="Narrow the ship list."
+          trigger={<Button variant="secondary">Open sheet</Button>}
+        >
+          <div className="flex flex-col items-start gap-4">
+            <Checkbox label="Owned only" checked={owned} onChange={setOwned} />
+            <Toggle label="Show hidden items" checked={hidden} onChange={setHidden} />
+          </div>
+        </Sheet>
       </Section>
     </section>
   )

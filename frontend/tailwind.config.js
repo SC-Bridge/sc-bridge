@@ -82,6 +82,23 @@ export default {
           '0%': { opacity: '0', transform: 'translateY(16px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
+        // Sheet slides (UX overhaul plan 08): bottom edge on phones, right edge from md.
+        'sheet-up': {
+          '0%': { transform: 'translateY(100%)' },
+          '100%': { transform: 'translateY(0)' },
+        },
+        'sheet-down': {
+          '0%': { transform: 'translateY(0)' },
+          '100%': { transform: 'translateY(100%)' },
+        },
+        'sheet-in': {
+          '0%': { transform: 'translateX(100%)' },
+          '100%': { transform: 'translateX(0)' },
+        },
+        'sheet-out': {
+          '0%': { transform: 'translateX(0)' },
+          '100%': { transform: 'translateX(100%)' },
+        },
         'glow-pulse': {
           '0%, 100%': { boxShadow: '0 0 8px rgba(34, 211, 238, 0.3)' },
           '50%': { boxShadow: '0 0 20px rgba(34, 211, 238, 0.5)' },
@@ -95,6 +112,10 @@ export default {
         'slide-up': 'slide-up 0.3s ease-out',
         'stagger-fade-up': 'stagger-fade-up 0.4s ease-out both',
         'glow-pulse': 'glow-pulse 2s ease-in-out infinite',
+        'sheet-up': 'sheet-up 0.2s ease-out',
+        'sheet-down': 'sheet-down 0.15s ease-in',
+        'sheet-in': 'sheet-in 0.2s ease-out',
+        'sheet-out': 'sheet-out 0.15s ease-in',
       },
     },
   },

@@ -265,4 +265,12 @@ describe('Toggle', () => {
     expect(sw.className).toContain(FOCUS_RING)
     expect(sw.className).toMatch(TOUCH)
   })
+
+  // The button centres its text, so a thumb with no left edge set starts in
+  // the middle of the track and, when on, slides past its end.
+  it.each([false, true])('pins the thumb to the left of the track (checked=%s)', (checked) => {
+    render(<Toggle label="Show hidden items" checked={checked} onChange={() => {}} />)
+    const thumb = screen.getByRole('switch').firstElementChild.firstElementChild
+    expect(thumb.className).toMatch(/(^|\s)left-0(\s|$)/)
+  })
 })
