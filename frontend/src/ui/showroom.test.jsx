@@ -82,6 +82,18 @@ describe('Stage', () => {
     expect(screen.getByRole('img').className).toMatch(/(^|\s)w-full(\s|$)/)
   })
 
+  // A loaded image's own (square) shape would otherwise set the grid row's
+  // height: it overflowed the 4:3 stage and the ship sat low, clipped at the
+  // bottom. The image is held in a box pinned to the stage's inner edges.
+  it('holds the image inside the stage, so a loaded render stays centred', () => {
+    const { container } = render(<Stage src={IMG} name="Carrack" />)
+    expect(container.firstChild.className).toMatch(/(^|\s)relative(\s|$)/)
+    const box = screen.getByRole('img').parentElement
+    expect(box).not.toBe(container.firstChild)
+    expect(box.className).toMatch(/(^|\s)absolute(\s|$)/)
+    expect(box.className).toMatch(/(^|\s)inset-4(\s|$)/)
+  })
+
   it('sets the fallback name small on a compact stage', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     render(<Stage name="Ship with no render" compact />)
