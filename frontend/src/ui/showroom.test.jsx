@@ -94,6 +94,25 @@ describe('Stage', () => {
     expect(box.className).toMatch(/(^|\s)inset-4(\s|$)/)
   })
 
+  // Renders are square with the ship across the full width and empty space
+  // above and below. Gavin wants the ship at stage width: fill the stage and
+  // crop that empty space evenly, rather than shrink the ship to fit.
+  it('fills the stage width, cropping the empty space above and below evenly', () => {
+    render(<Stage src={IMG} name="Carrack" />)
+    const cls = screen.getByRole('img').className
+    expect(cls).toMatch(/(^|\s)object-cover(\s|$)/)
+    expect(cls).not.toMatch(/(^|\s)object-contain(\s|$)/)
+  })
+
+  // A compact stage is about 2:1 inside its padding: filling the width there
+  // would cut the top and bottom off most ships, so it shows the whole render.
+  it('shows the whole render on a compact stage', () => {
+    render(<Stage src={IMG} name="Carrack" compact />)
+    const cls = screen.getByRole('img').className
+    expect(cls).toMatch(/(^|\s)object-contain(\s|$)/)
+    expect(cls).not.toMatch(/(^|\s)object-cover(\s|$)/)
+  })
+
   it('sets the fallback name small on a compact stage', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     render(<Stage name="Ship with no render" compact />)

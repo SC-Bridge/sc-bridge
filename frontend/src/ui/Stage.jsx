@@ -3,12 +3,18 @@ import { useEffect, useState } from 'react'
 // A render on the studio floor (.studio-floor in index.css: soft gradients
 // from the theme tokens, no hard edges). Size comes from className. If there
 // is no render, or it fails to load, the object's name sits on the floor.
-// The image fills a box pinned to the stage's inner edges (object-contain
-// keeps its shape), so it has a size before it loads and lazy loading can see
-// it. Left in the grid flow, a loaded square render set the row's height,
-// overflowed the stage and sat low. priority loads it at once: use it for the
-// main render above the fold.
-// compact: a thumbnail-sized stage, so the fallback name is set small.
+// The image fills a box pinned to the stage's inner edges. Left in the grid
+// flow, a loaded square render set the row's height, overflowed the stage and
+// sat low. The box also gives the image a size before it loads, so lazy
+// loading can see it. priority loads it at once: use it for the main render
+// above the fold.
+// Renders are square with the ship across the full width and empty space
+// above and below, so object-cover keeps the ship at stage width and crops
+// that space evenly. The tallest ships (about 1 in 11) lose a little top and
+// bottom on a 4:3 stage.
+// compact: a thumbnail-sized stage (about 2:1 inside its padding). Cover would
+// cut most ships there, so it shows the whole render and sets the fallback
+// name small.
 export default function Stage({ src, name, priority = false, compact = false, className = '', imgClassName = '' }) {
   const [failedSrc, setFailedSrc] = useState(null)
   const showImage = src && failedSrc !== src
@@ -31,7 +37,7 @@ export default function Stage({ src, name, priority = false, compact = false, cl
               console.warn(`Stage: render failed to load for "${name}"`)
               setFailedSrc(src)
             }}
-            className={`h-full w-full object-contain drop-shadow-xl ${imgClassName}`}
+            className={`h-full w-full ${compact ? 'object-contain' : 'object-cover'} drop-shadow-xl ${imgClassName}`}
           />
         </div>
       ) : (
