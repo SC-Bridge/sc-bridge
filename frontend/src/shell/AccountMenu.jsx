@@ -7,28 +7,26 @@ import { useSession, signOut } from '../lib/auth-client'
 
 const ADMIN_ROLES = ['admin', 'super_admin']
 
-// The account menu (navigation.md): Account, Settings, Admin and Users for
-// admins, sign out. Signed out, it offers sign in and register. Users stays
-// super-admin only, as in the old sidebar.
-export default function AccountMenu() {
+// The account entries (navigation.md): Account, Settings, Admin for admins,
+// Users for super admins (as in the old sidebar), Sign out. Signed out: Sign
+// in and Register. Shared by the desktop account menu and the phone menu sheet.
+// Returns { user, items }; items fit the kit Menu.
+export function useAccountItems() {
   const navigate = useNavigate()
   const { data: session } = useSession()
-  const user = session?.user
+  const user = session?.user ?? null
 
   if (!user) {
-    return (
-      <Menu
-        trigger={<IconButton label="Account menu" icon={User} />}
-        items={[
-          { id: 'sign-in', label: 'Sign in', icon: LogIn, onSelect: () => navigate('/login') },
-          { id: 'register', label: 'Register', icon: UserPlus, onSelect: () => navigate('/register') },
-        ]}
-      />
-    )
+    return {
+      user,
+      items: [
+        { id: 'sign-in', label: 'Sign in', icon: LogIn, onSelect: () => navigate('/login') },
+        { id: 'register', label: 'Register', icon: UserPlus, onSelect: () => navigate('/register') },
+      ],
+    }
   }
 
   const role = user.role || 'user'
-  const name = user.name || user.email
   const items = [
     { id: 'account', label: 'Account', icon: User, onSelect: () => navigate('/account') },
     { id: 'settings', label: 'Settings', icon: Settings, onSelect: () => navigate('/settings') },
@@ -44,7 +42,18 @@ export default function AccountMenu() {
       },
     },
   ].filter(Boolean)
+  return { user, items }
+}
 
+// The account menu in the desktop top bar.
+export default function AccountMenu() {
+  const { user, items } = useAccountItems()
+
+  if (!user) {
+    return <Menu trigger={<IconButton label="Account menu" icon={User} />} items={items} />
+  }
+
+  const name = user.name || user.email
   return (
     <Menu
       trigger={
@@ -54,7 +63,7 @@ export default function AccountMenu() {
           ) : (
             <User aria-hidden="true" className="h-5 w-5" />
           )}
-          <span className="hidden max-w-40 truncate md:inline">{name}</span>
+          <span className="hidden max-w-40 truncate lg:inline">{name}</span>
         </Button>
       }
       items={items}

@@ -35,5 +35,6 @@
   "src/shell/AreaBar.jsx",
   "src/shell/AccountMenu.jsx",
   "src/shell/Footer.jsx",
-  "src/shell/LegacyPage.jsx"
+  "src/shell/LegacyPage.jsx",
+  "src/shell/PhoneMenu.jsx"
 ]
