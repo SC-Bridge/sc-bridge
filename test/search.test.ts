@@ -74,6 +74,20 @@ async function seed(db: D1Database) {
       `INSERT INTO missions (uuid, title, game_version_id)
        VALUES ('qzv-m-template', 'Qzv Kill {Creature}', ?)`,
     ).bind(V),
+    // Internal keys used as titles (lower case, no spaces) are hidden; a
+    // one-word title with a capital ("Qzvbait") is real and stays.
+    db.prepare(
+      `INSERT INTO missions (uuid, title, game_version_id)
+       VALUES ('qzv-m-key', 'haulcargo_qzv_test', ?)`,
+    ).bind(V),
+    db.prepare(
+      `INSERT INTO missions (uuid, title, game_version_id)
+       VALUES ('qzv-m-key2', 'qzvdestroy', ?)`,
+    ).bind(V),
+    db.prepare(
+      `INSERT INTO missions (uuid, title, game_version_id)
+       VALUES ('qzv-m-oneword', 'Qzvbait', ?)`,
+    ).bind(V),
   ]);
 }
 
@@ -155,6 +169,9 @@ describe("GET /api/search", () => {
     expect(names(body.locations)).not.toContain("Qzv Clusterparent");
     expect(names(body.missions)).not.toContain("Qzv Secret");
     expect(names(body.missions)).not.toContain("Qzv Kill {Creature}");
+    expect(names(body.missions)).not.toContain("haulcargo_qzv_test");
+    expect(names(body.missions)).not.toContain("qzvdestroy");
+    expect(names(body.missions)).toContain("Qzvbait");
   });
 
   it("returns a mission title once, however many missions share it", async () => {

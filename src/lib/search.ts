@@ -152,6 +152,10 @@ export function buildSearchStatements(db: D1Database, q: string, limit: number, 
        AND COALESCE(m.removed, 0) = 0 AND COALESCE(m.is_deleted, 0) = 0
        AND ${MISSION_TITLE} IS NOT NULL
        AND ${MISSION_TITLE} NOT LIKE '%{%}%' AND ${MISSION_TITLE} NOT LIKE '%<var name=%'
+       -- An internal key standing in for a title ("pu_delivery_dc_stanton",
+       -- "haulcargo_mtest"): lower case with no spaces. Real one-word titles
+       -- ("Payback") are capitalised. = compares case-sensitively.
+       AND NOT (${MISSION_TITLE} NOT LIKE '% %' AND ${MISSION_TITLE} = lower(${MISSION_TITLE}))
        AND ${matches(MISSION_TITLE)}
      GROUP BY ${MISSION_TITLE}
      ORDER BY ${prefixFirst(MISSION_TITLE)}
