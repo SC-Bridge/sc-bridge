@@ -66,6 +66,16 @@ export function createAuth(env: Env) {
     },
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
+    // Runtime schema check off: Better Auth shares one in-flight check across
+    // requests on this cached instance, and Workers never settles a promise
+    // after the request that created it ends — so one ended request left every
+    // later request on the isolate returning 500. Drift is caught in CI by
+    // test/better-auth-schema.test.ts instead.
+    advanced: {
+      database: {
+        validateSchema: false,
+      },
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
