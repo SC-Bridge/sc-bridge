@@ -28,5 +28,12 @@
   "src/ui/focusRing.js",
   "src/ui/rovingKeys.js",
   "src/pages/UiKit.jsx",
-  "src/components/RequireRole.jsx"
+  "src/components/RequireRole.jsx",
+  "src/shell/navigation.js",
+  "src/shell/AppShell.jsx",
+  "src/shell/TopBar.jsx",
+  "src/shell/AreaBar.jsx",
+  "src/shell/AccountMenu.jsx",
+  "src/shell/Footer.jsx",
+  "src/shell/LegacyPage.jsx"
 ]
