@@ -18,11 +18,43 @@ import Breadcrumb from '../ui/Breadcrumb'
 import EmptyState from '../ui/EmptyState'
 import LoadingState from '../ui/LoadingState'
 import ErrorState from '../ui/ErrorState'
+import Tile from '../ui/Tile'
+import ListRow from '../ui/ListRow'
+import DetailLayout from '../ui/DetailLayout'
+import { renderUrl } from '../lib/renders'
 
 // Staff preview of the Showroom kit (UX overhaul plan 07): every component,
 // dark and light side by side. Admin-only route: /ui-kit.
 
 const RARITIES = ['Common', 'Rare', 'Legendary']
+
+// Real ships from the public ship list; the third has no render on purpose,
+// to show the name on the floor.
+const SHIPS = [
+  {
+    slug: 'anvl-carrack', name: 'Carrack', maker: 'Anvil Aerospace', hash: '1b6da639191cac92',
+    numbers: [
+      { label: 'Cargo', value: '456', unit: 'SCU' },
+      { label: 'Crew', value: '6' },
+      { label: 'Speed', value: '140', unit: 'm/s' },
+      { label: 'Pledge', value: '$600' },
+    ],
+  },
+  {
+    slug: 'drak-cutlass-black', name: 'Cutlass Black', maker: 'Drake Interplanetary', hash: 'de47405afc5c9d9a',
+    numbers: [
+      { label: 'Cargo', value: '46', unit: 'SCU' },
+      { label: 'Crew', value: '3' },
+      { label: 'Speed', value: '217', unit: 'm/s' },
+      { label: 'Pledge', value: '$110' },
+    ],
+  },
+  {
+    slug: 'no-render', name: 'Ship with no render', maker: 'Kit example',
+    numbers: [{ label: 'Cargo', value: '0', unit: 'SCU' }],
+  },
+]
+const shipSrc = (ship, size) => (ship.hash ? renderUrl({ hash: ship.hash }, size) : null)
 
 function Section({ title, children }) {
   return (
@@ -198,6 +230,23 @@ function KitPanel({ theme, title }) {
         <LoadingState shape="list" label="Loading ships" />
         <LoadingState shape="grid" label="Loading ships" />
         <LoadingState shape="detail" label="Loading ship" />
+      </div>
+
+      <div className="space-y-3">
+        <h3 className="text-sm text-ink-muted">Showroom</h3>
+        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+          {SHIPS.map((ship) => (
+            <Tile key={ship.slug} to="/ui-kit" src={shipSrc(ship, 512)} name={ship.name} maker={ship.maker} numbers={ship.numbers} />
+          ))}
+        </div>
+        <div className="space-y-2">
+          {SHIPS.map((ship) => (
+            <ListRow key={ship.slug} to="/ui-kit" src={shipSrc(ship, 512)} name={ship.name} maker={ship.maker} numbers={ship.numbers} />
+          ))}
+        </div>
+        <DetailLayout src={shipSrc(SHIPS[0], 2048)} name={SHIPS[0].name} maker={SHIPS[0].maker} numbers={SHIPS[0].numbers}>
+          <p className="max-w-prose text-base text-ink-muted">Long-range exploration ship with a hangar, a drone bay and room for six.</p>
+        </DetailLayout>
       </div>
     </section>
   )
