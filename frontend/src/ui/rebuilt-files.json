@@ -1,1 +1,15 @@
-[]
+[
+  "src/ui/Button.jsx",
+  "src/ui/IconButton.jsx",
+  "src/ui/Pill.jsx",
+  "src/ui/Tabs.jsx",
+  "src/ui/Segmented.jsx",
+  "src/ui/SearchField.jsx",
+  "src/ui/Select.jsx",
+  "src/ui/Checkbox.jsx",
+  "src/ui/Toggle.jsx",
+  "src/ui/focusRing.js",
+  "src/ui/rovingKeys.js",
+  "src/pages/UiKit.jsx",
+  "src/components/RequireRole.jsx"
+]

@@ -5,6 +5,7 @@ import LoadingState from './components/LoadingState'
 import ErrorBoundary from './components/ErrorBoundary'
 import RequireAuth from './components/RequireAuth'
 import RequireFeature from './components/RequireFeature'
+import RequireRole from './components/RequireRole'
 import useFontPreference from './hooks/useFontPreference'
 import useTheme from './hooks/useTheme'
 import { useStatus, usePreferences, setPreferences } from './hooks/useAPI'
@@ -31,6 +32,7 @@ const ShipDetail = lazy(() => import('./pages/ShipDetail'))
 const Salvageable = lazy(() => import('./pages/Salvageable'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Admin = lazy(() => import('./pages/Admin'))
+const UiKit = lazy(() => import('./pages/UiKit'))
 const UserManagement = lazy(() => import('./pages/UserManagement'))
 const Account = lazy(() => import('./pages/Account'))
 const TwoFactorVerify = lazy(() => import('./pages/TwoFactorVerify'))
@@ -547,14 +549,6 @@ function CollapsedSidebar({ onExpand }) {
   )
 }
 
-function RequireRole({ roles, children }) {
-  const { data: session } = useSession()
-  if (!session?.user?.role || !roles.includes(session.user.role)) {
-    return <Navigate to="/dashboard" replace />
-  }
-  return children
-}
-
 function VersionSkewToast() {
   const { stale, reloadNow } = useVersionSkewGuard()
   if (!stale) return null
@@ -789,6 +783,7 @@ export default function App() {
                       <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
                       <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
                       <Route path="/admin/*" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><Admin /></RequireRole></RequireAuth>} />
+                      <Route path="/ui-kit" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><UiKit /></RequireRole></RequireAuth>} />
                       <Route path="/users" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><UserManagement /></RequireRole></RequireAuth>} />
                       <Route path="/orgs" element={<RequireAuth><Orgs /></RequireAuth>} />
                       <Route path="/orgs/:slug" element={<RequireAuth><OrgProfile /></RequireAuth>} />

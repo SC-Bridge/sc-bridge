@@ -118,9 +118,12 @@
  * Rebuilt pages use only these, through the Tailwind names in tailwind.config.js
  * (bg-surface-*, text-ink, text-ink-muted, border-line, text-accent, rarity-*).
  * The variables above stay for pages not yet rebuilt.
+ * The bare [data-theme] selector lets one element show the other theme
+ * (the /ui-kit preview shows dark and light side by side).
  * There is deliberately no "faint" text colour: it cannot reach WCAG AA.
  * src/styles/tokens.test.js checks every text colour against every surface. */
 
+[data-theme="dark"],
 :root[data-theme="dark"] {
   --bg-page:   #15171b;
   --bg-card:   #1f2228;
@@ -138,6 +141,7 @@
   --rarity-legendary: #ffb23e;
 }
 
+[data-theme="light"],
 :root[data-theme="light"] {
   --bg-page:   #eceef1;
   --bg-card:   #ffffff;
