@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import UiKit from './UiKit'
 
 // Kit preview (UX overhaul plan 07): every control, dark and light side by side.
@@ -24,6 +25,17 @@ describe('UiKit preview', () => {
     panel.getByRole('combobox')
     panel.getByRole('checkbox')
     panel.getByRole('switch')
+    panel.getByRole('button', { name: 'Account' })
+    panel.getByRole('button', { name: 'Open dialog' })
+    panel.getByRole('button', { name: 'Open sheet' })
+  })
+
+  it('opens an overlay inside its own panel so it keeps that theme', async () => {
+    const user = userEvent.setup()
+    render(<UiKit />)
+    const light = screen.getByRole('region', { name: 'Light theme' })
+    await user.click(within(light).getByRole('button', { name: 'Open sheet' }))
+    expect(light.contains(screen.getByRole('dialog', { name: 'Filters' }))).toBe(true)
   })
 
   it('is in the style guard list', () => {
