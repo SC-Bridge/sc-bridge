@@ -6,6 +6,7 @@ import { createAuth } from "./lib/auth";
 import { fleetRoutes } from "./routes/fleet";
 import { rsiAccountRoutes } from "./routes/rsi-accounts";
 import { vehicleRoutes } from "./routes/vehicles";
+import { searchRoutes } from "./routes/search";
 import { getShipLoadout, getSalvageForShip, listSalvageableShips, listChangelogEntries } from "./db/queries";
 import { paintRoutes } from "./routes/paints";
 import { renderRoutes } from "./routes/renders";
@@ -458,6 +459,8 @@ app.get("/api/changelog", async (c) => {
 
 // Mount route groups — matches Go router URL structure exactly
 app.route("/api/ships", vehicleRoutes<HonoEnv>());
+// Site search: public, no sign-in (UX overhaul plan 13).
+app.route("/api/search", searchRoutes<HonoEnv>());
 app.route("/api/vehicles", fleetRoutes());
 app.route("/api/rsi-accounts", rsiAccountRoutes());
 app.route("/api/paints", paintRoutes<HonoEnv>());
