@@ -77,6 +77,13 @@
   /* Showroom studio floor (UX overhaul plan 10): a soft pool of floor colour
      under the object and a fade from the raised surface to the page. Soft
      falloffs only, so there is no hard horizontal edge in either theme. */
+  /* An old page inside the new shell (UX overhaul plan 11, LegacyPage.jsx):
+     today's navy page background, which the shell's Showroom background
+     replaced. Goes when the last old page is rebuilt. */
+  .legacy-page {
+    background: linear-gradient(180deg, #09131f 0%, #0d1b2a 40%, #0f1e30 100%);
+  }
+
   .studio-floor {
     background:
       radial-gradient(75% 50% at 50% 96%, var(--bg-floor) 0%, transparent 72%),
