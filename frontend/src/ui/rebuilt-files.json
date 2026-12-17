@@ -49,5 +49,10 @@
   "src/pages/Ships/HullPanel.jsx",
   "src/pages/Ships/StorageBreakdown.jsx",
   "src/components/PersonalInventoryTile.jsx",
-  "src/components/ModularCargo.jsx"
+  "src/components/ModularCargo.jsx",
+  "src/pages/ShipDetail/LoadoutTabs.jsx",
+  "src/pages/ShipDetail/componentStats.js",
+  "src/pages/ShipDetail/PaintsTab.jsx",
+  "src/pages/ShipDetail/SalvageTab.jsx",
+  "src/pages/Loadout/ModulesSection.jsx"
 ]
