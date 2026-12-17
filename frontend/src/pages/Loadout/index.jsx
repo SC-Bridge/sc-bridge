@@ -23,7 +23,7 @@ import LocationPlanner from './LocationPlanner'
 import SlotGroup from './SlotGroup'
 import LoadoutTotals from './LoadoutTotals'
 import { groupSlots, applyOverrides, loadoutTotals } from './slotGroups'
-import { aggregateCombatStats, renderFields } from './loadoutHelpers'
+import { renderFields } from './loadoutHelpers'
 
 // Ship loadout (UX overhaul plan 17a rebuilt the view: the frame, the totals
 // and the slots). The power pips, paints, Location Planner and cart are plan
@@ -100,7 +100,6 @@ export default function Loadout() {
   // The loadout with the player's parts in place: the power pips, totals and
   // Location Planner (#94) all read it.
   const effectiveComponents = useMemo(() => applyOverrides(stockComponents, overrides), [stockComponents, overrides])
-  const combat = useMemo(() => (stockComponents ? aggregateCombatStats(effectiveComponents) : null), [stockComponents, effectiveComponents])
 
   // Auto-collapse Point Defense section when >6 items
   useEffect(() => {
@@ -281,7 +280,7 @@ export default function Loadout() {
     body = (
       <>
         <LoadoutTotals components={stockComponents} overrides={overrides} ship={ship} />
-        <PowerPips components={stockComponents} ship={ship} combat={combat} />
+        <PowerPips components={stockComponents} ship={ship} />
         <section aria-label="Slots" className="space-y-4">
           <h2 className="font-wide text-xl font-semibold text-ink">Slots</h2>
           <div className="grid gap-4 lg:grid-cols-2">
@@ -339,7 +338,7 @@ export default function Loadout() {
               </>
             )}
             {hasComponents && (
-              <Button variant="secondary" onClick={() => setShowCart(!showCart)} aria-expanded={showCart}>
+              <Button variant="secondary" onClick={() => setShowCart(true)} aria-haspopup="dialog">
                 {cartCount > 0 ? `Cart (${cartCount})` : 'Cart'}
               </Button>
             )}
@@ -367,9 +366,7 @@ export default function Loadout() {
           onClose={() => setPickerPortId(null)}
         />
       )}
-      {showCart && (
-        <CartPanel cartData={cartData} cartLoading={cartLoading} refetchCart={refetchCart} onClose={() => setShowCart(false)} />
-      )}
+      <CartPanel open={showCart} onOpenChange={setShowCart} cartData={cartData} cartLoading={cartLoading} refetchCart={refetchCart} />
     </div>
   )
 }
