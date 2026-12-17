@@ -25,19 +25,19 @@ describe('LockedPort', () => {
     expect(screen.getByText('Pdc Aimodule Top Left')).toBeInTheDocument()
   })
 
-  it('shows "Locked" when port_name is also null', () => {
+  it('shows "Locked slot" when port_name is also null', () => {
     render(<LockedPort item={{ child_name: null, component_name: null, mount_name: null, port_name: null, component_size: null, size_max: 0 }} />)
-    expect(screen.getByText('Locked')).toBeInTheDocument()
+    expect(screen.getByText('Locked slot')).toBeInTheDocument()
   })
 
   it('shows lock icon', () => {
     render(<LockedPort item={{ child_name: null, component_name: 'Test', mount_name: null, port_name: 'test', component_size: 2, size_max: 2 }} />)
-    expect(screen.getByText('locked')).toBeInTheDocument()
+    expect(screen.getByText('Locked')).toBeInTheDocument()
   })
 
   it('shows size badge', () => {
     render(<LockedPort item={{ child_name: null, component_name: 'Test', mount_name: null, port_name: 'test', component_size: 3, size_max: 3 }} />)
-    expect(screen.getByText('S3')).toBeInTheDocument()
+    expect(screen.getByText('Size 3')).toBeInTheDocument()
   })
 
   it('shows manufacturer when available', () => {

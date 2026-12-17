@@ -54,5 +54,14 @@
   "src/pages/ShipDetail/componentStats.js",
   "src/pages/ShipDetail/PaintsTab.jsx",
   "src/pages/ShipDetail/SalvageTab.jsx",
-  "src/pages/Loadout/ModulesSection.jsx"
+  "src/pages/Loadout/ModulesSection.jsx",
+  "src/pages/Loadout/index.jsx",
+  "src/pages/Loadout/slotGroups.js",
+  "src/pages/Loadout/SlotGroup.jsx",
+  "src/pages/Loadout/SlotRow.jsx",
+  "src/pages/Loadout/LoadoutTotals.jsx",
+  "src/pages/Loadout/WeaponBlock.jsx",
+  "src/pages/Loadout/MissileBlock.jsx",
+  "src/pages/Loadout/TurretHeader.jsx",
+  "src/pages/Loadout/LockedPort.jsx"
 ]
