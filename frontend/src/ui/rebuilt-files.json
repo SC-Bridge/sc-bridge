@@ -72,5 +72,8 @@
   "src/pages/Loadout/ComponentPicker.jsx",
   "src/pages/Loadout/GadgetPicker.jsx",
   "src/pages/Loadout/GadgetSlots.jsx",
-  "src/pages/Loadout/pickerColumns.js"
+  "src/pages/Loadout/pickerColumns.js",
+  "src/pages/PaintBrowser.jsx",
+  "src/pages/PaintDetail.jsx",
+  "src/pages/Paints/paintImages.js"
 ]

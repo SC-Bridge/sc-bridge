@@ -1,24 +1,16 @@
 import { useState } from 'react'
 import { useShipPaints, useOwnedPaints } from '../../hooks/useAPI'
-import { renderUrl } from '../../lib/renders'
 import Segmented from '../../ui/Segmented'
 import Tile from '../../ui/Tile'
 import ListRow from '../../ui/ListRow'
 import EmptyState from '../../ui/EmptyState'
 import ErrorState from '../../ui/ErrorState'
 import LoadingState from '../../ui/LoadingState'
+import { paintPicture } from '../Paints/paintImages'
 
 // Paints tab of the ship detail page (UX overhaul plan 16b): every paint for
 // this hull as a tile or row linking to the paint's own page, the default
 // paint first. Signed in, each says whether you own it.
-
-const absolute = (url) => (url?.startsWith('http') ? url : null)
-
-// The render, else the paint's own RSI image (a few paints have no render).
-function picture(paint) {
-  if (paint.render) return renderUrl(paint.render, 512)
-  return absolute(paint.image_url_medium) || absolute(paint.image_url_small) || absolute(paint.image_url)
-}
 
 const VIEWS = [{ value: 'tiles', label: 'Tiles' }, { value: 'rows', label: 'Rows' }]
 
@@ -62,7 +54,7 @@ export default function PaintsTab({ slug, isAuthed }) {
           <li key={paint.id}>
             <Item
               to={`/paints/${encodeURIComponent(paint.slug)}`}
-              src={picture(paint)}
+              src={paintPicture(paint)}
               name={paint.name}
               maker={status(paint, isAuthed, ownedSet)}
               className="h-full"

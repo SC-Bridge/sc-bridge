@@ -1,266 +1,169 @@
-import React, { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { Palette, LayoutGrid, List, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Maximize2 } from 'lucide-react'
 import { usePaints } from '../hooks/useAPI'
-import PageHeader from '../components/PageHeader'
-import LoadingState from '../components/LoadingState'
-import ErrorState from '../components/ErrorState'
-import FilterSelect from '../components/FilterSelect'
-import SearchInput from '../components/SearchInput'
-import ItemImage from '../components/ItemImage'
 import RenderViewer from '../components/RenderViewer'
+import PageHeader from '../ui/PageHeader'
+import SearchField from '../ui/SearchField'
+import FilterBar from '../ui/FilterBar'
+import Select from '../ui/Select'
+import Segmented from '../ui/Segmented'
+import Button from '../ui/Button'
+import IconButton from '../ui/IconButton'
+import Tile from '../ui/Tile'
+import ListRow from '../ui/ListRow'
+import Pagination from '../ui/Pagination'
+import EmptyState from '../ui/EmptyState'
+import ErrorState from '../ui/ErrorState'
+import LoadingState from '../ui/LoadingState'
+import { paintPicture } from './Paints/paintImages'
+
+// Paints as a Showroom gallery (UX overhaul plan 19): each paint's render on
+// its first hull, filtered by ship. Address parameters: q, ship, view
+// (grid | list), page.
 
 const PAGE_SIZE = 36
 
+// The address keeps the old values (grid, list); the control names them.
+const VIEWS = [
+  { value: 'grid', label: 'Tiles' },
+  { value: 'list', label: 'Rows' },
+]
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+function shipOptions(paints) {
+  const ships = new Map()
+  for (const p of paints) for (const v of p.vehicles) if (!ships.has(v.slug)) ships.set(v.slug, v.name)
+  return [...ships.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))
+}
+
+function matches(paint, ship, q) {
+  if (ship !== 'all' && !paint.vehicles.some((v) => v.slug === ship)) return false
+  if (!q) return true
+  const needle = q.toLowerCase()
+  return paint.name.toLowerCase().includes(needle) || paint.vehicles.some((v) => v.name.toLowerCase().includes(needle))
+}
+
+// What a tile says under the name: the one ship it fits, or how many.
+function fits(paint) {
+  if (paint.vehicles.length === 0) return null
+  return paint.vehicles.length === 1 ? paint.vehicles[0].name : plural(paint.vehicles.length, 'ship')
+}
+
 export default function PaintBrowser() {
   const { data: paints, loading, error, refetch } = usePaints()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const search = searchParams.get('q') || ''
-  const shipFilter = searchParams.get('ship') || 'all'
-  const view = searchParams.get('view') || 'grid'
-  const page = parseInt(searchParams.get('page') || '1', 10)
+  const [params, setParams] = useSearchParams()
+  const q = params.get('q') || ''
+  const ship = params.get('ship') || 'all'
+  const view = params.get('view') === 'list' ? 'list' : 'grid'
+  const page = Math.max(1, parseInt(params.get('page') || '1', 10) || 1)
+  const [viewing, setViewing] = useState(null)
 
-  const setSearch = (val) => setSearchParams((prev) => { const next = new URLSearchParams(prev); if (val) { next.set('q', val) } else { next.delete('q') }; next.set('page', '1'); return next }, { replace: true })
-  const setShipFilter = (val) => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set('ship', val); next.set('page', '1'); return next }, { replace: true })
-  const setView = (val) => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set('view', val); return next }, { replace: true })
-  const setPage = (val) => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set('page', String(val)); return next }, { replace: true })
-
-  // Build ship filter options from all paint vehicle associations
-  const shipOptions = useMemo(() => {
-    if (!paints) return []
-    const ships = new Map()
-    for (const p of paints) {
-      for (const v of p.vehicles) {
-        if (!ships.has(v.slug)) ships.set(v.slug, v.name)
+  // Each filter or view change is its own history entry; typing replaces it.
+  function update(changes, { replace = false, keepPage = false } = {}) {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      for (const [k, v] of Object.entries(changes)) {
+        if (v === null || v === '' || v === 'all') next.delete(k)
+        else next.set(k, v)
       }
-    }
-    return [
-      { value: 'all', label: 'All Ships' },
-      ...Array.from(ships.entries())
-        .sort((a, b) => a[1].localeCompare(b[1]))
-        .map(([slug, name]) => ({ value: slug, label: name })),
-    ]
-  }, [paints])
+      if (!keepPage) next.delete('page')
+      return next
+    }, { replace })
+  }
 
-  const filtered = useMemo(() => {
-    if (!paints) return []
-    let result = paints
+  const ships = useMemo(() => shipOptions(paints ?? []), [paints])
+  const filtered = useMemo(() => (paints ?? []).filter((p) => matches(p, ship, q)), [paints, ship, q])
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const current = Math.min(page, pageCount)
+  const shown = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
 
-    if (shipFilter !== 'all') {
-      result = result.filter((p) => p.vehicles.some((v) => v.slug === shipFilter))
-    }
+  // Back to the top after a page change, not on first load.
+  const mounted = useRef(false)
+  useEffect(() => {
+    if (!mounted.current) { mounted.current = true; return }
+    window.scrollTo(0, 0)
+  }, [page])
 
-    if (search) {
-      const q = search.toLowerCase()
-      result = result.filter((p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.vehicles.some((v) => v.name.toLowerCase().includes(q))
-      )
-    }
+  if (loading) return <LoadingState shape="grid" label="Loading paints" />
+  if (error || !paints) {
+    return <ErrorState title="The paint list didn't load" description="Check your connection, then try again." onRetry={refetch} />
+  }
 
-    return result
-  }, [paints, search, shipFilter])
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const safePage = Math.min(page, totalPages)
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
-
-  const handleSearch = (v) => setSearch(v)
-  const handleShipFilter = (e) => setShipFilter(e.target.value)
-
-  if (loading) return <LoadingState variant="skeleton" />
-  if (error) return <ErrorState message={error} onRetry={refetch} />
-  if (!paints) return null
+  const filters = (
+    <Select
+      label="Ship"
+      value={ship}
+      onChange={(v) => update({ ship: v })}
+      options={[{ value: 'all', label: 'All ships' }, ...ships]}
+      className="w-full md:w-72"
+    />
+  )
+  const Item = view === 'list' ? ListRow : Tile
 
   return (
-    <div className="space-y-6 animate-fade-in-up">
-      <PageHeader
-        title="PAINTS"
-        subtitle={`${filtered.length} paint${filtered.length !== 1 ? 's' : ''} across ${shipOptions.length - 1} ships`}
-        actions={
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setView('list')}
-              className={`p-2 rounded transition-colors ${view === 'list' ? 'bg-sc-accent/20 text-sc-accent' : 'text-gray-500 hover:text-gray-300'}`}
-              title="List view"
-            >
-              <List className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setView('grid')}
-              className={`p-2 rounded transition-colors ${view === 'grid' ? 'bg-sc-accent/20 text-sc-accent' : 'text-gray-500 hover:text-gray-300'}`}
-              title="Grid view"
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-          </div>
-        }
-      />
+    <div className="space-y-8">
+      <PageHeader title="Paints" description={`${plural(paints.length, 'paint')} for ${plural(ships.length, 'ship')}.`} />
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <SearchInput
-          value={search}
-          onChange={handleSearch}
-          placeholder="Search paints..."
-          className="flex-1"
-        />
-        <FilterSelect
-          value={shipFilter}
-          onChange={handleShipFilter}
-          options={shipOptions}
-          className="sm:w-64"
-        />
+      <div className="space-y-4">
+        <SearchField label="Search paints" placeholder="Search paints or ships" value={q} onChange={(v) => update({ q: v }, { replace: true })} className="max-w-md" />
+        <FilterBar filters={filters} activeCount={ship === 'all' ? 0 : 1} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-ink-muted">{plural(filtered.length, 'paint')}</p>
+          <Segmented label="View" options={VIEWS} value={view} onChange={(v) => update({ view: v === 'grid' ? null : v }, { keepPage: true })} />
+        </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="text-center py-16 text-gray-500">
-          <Palette className="w-10 h-10 mx-auto mb-3 text-gray-600" />
-          <p className="text-sm">No paints match your filters</p>
-        </div>
-      ) : view === 'grid' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {paged.map((paint) => (
-            <PaintCard key={paint.id} paint={paint} />
-          ))}
-        </div>
+        <EmptyState
+          title="No paints match"
+          description="Try a different search, or clear the filters to see every paint."
+          action={<Button variant="secondary" onClick={() => update({ q: null, ship: null })}>Clear filters</Button>}
+        />
       ) : (
-        <div className="panel divide-y divide-sc-border/30">
-          {paged.map((paint) => (
-            <PaintRow key={paint.id} paint={paint} />
-          ))}
-        </div>
+        <ul
+          aria-label="Paints"
+          data-view={view === 'list' ? 'rows' : 'tiles'}
+          className={view === 'list' ? 'space-y-3' : 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'}
+        >
+          {shown.map((paint) => {
+            const canView = Boolean(paint.render && paint.render_item_key)
+            return (
+              <li key={paint.id} className="relative">
+                <Item
+                  to={`/paints/${encodeURIComponent(paint.slug)}`}
+                  src={paintPicture(paint)}
+                  name={paint.name}
+                  maker={fits(paint)}
+                  className={view === 'list' ? (canView ? 'pr-16' : '') : 'h-full'}
+                />
+                {/* A sibling of the link, not inside it: a button cannot sit in a link. */}
+                {canView && (
+                  <IconButton
+                    label={`Open large view of ${paint.name}`}
+                    icon={Maximize2}
+                    onClick={() => setViewing(paint)}
+                    className={`absolute border border-line bg-surface-card ${view === 'list' ? 'right-3 top-1/2 -translate-y-1/2' : 'right-5 top-5'}`}
+                  />
+                )}
+              </li>
+            )
+          })}
+        </ul>
       )}
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs font-mono text-gray-400">
-          <span>
-            {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} of {filtered.length}
-          </span>
-          <div className="flex items-center gap-1">
-            <PaginationBtn onClick={() => setPage(1)} disabled={safePage <= 1}><ChevronsLeft className="w-3.5 h-3.5" /></PaginationBtn>
-            <PaginationBtn onClick={() => setPage(safePage - 1)} disabled={safePage <= 1}><ChevronLeft className="w-3.5 h-3.5" /></PaginationBtn>
-            <span className="px-3 py-1.5">{safePage} / {totalPages}</span>
-            <PaginationBtn onClick={() => setPage(safePage + 1)} disabled={safePage >= totalPages}><ChevronRight className="w-3.5 h-3.5" /></PaginationBtn>
-            <PaginationBtn onClick={() => setPage(totalPages)} disabled={safePage >= totalPages}><ChevronsRight className="w-3.5 h-3.5" /></PaginationBtn>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
+      <Pagination page={current} pageCount={pageCount} onChange={(p) => update({ page: p === 1 ? null : String(p) }, { keepPage: true })} />
 
-function PaintPlaceholder({ size = 'lg' }) {
-  const iconCls = size === 'lg' ? 'w-10 h-10' : 'w-6 h-6'
-  // F110: ~9.5% of paints have no RSI CDN image (capital-ship paints + concept
-  // variants CIG hasn't posted to the store). Real paints, not broken links —
-  // tooltip clarifies so users don't assume a bug.
-  return (
-    <div
-      className="flex flex-col items-center justify-center gap-2 text-gray-600 w-full h-full"
-      title="No RSI store image available for this paint"
-    >
-      <Palette className={iconCls} />
-      {size === 'lg' && <span className="text-[10px] font-mono uppercase tracking-wider">No Image</span>}
-    </div>
-  )
-}
-
-// Paint image: the render of the paint on its first hull, then the RSI store art, then the placeholder.
-// With a render, the image opens the large view and the name below links to the paint page.
-function PaintThumb({ paint, thumb, aspectRatio, size = 'lg', onOpen }) {
-  return (
-    <ItemImage
-      render={paint.render}
-      src={thumb}
-      alt={paint.name}
-      aspectRatio={aspectRatio}
-      hoverZoom
-      placeholderContent={<PaintPlaceholder size={size} />}
-      onOpen={onOpen}
-    />
-  )
-}
-
-function PaintCard({ paint }) {
-  const thumb = paint.image_url_medium || paint.image_url_small || paint.image_url
-  const shipNames = paint.vehicles.map((v) => v.name).join(', ')
-  const [viewerOpen, setViewerOpen] = useState(false)
-  const canView = Boolean(paint.render && paint.render_item_key)
-  const paintHref = `/paints/${encodeURIComponent(paint.slug)}`
-
-  return (
-    <div className="bg-sc-panel border border-sc-border/40 rounded overflow-hidden group hover:border-sc-accent/40 transition-colors">
-      {canView ? (
-        <PaintThumb paint={paint} thumb={thumb} aspectRatio="square" onOpen={() => setViewerOpen(true)} />
-      ) : (
-        <Link to={paintHref} className="block">
-          <PaintThumb paint={paint} thumb={thumb} aspectRatio="square" />
-        </Link>
-      )}
-      <Link to={paintHref} className="block p-2 space-y-1">
-        <p className="text-xs font-mono text-gray-200 truncate group-hover:text-sc-accent transition-colors" title={paint.name}>{paint.name}</p>
-        {paint.vehicles.length > 0 && (
-          <p className="text-[10px] text-gray-500 truncate" title={shipNames}>
-            {paint.vehicles.length === 1 ? paint.vehicles[0].name : `${paint.vehicles.length} ships`}
-          </p>
-        )}
-      </Link>
-      {viewerOpen && canView && (
+      {viewing && (
         <RenderViewer
           kind="vehicle"
-          itemKey={paint.render_item_key}
-          initialVariant={paint.class_name?.toLowerCase() ?? ''}
-          title={paint.name}
-          onClose={() => setViewerOpen(false)}
+          itemKey={viewing.render_item_key}
+          initialVariant={viewing.class_name?.toLowerCase() ?? ''}
+          title={viewing.name}
+          onClose={() => setViewing(null)}
         />
       )}
     </div>
-  )
-}
-
-function PaintRow({ paint }) {
-  const thumb = paint.image_url_small || paint.image_url_medium || paint.image_url
-
-  return (
-    <div className="flex items-center gap-4 px-4 py-3 hover:bg-white/[0.02] transition-colors">
-      <Link to={`/paints/${encodeURIComponent(paint.slug)}`} className="shrink-0 w-14 h-14 rounded overflow-hidden bg-sc-darker/50 border border-sc-border/40 flex items-center justify-center">
-        <PaintThumb paint={paint} thumb={thumb} aspectRatio="square" size="sm" />
-      </Link>
-      <div className="min-w-0 flex-1">
-        <Link to={`/paints/${encodeURIComponent(paint.slug)}`} className="text-sm font-mono text-gray-200 hover:text-sc-accent transition-colors inline-block">
-          {paint.name}
-        </Link>
-        {paint.vehicles.length > 0 && (
-          <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1">
-            {paint.vehicles.map((v) => (
-              <Link
-                key={v.slug}
-                to={`/ships/${v.slug}`}
-                className="text-xs text-gray-500 hover:text-sc-accent transition-colors"
-              >
-                {v.name}
-              </Link>
-            ))}
-          </div>
-        )}
-        {paint.description && (
-          <p className="text-xs text-gray-500 mt-1 line-clamp-1">{paint.description}</p>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function PaginationBtn({ onClick, disabled, children }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className="p-1.5 border border-sc-border rounded text-gray-400 hover:text-white hover:border-sc-accent/40 transition-colors disabled:opacity-30 disabled:pointer-events-none"
-    >
-      {children}
-    </button>
   )
 }
