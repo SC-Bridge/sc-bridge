@@ -63,5 +63,10 @@
   "src/pages/Loadout/WeaponBlock.jsx",
   "src/pages/Loadout/MissileBlock.jsx",
   "src/pages/Loadout/TurretHeader.jsx",
-  "src/pages/Loadout/LockedPort.jsx"
+  "src/pages/Loadout/LockedPort.jsx",
+  "src/pages/Loadout/PowerPips.jsx",
+  "src/pages/Loadout/PowerIcons.jsx",
+  "src/pages/Loadout/PaintsSection.jsx",
+  "src/pages/Loadout/LocationPlanner.jsx",
+  "src/pages/Loadout/CartPanel.jsx"
 ]
