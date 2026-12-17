@@ -14,13 +14,13 @@ const num = (v, digits = 0) => v.toLocaleString(undefined, { maximumFractionDigi
 
 const count = (v) => num(v, 2)
 
-function speed(cmPerSec) {
+export function speed(cmPerSec) {
   const kmPerSec = cmPerSec / 100000
   if (kmPerSec >= 1000) return `${num(kmPerSec / 1000, 2)} Mm/s`
   return `${num(kmPerSec, 1)} km/s`
 }
 
-const seconds = (v) => `${num(v, 1)} s`
+export const seconds = (v) => `${num(v, 1)} s`
 const perSecond = (v) => `${num(v)}/s`
 const mass = (v) => `${num(v)} kg`
 const percent = (v) => `${num(v * 100, 1)}%`
