@@ -29,7 +29,7 @@ describe('GadgetSlots', () => {
     render(<GadgetSlots headUuid="head-arbor" portName="turret_1" selections={{}} onSelect={onSelect} />)
     fireEvent.click(screen.getAllByText('Empty module slot')[0])
     // Picker modal opens
-    expect(screen.getByText('Select Mining Module')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Choose a mining module' })).toBeInTheDocument()
     fireEvent.click(screen.getByText('Brandt Module'))
     expect(onSelect).toHaveBeenCalledWith('turret_1#0', expect.objectContaining({ uuid: 'lm-brandt' }), 'mining_gadget')
   })

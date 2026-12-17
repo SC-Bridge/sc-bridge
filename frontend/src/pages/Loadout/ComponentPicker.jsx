@@ -1,346 +1,214 @@
-import React, { useState, useMemo } from 'react'
-import { X, ShoppingCart, Star, Diamond, Package, Search, ArrowUpDown, ArrowUp, ArrowDown, Check } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { ShoppingCart, Check, ArrowDown, ArrowUp } from 'lucide-react'
 import { useCompatibleComponents } from '../../hooks/useAPI'
-import LoadingState from '../../components/LoadingState'
-import { getColumnsForPortType, getDefaultSortKey, PORT_TYPE_LABELS, SlotThumb } from './loadoutHelpers'
+import Dialog from '../../ui/Dialog'
+import SearchField from '../../ui/SearchField'
+import Select from '../../ui/Select'
+import Checkbox from '../../ui/Checkbox'
+import Button from '../../ui/Button'
+import IconButton from '../../ui/IconButton'
+import LoadingState from '../../ui/LoadingState'
+import ErrorState from '../../ui/ErrorState'
+import EmptyState from '../../ui/EmptyState'
+import { focusRing } from '../../ui/focusRing'
+import { SlotThumb } from './loadoutHelpers'
+import { pickerColumns, resolvedType, defaultSort, sortOptions, filterParts, sortParts, availability, cells } from './pickerColumns'
+
+const NOUN = {
+  weapon: 'a weapon', turret: 'a turret', missile: 'a missile', countermeasure: 'a countermeasure',
+  mining_laser: 'a mining laser', salvage_head: 'a salvage head', salvage_module: 'a salvage module',
+  shield: 'a shield generator', cooler: 'a cooler', power: 'a power plant', quantum_drive: 'a quantum drive',
+  jump_drive: 'a jump drive', sensor: 'a radar', qed: 'a QED',
+}
+
+const ALL = ''
+
+function sizeRange(data) {
+  const { min_size: lo, max_size: hi } = data
+  if (lo == null && hi == null) return null
+  if (lo == null || lo === hi) return `Size ${hi}`
+  if (hi == null) return `Size ${lo}`
+  return `Size ${lo}–${hi}`
+}
+
+function PartRow({ part, columns, equipped, onChoose, onAddToCart }) {
+  const isDefault = !!part.is_stock
+  const facts = [part.manufacturer_name, part.size != null ? `Size ${part.size}` : null, part.grade != null ? `Grade ${part.grade}` : null].filter(Boolean)
+  return (
+    <li
+      aria-label={part.name}
+      className={`relative grid gap-x-4 gap-y-2 border-b border-line px-3 py-3 md:items-center md:[grid-template-columns:var(--picker-cols)] ${equipped ? 'bg-surface-raised' : 'hover:bg-surface-raised'}`}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="relative z-10 hidden shrink-0 sm:block">
+          <SlotThumb item={part} title={part.name} aspectRatio="row" />
+        </div>
+        <div className="min-w-0">
+          <button
+            type="button"
+            onClick={() => onChoose(part)}
+            aria-label={`Choose ${part.name}`}
+            className={`block text-left text-base font-semibold after:absolute after:inset-0 ${equipped ? 'text-accent' : 'text-ink'} ${focusRing}`}
+          >
+            {part.name}
+          </button>
+          {facts.length > 0 && <p className="text-sm text-ink-muted">{facts.join(', ')}</p>}
+          {(equipped || isDefault) && (
+            <p className="flex flex-wrap items-center gap-x-3 text-sm">
+              {equipped && <span className="flex items-center gap-1 font-semibold text-accent"><Check aria-hidden="true" className="h-4 w-4" /> Equipped</span>}
+              {isDefault && <span className="text-ink-muted">Default</span>}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm md:contents">
+        {cells(part, columns).map((c) => (
+          c.value === null
+            ? <span key={c.key} className="hidden text-ink-muted md:block md:text-right" aria-label={`${c.label}: none`}>–</span>
+            : (
+              <span key={c.key} className="text-ink md:text-right">
+                <span className="text-ink-muted md:sr-only">{c.label} </span>{c.value}
+              </span>
+            )
+        ))}
+        <span className="text-ink md:text-right">{availability(part)}</span>
+      </div>
+      <div className="absolute right-2 top-2 z-10 md:static">
+        <IconButton label={`Add ${part.name} to cart`} icon={ShoppingCart} onClick={() => onAddToCart(part)} />
+      </div>
+    </li>
+  )
+}
 
 /**
- * Full-screen sortable data grid for selecting compatible components.
- * Uses a real HTML table for proper column alignment and auto-sizing.
+ * Picker for one slot: every part that fits, with the key numbers for that
+ * kind of part. A wide dialog from md up; rises from the bottom on phones.
  */
 export default function ComponentPicker({ slug, portId, portType, currentOverride, onSelect, onAddToCart, onClose }) {
-  const { data, loading, error } = useCompatibleComponents(slug, portId)
-  const [filter, setFilter] = useState('')
-  const [sortKey, setSortKey] = useState(() => getDefaultSortKey(portType))
-  const [sortDir, setSortDir] = useState('desc')
+  const { data, loading, error, refetch } = useCompatibleComponents(slug, portId)
+  const [text, setText] = useState('')
+  const [maker, setMaker] = useState(ALL)
+  const [damage, setDamage] = useState(ALL)
   const [showSmaller, setShowSmaller] = useState(false)
-  const [mfrFilter, setMfrFilter] = useState('')
-  const [dmgFilter, setDmgFilter] = useState('')
+  const [sortChoice, setSortChoice] = useState(null)
+  const [cartNote, setCartNote] = useState(null)
+  const [cartFailed, setCartFailed] = useState(null)
 
+  const parts = useMemo(() => data?.components || [], [data])
+  const type = resolvedType(parts, portType)
+  const columns = pickerColumns(type)
+  const sort = sortChoice || defaultSort(type)
+  const [sortKey, sortDir] = sort.split(':')
+  const maxSize = data?.max_size || 0
   const equippedUuid = currentOverride?.component_uuid || null
 
-  const actualType = useMemo(() => {
-    if (!data?.components?.length) return portType
-    const firstType = data.components[0]?.type
-    const TYPE_TO_PORT = {
-      WeaponMining: 'mining_laser',
-      SalvageHead: 'salvage_head',
-      SalvageModifier: 'salvage_module',
-      TractorBeam: 'turret',
-      MiningModifier: 'mining_laser',
-    }
-    return TYPE_TO_PORT[firstType] || portType
-  }, [data, portType])
+  const makers = useMemo(() => [...new Set(parts.map((p) => p.manufacturer_name).filter(Boolean))].sort(), [parts])
+  const damageTypes = useMemo(() => [...new Set(parts.map((p) => p.damage_type).filter(Boolean))].sort(), [parts])
+  const canShowSmaller = maxSize > 0 && data?.min_size != null && data.min_size < maxSize
 
-  const columns = getColumnsForPortType(actualType)
+  const shown = useMemo(
+    () => sortParts(filterParts(parts, { text, maker, damage, showSmaller, maxSize }), sortKey, sortDir),
+    [parts, text, maker, damage, showSmaller, maxSize, sortKey, sortDir],
+  )
 
-  const handleSort = (key) => {
-    if (sortKey === key) {
-      setSortDir(d => d === 'desc' ? 'asc' : 'desc')
-    } else {
-      setSortKey(key)
-      setSortDir(key === 'name' || key === 'manufacturer_name' ? 'asc' : 'desc')
+  function sortBy(key) {
+    if (key === sortKey) setSortChoice(`${key}:${sortDir === 'desc' ? 'asc' : 'desc'}`)
+    else setSortChoice(`${key}:${key === 'name' ? 'asc' : 'desc'}`)
+  }
+
+  function clearFilters() {
+    setText('')
+    setMaker(ALL)
+    setDamage(ALL)
+    setShowSmaller(false)
+  }
+
+  async function addToCart(part) {
+    setCartNote(null)
+    setCartFailed(null)
+    try {
+      await onAddToCart(part)
+      setCartNote(`Added ${part.name} to the cart.`)
+    } catch (e) {
+      console.error('[loadout] add to cart failed', e)
+      setCartFailed(part.name)
     }
   }
 
-  // Derive available filter options from the data
-  const manufacturers = useMemo(() => {
-    if (!data?.components) return []
-    return [...new Set(data.components.map(c => c.manufacturer_name).filter(Boolean))].sort()
-  }, [data])
+  const title = `Choose ${NOUN[type] || NOUN[portType] || 'a part'}`
+  const description = data && parts.length > 0
+    ? [sizeRange(data), `${parts.length} part${parts.length === 1 ? '' : 's'} fit`].filter(Boolean).join(', ')
+    : undefined
 
-  const damageTypes = useMemo(() => {
-    if (!data?.components) return []
-    return [...new Set(data.components.map(c => c.damage_type).filter(Boolean))].sort()
-  }, [data])
-
-  const maxSize = data?.size_max || 0
-
-  const sorted = useMemo(() => {
-    if (!data?.components) return []
-    const lowerFilter = filter.toLowerCase()
-    let filtered = data.components.filter(c => {
-      // Size filter: hide smaller by default
-      if (!showSmaller && maxSize > 0 && c.size < maxSize) return false
-      // Text filter
-      if (lowerFilter && !c.name?.toLowerCase().includes(lowerFilter) && !c.manufacturer_name?.toLowerCase().includes(lowerFilter)) return false
-      // Manufacturer filter
-      if (mfrFilter && c.manufacturer_name !== mfrFilter) return false
-      // Damage type filter
-      if (dmgFilter && c.damage_type !== dmgFilter) return false
-      return true
-    })
-
-    filtered.sort((a, b) => {
-      const va = a[sortKey], vb = b[sortKey]
-      if (va == null && vb == null) return 0
-      if (va == null) return 1
-      if (vb == null) return -1
-      if (typeof va === 'string') {
-        const cmp = va.localeCompare(vb)
-        return sortDir === 'asc' ? cmp : -cmp
-      }
-      return sortDir === 'asc' ? va - vb : vb - va
-    })
-    return filtered
-  }, [data, filter, sortKey, sortDir, showSmaller, maxSize, mfrFilter, dmgFilter])
-
-  const totalCount = data?.components?.length || 0
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[3vh] pb-[3vh] px-[3vw] bg-black/70 backdrop-blur-sm" onClick={onClose}>
-      <div
-        className="bg-[#0c1018] border border-white/10 rounded-xl shadow-2xl shadow-black/50 w-full max-w-[92vw] max-h-[94vh] flex flex-col"
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 flex-shrink-0">
-          <div>
-            <h3 className="text-base font-semibold text-white tracking-wide">
-              Select {PORT_TYPE_LABELS[actualType] || PORT_TYPE_LABELS[portType] || portType}
-            </h3>
-            <p className="text-sm text-gray-400 mt-0.5">
-              Size {data?.size_min === data?.size_max ? data?.size_min : `${data?.size_min}–${data?.size_max}`}
-              {' · '}<span className="text-gray-300">{totalCount}</span> compatible
-            </p>
-          </div>
-          <div className="flex items-center gap-4">
-            {/* Legend */}
-            <div className="hidden lg:flex items-center gap-3 text-xs text-gray-500 mr-2">
-              <span className="flex items-center gap-1"><Star className="w-3 h-3 text-sc-accent" /> Equipped</span>
-              <span className="flex items-center gap-1"><Diamond className="w-3 h-3 text-amber-400" /> Default</span>
-            </div>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-              <input
-                type="text"
-                placeholder="Filter by name or manufacturer..."
-                value={filter}
-                onChange={e => setFilter(e.target.value)}
-                className="pl-9 pr-4 py-2 text-sm bg-white/[0.05] border border-white/10 rounded-lg text-gray-200 placeholder-gray-600 focus:outline-none focus:border-sc-accent/40 focus:bg-white/[0.07] w-64 transition-colors"
-                autoFocus
-              />
-            </div>
-            <button onClick={onClose} className="p-2 text-gray-500 hover:text-gray-300 hover:bg-white/[0.05] rounded-lg transition-colors" aria-label="Close">
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+  let body
+  if (loading && !data) {
+    body = <LoadingState label="Loading parts" />
+  } else if (error) {
+    if (typeof error === 'string' || error instanceof Error) console.error('[loadout] compatible parts failed', error)
+    body = <ErrorState title="Couldn't load the parts for this slot" description="Try again in a moment." onRetry={refetch} />
+  } else if (parts.length === 0) {
+    body = <EmptyState title="No parts fit this slot" description="The game files list nothing else for this slot." />
+  } else {
+    const SortIcon = sortDir === 'desc' ? ArrowDown : ArrowUp
+    body = (
+      <div className="space-y-4" style={{ '--picker-cols': `minmax(14rem,2fr) repeat(${columns.length + 1}, minmax(5rem,1fr)) 2.75rem` }}>
+        <div className="flex flex-wrap items-end gap-3">
+          <SearchField label="Filter by name or maker" value={text} onChange={setText} className="w-full sm:w-72" />
+          <Select label="Sort by" value={sort} onChange={setSortChoice} options={sortOptions(columns)} />
+          {makers.length > 1 && (
+            <Select label="Maker" value={maker} onChange={setMaker} options={[{ value: ALL, label: 'All makers' }, ...makers.map((m) => ({ value: m, label: m }))]} />
+          )}
+          {damageTypes.length > 1 && (
+            <Select label="Damage type" value={damage} onChange={setDamage} options={[{ value: ALL, label: 'All damage types' }, ...damageTypes.map((d) => ({ value: d, label: d }))]} />
+          )}
+          {canShowSmaller && <Checkbox label="Show smaller sizes" checked={showSmaller} onChange={setShowSmaller} />}
         </div>
 
-        {/* Filter bar */}
-        {!loading && !error && (data?.components?.length > 0) && (
-          <div className="flex items-center gap-2 px-6 py-2 border-b border-white/10 bg-white/[0.01] flex-shrink-0 flex-wrap">
-            {/* Size toggle */}
-            {maxSize > 0 && data?.size_min < maxSize && (
-              <button
-                onClick={() => setShowSmaller(!showSmaller)}
-                className={`px-2.5 py-1 text-xs rounded-md border transition-colors ${
-                  showSmaller
-                    ? 'bg-sc-accent/15 text-sc-accent border-sc-accent/30'
-                    : 'bg-white/[0.04] text-gray-400 border-white/10 hover:text-gray-300'
-                }`}
-              >
-                {showSmaller ? `All Sizes (${data.size_min}–${maxSize})` : `Size ${maxSize} Only`}
+        <p className="text-sm text-ink-muted">{shown.length} of {parts.length} shown</p>
+        {cartNote && <p role="status" className="text-sm text-ink">{cartNote}</p>}
+        {cartFailed && <p role="alert" className="text-sm text-ink">Couldn't add {cartFailed} to the cart. Try again.</p>}
+
+        {shown.length === 0 ? (
+          <EmptyState
+            title="Nothing matches these filters"
+            description="Clear the filters to see every part that fits."
+            action={<Button variant="secondary" onClick={clearFilters}>Clear filters</Button>}
+          />
+        ) : (
+          <div>
+            <div className="hidden gap-x-4 border-b border-line px-3 pb-2 text-sm text-ink-muted md:grid md:[grid-template-columns:var(--picker-cols)]">
+              <button type="button" onClick={() => sortBy('name')} aria-label="Sort by name" className={`flex items-center gap-1 text-left ${focusRing}`}>
+                Part {sortKey === 'name' && <SortIcon aria-hidden="true" className="h-4 w-4" />}
               </button>
-            )}
-
-            {/* Manufacturer filter */}
-            {manufacturers.length > 1 && (
-              <select
-                value={mfrFilter}
-                onChange={e => setMfrFilter(e.target.value)}
-                className="px-2.5 py-1 text-xs bg-white/[0.04] border border-white/10 rounded-md text-gray-300 focus:outline-none focus:border-sc-accent/40 cursor-pointer"
-              >
-                <option value="">All Manufacturers</option>
-                {manufacturers.map(m => <option key={m} value={m}>{m}</option>)}
-              </select>
-            )}
-
-            {/* Damage type filter */}
-            {damageTypes.length > 1 && (
-              <select
-                value={dmgFilter}
-                onChange={e => setDmgFilter(e.target.value)}
-                className="px-2.5 py-1 text-xs bg-white/[0.04] border border-white/10 rounded-md text-gray-300 focus:outline-none focus:border-sc-accent/40 cursor-pointer"
-              >
-                <option value="">All Damage Types</option>
-                {damageTypes.map(d => <option key={d} value={d}>{d}</option>)}
-              </select>
-            )}
-
-            {/* Active filter count */}
-            <span className="text-xs text-gray-500 ml-auto">{sorted.length} of {totalCount} shown</span>
+              {columns.map((c) => (
+                <button key={c.key} type="button" onClick={() => sortBy(c.key)} aria-label={`Sort by ${c.label}`} className={`flex items-center justify-end gap-1 text-right ${sortKey === c.key ? 'text-ink' : ''} ${focusRing}`}>
+                  {c.label} {sortKey === c.key && <SortIcon aria-hidden="true" className="h-4 w-4" />}
+                </button>
+              ))}
+              <span className="text-right">Where to get</span>
+              <span className="sr-only">Cart</span>
+            </div>
+            <ul>
+              {shown.map((part) => (
+                <PartRow
+                  key={part.id ?? part.uuid}
+                  part={part}
+                  columns={columns}
+                  equipped={equippedUuid ? part.uuid === equippedUuid : !!part.is_stock}
+                  onChoose={onSelect}
+                  onAddToCart={addToCart}
+                />
+              ))}
+            </ul>
           </div>
         )}
-
-        {/* Table */}
-        <div className="flex-1 overflow-auto min-h-0">
-          {loading && <div className="p-12"><LoadingState /></div>}
-          {error && <div className="p-6 text-red-400 text-sm">{error}</div>}
-
-          {!loading && !error && (
-            <table className="w-full border-collapse">
-              <thead className="sticky top-0 z-10">
-                <tr className="bg-[#111827] border-b border-white/10">
-                  <th className="w-10 px-2" /> {/* indicator */}
-                  {columns.map(col => (
-                    <th
-                      key={col.key}
-                      onClick={() => handleSort(col.key)}
-                      className={`px-3 py-2.5 text-xs font-semibold uppercase tracking-wider cursor-pointer select-none transition-colors hover:text-gray-200
-                        ${sortKey === col.key ? 'text-sc-accent' : 'text-gray-500'}
-                        ${col.align === 'left' ? 'text-left' : 'text-right'}`}
-                    >
-                      <span className="inline-flex items-center gap-1">
-                        {col.label}
-                        {sortKey === col.key ? (
-                          sortDir === 'desc' ? <ArrowDown className="w-3 h-3" /> : <ArrowUp className="w-3 h-3" />
-                        ) : (
-                          <ArrowUpDown className="w-3 h-3 opacity-25" />
-                        )}
-                      </span>
-                    </th>
-                  ))}
-                  <th className="px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-gray-500 text-center" style={{ minWidth: 160 }}>Status</th>
-                  <th className="px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-gray-500 text-right" style={{ minWidth: 140 }}>Price</th>
-                  <th className="w-10" /> {/* cart */}
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map((comp, idx) => {
-                  // isDefault: this is the factory/stock component for this port (always from API)
-                  const isDefault = !!comp.is_stock
-                  // isEquipped: what the user currently has selected
-                  // - with override: matches the override UUID
-                  // - without override: the default IS the equipped
-                  const isEquipped = equippedUuid ? comp.uuid === equippedUuid : isDefault
-                  const hasBuyShop = comp.shops?.length > 0
-                  const cheapestShop = hasBuyShop ? comp.shops.reduce((a, b) => (a.buy_price || Infinity) < (b.buy_price || Infinity) ? a : b) : null
-                  const stripe = idx % 2 === 1
-                  const highlighted = isEquipped || isDefault
-
-                  return (
-                    <tr
-                      key={comp.id}
-                      onClick={() => onSelect(comp)}
-                      className={`cursor-pointer transition-colors duration-150 group border-l-2
-                        ${isEquipped
-                          ? 'bg-sc-accent/[0.12] border-l-sc-accent hover:bg-sc-accent/[0.18]'
-                          : isDefault
-                            ? 'bg-amber-500/[0.06] border-l-amber-500/60 hover:bg-amber-500/[0.10]'
-                            : `border-l-transparent ${stripe ? 'bg-white/[0.02]' : 'bg-transparent'} hover:bg-white/[0.06]`
-                        }`}
-                    >
-                      {/* Row indicator */}
-                      <td className="px-2 py-0 text-center">
-                        {isEquipped && <Check className="w-4 h-4 text-sc-accent mx-auto" />}
-                        {isDefault && !isEquipped && <Diamond className="w-3.5 h-3.5 text-amber-400 mx-auto" />}
-                      </td>
-
-                      {/* Data columns */}
-                      {columns.map(col => {
-                        const raw = comp[col.key]
-                        const display = raw != null ? (col.format ? col.format(raw) : String(raw)) : '—'
-                        const isName = col.key === 'name'
-                        const isMfr = col.key === 'manufacturer_name'
-                        return (
-                          <td
-                            key={col.key}
-                            className={`px-3 py-2.5 whitespace-nowrap
-                              ${col.align === 'left' ? 'text-left' : 'text-right'}
-                              ${isName
-                                ? `text-sm font-medium ${isEquipped ? 'text-sc-accent' : isDefault ? 'text-amber-300' : 'text-gray-100'}`
-                                : isMfr
-                                  ? 'text-sm text-gray-400'
-                                  : 'text-sm tabular-nums text-gray-300'
-                              }`}
-                          >
-                            {isName ? (
-                              <span className="flex items-center gap-2">
-                                <SlotThumb item={comp} title={comp.name} aspectRatio="row" />
-                                <span className="truncate block max-w-[280px]" title={display}>{display}</span>
-                              </span>
-                            ) : isMfr ? (
-                              <span className="truncate block max-w-[180px]" title={display}>{display}</span>
-                            ) : (
-                              display === '—' ? <span className="text-gray-600">—</span> : display
-                            )}
-                          </td>
-                        )
-                      })}
-
-                      {/* Status badges — shown independently, a component can be both */}
-                      <td className="px-3 py-2.5 text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          {isEquipped && (
-                            <span className="text-[11px] font-semibold text-sc-accent bg-sc-accent/15 px-2 py-0.5 rounded-full">
-                              Equipped
-                            </span>
-                          )}
-                          {isDefault && (
-                            <span className="text-[11px] font-semibold text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-full">
-                              Default
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Price / availability */}
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                        {comp.in_collection ? (
-                          <span className="inline-flex items-center gap-1 text-xs text-emerald-400">
-                            <Package className="w-3.5 h-3.5" /> Collected
-                          </span>
-                        ) : comp.on_ships?.length > 0 ? (
-                          <span className="text-xs text-sc-accent truncate block max-w-[160px]" title={`On ${comp.on_ships[0].custom_name || comp.on_ships[0].ship_name}`}>
-                            On {comp.on_ships[0].custom_name || comp.on_ships[0].ship_name}
-                          </span>
-                        ) : hasBuyShop && cheapestShop?.buy_price ? (
-                          <span className="text-xs font-medium text-emerald-400 tabular-nums"
-                            title={[cheapestShop.shop_name, cheapestShop.location_label].filter(Boolean).join(', ')}>
-                            {Math.round(Number(cheapestShop.buy_price)).toLocaleString()} aUEC
-                          </span>
-                        ) : hasBuyShop ? (
-                          <span className="text-xs text-emerald-400">Buy</span>
-                        ) : (
-                          <span className="text-xs text-orange-400/80">Loot Only</span>
-                        )}
-                      </td>
-
-                      {/* Cart */}
-                      <td className="px-2 py-0 text-center">
-                        <button
-                          onClick={(e) => { e.stopPropagation(); onAddToCart(comp) }}
-                          className="p-1.5 text-gray-700 hover:text-emerald-400 opacity-0 group-hover:opacity-100 transition-all rounded hover:bg-white/[0.05]"
-                          title="Add to cart"
-                          aria-label={`Add ${comp.name} to cart`}
-                        >
-                          <ShoppingCart className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          )}
-
-          {!loading && !error && sorted.length === 0 && (
-            <div className="p-12 text-center text-gray-500 text-sm">No compatible components found.</div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-2.5 border-t border-white/10 text-xs text-gray-500 flex items-center justify-between flex-shrink-0 bg-[#0c1018]">
-          <span>{sorted.length} of {totalCount} shown</span>
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-sc-accent" /> Equipped</span>
-            <span className="flex items-center gap-1.5"><Diamond className="w-3.5 h-3.5 text-amber-400" /> Default</span>
-            <span className="text-emerald-400">aUEC = Purchasable</span>
-            <span className="text-orange-400/80">Loot Only</span>
-          </div>
-        </div>
       </div>
-    </div>
+    )
+  }
+
+  return (
+    <Dialog title={title} description={description} open onOpenChange={(open) => { if (!open) onClose() }} wide sheetOnPhone>
+      {body}
+    </Dialog>
   )
 }
