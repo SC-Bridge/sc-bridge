@@ -75,5 +75,12 @@
   "src/pages/Loadout/pickerColumns.js",
   "src/pages/PaintBrowser.jsx",
   "src/pages/PaintDetail.jsx",
-  "src/pages/Paints/paintImages.js"
+  "src/pages/Paints/paintImages.js",
+  "src/pages/Components/index.jsx",
+  "src/pages/Components/componentsConfig.js",
+  "src/pages/Components/ComponentTable.jsx",
+  "src/pages/Components/ComponentSheet.jsx",
+  "src/pages/Components/CompareBar.jsx",
+  "src/pages/Components/CompareTable.jsx",
+  "src/pages/Components/useCompareSelection.js"
 ]
