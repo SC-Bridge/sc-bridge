@@ -1,277 +1,226 @@
-import {
-  fmtInt, fmtCompact, fmtDec1, fmtPct, fmtSpeed, fmtRange, fmtSec, fmtRPM, fmtMS, fmtM,
-  PORT_TYPE_ICONS, PORT_TYPE_LABELS,
-} from '../Loadout/loadoutHelpers'
+// What the Components page shows, sorts and filters (UX overhaul plan 20). Pure.
+//
+// Units follow the extractor, as on the ship detail page and the part picker
+// (ShipDetail/componentStats): times are game seconds, quantum speed is cm/s,
+// power figures are counts and radar_range is the sensor's sensitivity.
+// Quantum range is in an unknown unit, so it is not shown.
+import { speed, seconds, detailStats } from '../ShipDetail/componentStats'
 
-// URL slug → API type + display metadata
+// Address slug → API type and names.
 export const COMPONENT_TYPES = {
-  weapons:          { apiType: 'weapon',        label: 'Weapons',        portType: 'weapon' },
-  shields:          { apiType: 'shield',        label: 'Shields',        portType: 'shield' },
-  coolers:          { apiType: 'cooler',        label: 'Coolers',        portType: 'cooler' },
-  'power-plants':   { apiType: 'power',         label: 'Power Plants',   portType: 'power' },
-  'quantum-drives': { apiType: 'quantum_drive', label: 'Quantum Drives', portType: 'quantum_drive' },
-  turrets:          { apiType: 'turret',        label: 'Turrets',        portType: 'turret' },
-  missiles:         { apiType: 'missile',       label: 'Missiles',       portType: 'missile' },
-  sensors:          { apiType: 'sensor',        label: 'Sensors',        portType: 'sensor' },
+  weapons: { apiType: 'weapon', label: 'Weapons' },
+  shields: { apiType: 'shield', label: 'Shields' },
+  coolers: { apiType: 'cooler', label: 'Coolers' },
+  'power-plants': { apiType: 'power', label: 'Power plants' },
+  'quantum-drives': { apiType: 'quantum_drive', label: 'Quantum drives' },
+  turrets: { apiType: 'turret', label: 'Turrets' },
+  missiles: { apiType: 'missile', label: 'Missiles' },
+  sensors: { apiType: 'sensor', label: 'Sensors' },
 }
 
 export function getTypeConfig(slug) {
-  const cfg = COMPONENT_TYPES[slug]
-  if (!cfg) return null
-  return {
-    ...cfg,
-    icon: PORT_TYPE_ICONS[cfg.portType],
-    fullLabel: PORT_TYPE_LABELS[cfg.portType] || cfg.label,
+  return COMPONENT_TYPES[slug] ?? null
+}
+
+const num = (v, digits = 0) => Number(v).toLocaleString(undefined, { maximumFractionDigits: digits })
+const oneDp = (v) => num(v, 1)
+const count = (v) => num(v, 2)
+const perSecond = (v) => `${num(v)}/s`
+const percent = (v) => `${num(v * 100, 1)}%`
+const metres = (v) => `${num(v)} m`
+const mass = (v) => `${num(v)} kg`
+const plain = (v) => (typeof v === 'number' ? v.toLocaleString(undefined, { maximumSignificantDigits: 4 }) : String(v))
+
+// 'MidRangeRadar' → 'Mid range radar'. The game's UNDEFINED means none.
+export function words(raw) {
+  if (raw == null || raw === '' || raw === 'UNDEFINED') return null
+  const spaced = String(raw).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+  return spaced[0].toUpperCase() + spaced.slice(1)
+}
+
+// better: which way wins in a comparison; none for words.
+const col = (key, label, format, better) => ({ key, label, format, better })
+
+const POWER_DRAW = col('power_draw', 'Power draw', count, 'low')
+const EM = col('em_signature', 'EM signature', num, 'low')
+const HP = col('hp', 'HP', num, 'high')
+const MASS = col('mass', 'Mass', mass, 'low')
+
+// The table's columns per type. The first two stay on phones.
+const KEY_COLUMNS = {
+  weapon: [
+    col('dps', 'DPS', oneDp, 'high'),
+    col('damage_per_shot', 'Alpha', oneDp, 'high'),
+    col('rounds_per_minute', 'Fire rate', (v) => `${num(v)} RPM`, 'high'),
+    col('effective_range', 'Range', metres, 'high'),
+    col('projectile_speed', 'Projectile speed', (v) => `${num(v)} m/s`, 'high'),
+    col('damage_type', 'Damage type', plain),
+    POWER_DRAW,
+  ],
+  shield: [
+    col('shield_hp', 'Shield HP', num, 'high'),
+    col('shield_regen', 'Regen', perSecond, 'high'),
+    col('regen_delay', 'Regen delay', seconds, 'low'),
+    col('resist_physical', 'Physical', percent, 'high'),
+    col('resist_distortion', 'Distortion', percent, 'high'),
+    POWER_DRAW,
+  ],
+  cooler: [
+    col('cooling_rate', 'Cooling', perSecond, 'high'),
+    POWER_DRAW,
+    col('overheat_temperature', 'Overheat', plain, 'high'),
+    EM,
+  ],
+  power: [
+    col('power_output', 'Output', count, 'high'),
+    EM,
+    col('base_heat_generation', 'Heat', plain, 'low'),
+    col('distortion_max', 'Distortion max', num, 'high'),
+  ],
+  quantum_drive: [
+    col('quantum_speed', 'Speed', speed, 'high'),
+    col('spool_time', 'Spool time', seconds, 'low'),
+    col('cooldown_time', 'Cooldown', seconds, 'low'),
+    col('fuel_rate', 'Fuel rate', plain, 'low'),
+    POWER_DRAW,
+  ],
+  turret: [HP, MASS, col('sub_type', 'Type', words)],
+  missile: [HP, MASS, col('missile_type', 'Type', plain)],
+  sensor: [col('radar_range', 'Sensitivity', count, 'high'), EM, POWER_DRAW],
+}
+
+export const PHONE_COLUMNS = 2
+
+export function keyColumns(apiType) {
+  return KEY_COLUMNS[apiType] ?? []
+}
+
+// The compare table: the key columns, then the common figures they leave out.
+export function compareColumns(apiType) {
+  const own = keyColumns(apiType)
+  const keys = new Set(own.map((c) => c.key))
+  return [...own, ...[POWER_DRAW, HP, MASS, EM].filter((c) => !keys.has(c.key))]
+}
+
+// A column's text for one component, or null where it has no figure.
+export function cellValue(item, column) {
+  const v = item[column.key]
+  if (v == null || v === '') return null
+  if (typeof v === 'number' && !Number.isFinite(v)) return null
+  const format = column.format ?? plain
+  return format(v)
+}
+
+// The order the API sends: the type's main figure, highest first.
+export function defaultSort(apiType) {
+  const first = keyColumns(apiType).find((c) => c.better === 'high')
+  return first ? { key: first.key, dir: 'desc' } : { key: 'name', dir: 'asc' }
+}
+
+export function sortOptions(columns) {
+  return [
+    { value: 'name:asc', label: 'Name, A to Z' },
+    { value: 'name:desc', label: 'Name, Z to A' },
+    { value: 'size:desc', label: 'Size, largest first' },
+    { value: 'size:asc', label: 'Size, smallest first' },
+    ...columns.filter((c) => c.better).flatMap((c) => [
+      { value: `${c.key}:desc`, label: `${c.label}, highest first` },
+      { value: `${c.key}:asc`, label: `${c.label}, lowest first` },
+    ]),
+  ]
+}
+
+// Missing values go last whichever way the sort runs.
+export function sortComponents(items, key, dir) {
+  const sign = dir === 'asc' ? 1 : -1
+  return [...items].sort((a, b) => {
+    const va = a[key]
+    const vb = b[key]
+    const ma = va == null || va === ''
+    const mb = vb == null || vb === ''
+    if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1
+    if (typeof va === 'string' || typeof vb === 'string') return sign * String(va).localeCompare(String(vb))
+    return sign * (va - vb)
+  })
+}
+
+export function searchComponents(items, q) {
+  const tokens = q.toLowerCase().split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return items
+  return items.filter((c) => {
+    const text = `${c.name ?? ''} ${c.manufacturer_name ?? ''} ${c.sub_type ?? ''}`.toLowerCase()
+    return tokens.every((t) => text.includes(t))
+  })
+}
+
+// Filters per type. key is the address name: f_<key> keeps, fx_<key> drops,
+// each a comma list (older links may hold several).
+const MAKER = { key: 'mfr', field: 'manufacturer_name', label: 'Maker', all: 'All makers' }
+const SIZE = { key: 'size', field: 'size', label: 'Size', all: 'All sizes', numeric: true, name: (v) => `Size ${v}` }
+const GRADE = { key: 'grade', field: 'grade', label: 'Grade', all: 'All grades', numeric: true, name: (v) => `Grade ${v}` }
+const SUB_TYPE = { key: 'sub_type', field: 'sub_type', label: 'Type', all: 'All types', name: words }
+
+export const FILTERS = {
+  weapon: [MAKER, SIZE, GRADE, SUB_TYPE, { key: 'dmg_type', field: 'damage_type', label: 'Damage type', all: 'All damage types' }],
+  turret: [MAKER, SIZE, GRADE, SUB_TYPE],
+  shield: [MAKER, SIZE, GRADE],
+  cooler: [MAKER, SIZE, GRADE],
+  power: [MAKER, SIZE, GRADE],
+  quantum_drive: [MAKER, SIZE, GRADE],
+  missile: [
+    MAKER, SIZE,
+    { key: 'tracking', field: 'tracking_signal', label: 'Tracking', all: 'All tracking' },
+    { key: 'mtype', field: 'missile_type', label: 'Type', all: 'All types' },
+  ],
+  sensor: [MAKER, SIZE, GRADE, SUB_TYPE],
+}
+
+export function filtersFor(apiType) {
+  return FILTERS[apiType] ?? []
+}
+
+// The values a filter can take in this data, in words; fewer than two means
+// the filter has nothing to choose between.
+export function filterOptions(items, dim) {
+  const values = new Set()
+  for (const item of items) {
+    const v = item[dim.field]
+    if (v == null || v === '' || v === 'UNDEFINED') continue
+    values.add(String(v))
   }
+  const sorted = [...values].sort(dim.numeric ? (a, b) => Number(a) - Number(b) : (a, b) => a.localeCompare(b))
+  const name = dim.name ?? ((v) => v)
+  return sorted.map((value) => ({ value, label: name(value) ?? value }))
 }
 
-// Full column definitions per type, with every stat column
-// Each column: key, label, format?, align?, width?, higherIsBetter? (for compare)
-const NAME_COL    = { key: 'name', label: 'Name', align: 'left' }
-const MFR_COL     = { key: 'manufacturer_name', label: 'Manufacturer', align: 'left' }
-const SIZE_COL    = { key: 'size', label: 'Size' }
-const GRADE_COL   = { key: 'grade', label: 'Grade' }
+const listParam = (params, name) => (params.get(name) || '').split(',').filter(Boolean)
 
-export const COLUMNS = {
-  weapon: [
-    NAME_COL, MFR_COL, SIZE_COL, GRADE_COL,
-    { key: 'dps', label: 'DPS', format: fmtDec1, higherIsBetter: true },
-    { key: 'damage_per_shot', label: 'Alpha', format: fmtDec1, higherIsBetter: true },
-    { key: 'rounds_per_minute', label: 'RPM', format: fmtInt, higherIsBetter: true },
-    { key: 'effective_range', label: 'Range', format: fmtM, higherIsBetter: true },
-    { key: 'ammo_container_size', label: 'Ammo', format: fmtInt, higherIsBetter: true },
-    { key: 'projectile_speed', label: 'Proj Speed', format: fmtMS, higherIsBetter: true },
-    { key: 'damage_type', label: 'Dmg Type' },
-    { key: 'fire_modes', label: 'Fire Modes' },
-    { key: 'heat_per_shot', label: 'Heat/Shot', format: fmtDec1, higherIsBetter: false },
-    { key: 'power_draw', label: 'Power', format: fmtDec1, higherIsBetter: false },
-    { key: 'hp', label: 'HP', format: fmtInt, higherIsBetter: true },
-    { key: 'mass', label: 'Mass', format: fmtDec1, higherIsBetter: false },
-    { key: 'em_signature', label: 'EM Sig', format: fmtInt, higherIsBetter: false },
-    { key: 'damage_physical', label: 'Phys Dmg', format: fmtDec1, higherIsBetter: true },
-    { key: 'damage_energy', label: 'Enrg Dmg', format: fmtDec1, higherIsBetter: true },
-    { key: 'damage_distortion', label: 'Dist Dmg', format: fmtDec1, higherIsBetter: true },
-    { key: 'damage_thermal', label: 'Thrm Dmg', format: fmtDec1, higherIsBetter: true },
-  ],
-  turret: [
-    NAME_COL, MFR_COL, SIZE_COL,
-    { key: 'power_draw', label: 'Power', format: fmtDec1, higherIsBetter: false },
-    { key: 'hp', label: 'HP', format: fmtInt, higherIsBetter: true },
-    { key: 'mass', label: 'Mass', format: fmtDec1, higherIsBetter: false },
-  ],
-  shield: [
-    NAME_COL, MFR_COL, SIZE_COL, GRADE_COL,
-    { key: 'shield_hp', label: 'Shield HP', format: fmtInt, higherIsBetter: true },
-    { key: 'shield_regen', label: 'Regen', format: fmtDec1, higherIsBetter: true },
-    { key: 'regen_delay', label: 'Regen Delay', format: fmtSec, higherIsBetter: false },
-    { key: 'downed_regen_delay', label: 'Down Delay', format: fmtSec, higherIsBetter: false },
-    { key: 'resist_physical', label: 'Phys Res', format: fmtPct, higherIsBetter: true },
-    { key: 'resist_energy', label: 'Enrg Res', format: fmtPct, higherIsBetter: true },
-    { key: 'resist_distortion', label: 'Dist Res', format: fmtPct, higherIsBetter: true },
-    { key: 'resist_thermal', label: 'Thrm Res', format: fmtPct, higherIsBetter: true },
-    { key: 'power_draw', label: 'Power', format: fmtDec1, higherIsBetter: false },
-    { key: 'hp', label: 'HP', format: fmtInt, higherIsBetter: true },
-    { key: 'mass', label: 'Mass', format: fmtDec1, higherIsBetter: false },
-    { key: 'em_signature', label: 'EM Sig', format: fmtInt, higherIsBetter: false },
-  ],
-  cooler: [
-    NAME_COL, MFR_COL, SIZE_COL, GRADE_COL,
-    { key: 'cooling_rate', label: 'Cooling', format: (v) => `${fmtInt(v)}/s`, higherIsBetter: true },
-    { key: 'overheat_temperature', label: 'Overheat', format: fmtInt, higherIsBetter: true },
-    { key: 'power_draw', label: 'Power', format: fmtDec1, higherIsBetter: false },
-    { key: 'hp', label: 'HP', format: fmtInt, higherIsBetter: true },
-    { key: 'mass', label: 'Mass', format: fmtDec1, higherIsBetter: false },
-    { key: 'em_signature', label: 'EM Sig', format: fmtInt, higherIsBetter: false },
-    { key: 'distortion_max', label: 'Dist Max', format: fmtInt, higherIsBetter: true },
-  ],
-  power: [
-    NAME_COL, MFR_COL, SIZE_COL, GRADE_COL,
-    { key: 'power_output', label: 'Output', format: fmtInt, higherIsBetter: true },
-    { key: 'overheat_temperature', label: 'Overheat', format: fmtInt, higherIsBetter: true },
-    { key: 'base_heat_generation', label: 'Heat Gen', format: fmtDec1, higherIsBetter: false },
-    { key: 'hp', label: 'HP', format: fmtInt, higherIsBetter: true },
-    { key: 'mass', label: 'Mass', format: fmtDec1, higherIsBetter: false },
-    { key: 'em_signature', label: 'EM Sig', format: fmtInt, higherIsBetter: false },
-    { key: 'distortion_max', label: 'Dist Max', format: fmtInt, higherIsBetter: true },
-  ],
-  quantum_drive: [
-    NAME_COL, MFR_COL, SIZE_COL, GRADE_COL,
-    { key: 'quantum_speed', label: 'Speed', format: fmtSpeed, higherIsBetter: true },
-    { key: 'quantum_range', label: 'Range', format: fmtRange, higherIsBetter: true },
-    { key: 'fuel_rate', label: 'Fuel Rate', format: fmtDec1, higherIsBetter: false },
-    { key: 'spool_time', label: 'Spool', format: fmtSec, higherIsBetter: false },
-    { key: 'cooldown_time', label: 'Cooldown', format: fmtSec, higherIsBetter: false },
-    { key: 'stage1_accel', label: 'Stage 1 Accel', format: fmtCompact, higherIsBetter: true },
-    { key: 'stage2_accel', label: 'Stage 2 Accel', format: fmtCompact, higherIsBetter: true },
-    { key: 'power_draw', label: 'Power', format: fmtDec1, higherIsBetter: false },
-    { key: 'hp', label: 'HP', format: fmtInt, higherIsBetter: true },
-    { key: 'mass', label: 'Mass', format: fmtDec1, higherIsBetter: false },
-    { key: 'em_signature', label: 'EM Sig', format: fmtInt, higherIsBetter: false },
-  ],
-  missile: [
-    NAME_COL, MFR_COL, SIZE_COL,
-    { key: 'damage', label: 'Damage', format: fmtInt, higherIsBetter: true },
-    { key: 'blast_radius', label: 'Blast', format: fmtDec1, higherIsBetter: true },
-    { key: 'tracking_signal', label: 'Tracking' },
-    { key: 'lock_time', label: 'Lock', format: fmtDec1, higherIsBetter: false },
-    { key: 'speed', label: 'Speed', format: fmtMS, higherIsBetter: true },
-    { key: 'lock_range', label: 'Range', format: fmtM, higherIsBetter: true },
-    { key: 'hp', label: 'HP', format: fmtInt, higherIsBetter: true },
-    { key: 'mass', label: 'Mass', format: fmtDec1, higherIsBetter: false },
-  ],
-  sensor: [
-    NAME_COL, MFR_COL, SIZE_COL, GRADE_COL,
-    { key: 'radar_range', label: 'Range', format: fmtRange, higherIsBetter: true },
-    { key: 'power_draw', label: 'Power', format: fmtDec1, higherIsBetter: false },
-    { key: 'hp', label: 'HP', format: fmtInt, higherIsBetter: true },
-    { key: 'mass', label: 'Mass', format: fmtDec1, higherIsBetter: false },
-    { key: 'em_signature', label: 'EM Sig', format: fmtInt, higherIsBetter: false },
-  ],
+export function applyFilters(items, dims, params) {
+  let result = items
+  for (const dim of dims) {
+    const keep = new Set(listParam(params, `f_${dim.key}`))
+    const drop = new Set(listParam(params, `fx_${dim.key}`))
+    if (keep.size) result = result.filter((c) => c[dim.field] != null && keep.has(String(c[dim.field])))
+    if (drop.size) result = result.filter((c) => c[dim.field] == null || !drop.has(String(c[dim.field])))
+  }
+  return result
 }
 
-// Default sort keys per API type
-export const DEFAULT_SORT = {
-  weapon: 'dps', turret: 'dps', shield: 'shield_hp', cooler: 'cooling_rate',
-  power: 'power_output', quantum_drive: 'quantum_speed', sensor: 'radar_range',
-  missile: 'damage',
+export function activeFilterCount(dims, params) {
+  return dims.filter((d) => params.get(`f_${d.key}`) || params.get(`fx_${d.key}`)).length
 }
 
-// Filter dimensions per API type — derived from data at runtime
-export const FILTER_DIMENSIONS = {
-  weapon: [
-    { key: 'mfr', field: 'manufacturer_name', label: 'Mfr' },
-    { key: 'size', field: 'size', label: 'Size', numeric: true },
-    { key: 'grade', field: 'grade', label: 'Grade' },
-    { key: 'sub_type', field: 'sub_type', label: 'Type' },
-    { key: 'dmg_type', field: 'damage_type', label: 'Dmg Type' },
-  ],
-  turret: [
-    { key: 'mfr', field: 'manufacturer_name', label: 'Mfr' },
-    { key: 'size', field: 'size', label: 'Size', numeric: true },
-    { key: 'grade', field: 'grade', label: 'Grade' },
-  ],
-  shield: [
-    { key: 'mfr', field: 'manufacturer_name', label: 'Mfr' },
-    { key: 'size', field: 'size', label: 'Size', numeric: true },
-    { key: 'grade', field: 'grade', label: 'Grade' },
-  ],
-  cooler: [
-    { key: 'mfr', field: 'manufacturer_name', label: 'Mfr' },
-    { key: 'size', field: 'size', label: 'Size', numeric: true },
-    { key: 'grade', field: 'grade', label: 'Grade' },
-  ],
-  power: [
-    { key: 'mfr', field: 'manufacturer_name', label: 'Mfr' },
-    { key: 'size', field: 'size', label: 'Size', numeric: true },
-    { key: 'grade', field: 'grade', label: 'Grade' },
-  ],
-  quantum_drive: [
-    { key: 'mfr', field: 'manufacturer_name', label: 'Mfr' },
-    { key: 'size', field: 'size', label: 'Size', numeric: true },
-    { key: 'grade', field: 'grade', label: 'Grade' },
-  ],
-  missile: [
-    { key: 'mfr', field: 'manufacturer_name', label: 'Mfr' },
-    { key: 'size', field: 'size', label: 'Size', numeric: true },
-    { key: 'tracking', field: 'tracking_signal', label: 'Tracking' },
-    { key: 'mtype', field: 'missile_type', label: 'Type' },
-  ],
-  sensor: [
-    { key: 'mfr', field: 'manufacturer_name', label: 'Mfr' },
-    { key: 'size', field: 'size', label: 'Size', numeric: true },
-    { key: 'grade', field: 'grade', label: 'Grade' },
-  ],
+// 'Maker, Size 2, Grade 1' under a component's name.
+export function summary(item, { withClass = false } = {}) {
+  return [
+    item.manufacturer_name,
+    item.size != null ? `Size ${item.size}` : null,
+    item.grade != null ? `Grade ${item.grade}` : null,
+    withClass && item.class && item.class !== 'None' ? item.class : null,
+  ].filter(Boolean).join(', ')
 }
 
-// Compare stat definitions per type — which stats to show and winner preference
-export const COMPARE_STATS = {
-  weapon: [
-    { key: 'size', label: 'Size' },
-    { key: 'grade', label: 'Grade' },
-    { key: 'dps', label: 'DPS', higher: true },
-    { key: 'damage_per_shot', label: 'Alpha', higher: true },
-    { key: 'rounds_per_minute', label: 'RPM', higher: true },
-    { key: 'effective_range', label: 'Range', suffix: ' m', higher: true },
-    { key: 'ammo_container_size', label: 'Ammo', higher: true },
-    { key: 'projectile_speed', label: 'Proj Speed', suffix: ' m/s', higher: true },
-    { key: 'heat_per_shot', label: 'Heat/Shot', lower: true },
-    { key: 'power_draw', label: 'Power Draw', lower: true },
-    { key: 'hp', label: 'HP', higher: true },
-    { key: 'mass', label: 'Mass', suffix: ' kg', lower: true },
-    { key: 'em_signature', label: 'EM Signature', lower: true },
-  ],
-  turret: [
-    { key: 'size', label: 'Size' },
-    { key: 'power_draw', label: 'Power Draw', lower: true },
-    { key: 'hp', label: 'HP', higher: true },
-    { key: 'mass', label: 'Mass', suffix: ' kg', lower: true },
-  ],
-  shield: [
-    { key: 'size', label: 'Size' },
-    { key: 'grade', label: 'Grade' },
-    { key: 'shield_hp', label: 'Shield HP', higher: true },
-    { key: 'shield_regen', label: 'Regen', higher: true },
-    { key: 'regen_delay', label: 'Regen Delay', suffix: 'ms', lower: true },
-    { key: 'resist_physical', label: 'Phys Resist', format: 'pct', higher: true },
-    { key: 'resist_energy', label: 'Enrg Resist', format: 'pct', higher: true },
-    { key: 'resist_distortion', label: 'Dist Resist', format: 'pct', higher: true },
-    { key: 'power_draw', label: 'Power Draw', lower: true },
-    { key: 'hp', label: 'HP', higher: true },
-    { key: 'mass', label: 'Mass', suffix: ' kg', lower: true },
-    { key: 'em_signature', label: 'EM Signature', lower: true },
-  ],
-  cooler: [
-    { key: 'size', label: 'Size' },
-    { key: 'grade', label: 'Grade' },
-    { key: 'cooling_rate', label: 'Cooling', suffix: '/s', higher: true },
-    { key: 'overheat_temperature', label: 'Overheat Temp', higher: true },
-    { key: 'power_draw', label: 'Power Draw', lower: true },
-    { key: 'hp', label: 'HP', higher: true },
-    { key: 'mass', label: 'Mass', suffix: ' kg', lower: true },
-    { key: 'em_signature', label: 'EM Signature', lower: true },
-  ],
-  power: [
-    { key: 'size', label: 'Size' },
-    { key: 'grade', label: 'Grade' },
-    { key: 'power_output', label: 'Output', higher: true },
-    { key: 'overheat_temperature', label: 'Overheat Temp', higher: true },
-    { key: 'base_heat_generation', label: 'Heat Gen', lower: true },
-    { key: 'hp', label: 'HP', higher: true },
-    { key: 'mass', label: 'Mass', suffix: ' kg', lower: true },
-    { key: 'em_signature', label: 'EM Signature', lower: true },
-    { key: 'distortion_max', label: 'Distortion Max', higher: true },
-  ],
-  quantum_drive: [
-    { key: 'size', label: 'Size' },
-    { key: 'grade', label: 'Grade' },
-    { key: 'quantum_speed', label: 'Speed', suffix: ' Mm/s', higher: true },
-    { key: 'quantum_range', label: 'Range', higher: true },
-    { key: 'fuel_rate', label: 'Fuel Rate', lower: true },
-    { key: 'spool_time', label: 'Spool', suffix: 'ms', lower: true },
-    { key: 'cooldown_time', label: 'Cooldown', suffix: 'ms', lower: true },
-    { key: 'stage1_accel', label: 'Stage 1 Accel', higher: true },
-    { key: 'stage2_accel', label: 'Stage 2 Accel', higher: true },
-    { key: 'power_draw', label: 'Power Draw', lower: true },
-    { key: 'hp', label: 'HP', higher: true },
-    { key: 'mass', label: 'Mass', suffix: ' kg', lower: true },
-    { key: 'em_signature', label: 'EM Signature', lower: true },
-  ],
-  missile: [
-    { key: 'size', label: 'Size' },
-    { key: 'damage', label: 'Damage', higher: true },
-    { key: 'blast_radius', label: 'Blast Radius', suffix: ' m', higher: true },
-    { key: 'tracking_signal', label: 'Tracking' },
-    { key: 'lock_time', label: 'Lock Time', suffix: 's', lower: true },
-    { key: 'speed', label: 'Speed', suffix: ' m/s', higher: true },
-    { key: 'lock_range', label: 'Range', suffix: ' m', higher: true },
-    { key: 'hp', label: 'HP', higher: true },
-    { key: 'mass', label: 'Mass', suffix: ' kg', lower: true },
-  ],
-  sensor: [
-    { key: 'size', label: 'Size' },
-    { key: 'grade', label: 'Grade' },
-    { key: 'radar_range', label: 'Range', higher: true },
-    { key: 'radar_angle', label: 'Angle', suffix: '°', higher: true },
-    { key: 'power_draw', label: 'Power Draw', lower: true },
-  ],
+// Every number for the detail sheet, as on the ship detail page.
+export function componentFacts(item, apiType) {
+  return detailStats({ ...item, port_type: apiType })
 }

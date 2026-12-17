@@ -1,105 +1,91 @@
-import { COMPARE_STATS } from './componentsConfig'
+import { Check, X } from 'lucide-react'
 import RenderThumb from '../../components/RenderThumb'
-import { fmtPct, fmtDec1, fmtInt } from '../Loadout/loadoutHelpers'
+import IconButton from '../../ui/IconButton'
+import { compareColumns, cellValue, summary } from './componentsConfig'
 
-function formatValue(val, stat) {
-  if (val == null) return '\u2014'
-  if (stat.format === 'pct') return fmtPct(val)
-  const n = typeof val === 'number' ? val : parseFloat(val)
-  if (!isNaN(n)) {
-    const formatted = n >= 1000 ? fmtInt(n) : n % 1 === 0 ? String(n) : fmtDec1(n)
-    return formatted + (stat.suffix || '')
-  }
-  return String(val)
-}
+// Chosen components side by side (UX overhaul plan 20). Where one figure is
+// better than the rest, it is marked best in words as well as weight.
 
-function getWinner(values, stat) {
-  const nums = values.map(v => {
-    if (v == null) return null
-    const n = typeof v === 'number' ? v : parseFloat(v)
-    return isNaN(n) ? null : n
-  })
-  const valid = nums.filter(n => n !== null)
+function winner(items, column) {
+  if (!column.better) return null
+  const values = items.map((i) => (typeof i[column.key] === 'number' && Number.isFinite(i[column.key]) ? i[column.key] : null))
+  const valid = values.filter((v) => v !== null)
   if (valid.length < 2) return null
-  if (stat.higher) {
-    const max = Math.max(...valid)
-    if (valid.every(n => n === max)) return null
-    return nums.indexOf(max)
-  }
-  if (stat.lower) {
-    const min = Math.min(...valid)
-    if (valid.every(n => n === min)) return null
-    return nums.indexOf(min)
-  }
-  return null
+  const best = column.better === 'high' ? Math.max(...valid) : Math.min(...valid)
+  if (valid.every((v) => v === best)) return null
+  return values.indexOf(best)
 }
 
-export default function CompareTable({ items, apiType }) {
+export default function CompareTable({ items, apiType, onRemove }) {
   if (!items || items.length < 2) return null
-
-  const stats = COMPARE_STATS[apiType] || []
-  const activeStats = stats.filter(s => items.some(i => i[s.key] != null))
+  const rows = compareColumns(apiType).filter((c) => items.some((i) => cellValue(i, c) !== null))
 
   return (
-    <div className="space-y-3">
-      {/* Item headers */}
-      <div className="grid gap-3" style={{ gridTemplateColumns: `8rem repeat(${items.length}, 1fr)` }}>
-        <div />
-        {items.map(item => (
-          <div key={item.id} className="panel p-3 text-center">
-            <RenderThumb
-              render={item.render}
-              kind={item.render_variants_kind}
-              itemKey={item.render_item_key}
-              title={item.name}
-              aspectRatio="square"
-              className="mb-2 rounded"
-            />
-            <p className="text-sm font-medium text-white truncate">{item.name}</p>
-            {item.manufacturer_name && (
-              <p className="text-xs font-mono text-gray-400 mt-0.5 truncate">{item.manufacturer_name}</p>
-            )}
-            {item.size != null && (
-              <span className="inline-block text-xs font-mono text-sc-accent2 bg-sc-accent2/15 px-1.5 py-0.5 rounded border border-sc-accent2/25 mt-1">
-                S{item.size}
-              </span>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {activeStats.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-4">No comparable stats</p>
-      ) : (
-        <div className="panel overflow-hidden divide-y divide-sc-border/50">
-          {activeStats.map(stat => {
-            const values = items.map(i => i[stat.key])
-            const winner = getWinner(values, stat)
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[32rem] text-sm">
+        <caption className="sr-only">Comparison</caption>
+        <thead>
+          <tr className="border-b border-line">
+            <td className="w-32" />
+            {items.map((item) => (
+              <th key={item.id} scope="col" className="px-3 pb-3 text-left align-top font-normal">
+                <div className="relative space-y-2">
+                  <RenderThumb
+                    render={item.render}
+                    kind={item.render_variants_kind}
+                    itemKey={item.render_item_key}
+                    title={item.name}
+                  />
+                  <p className="pr-12 text-base font-semibold text-ink">{item.name}</p>
+                  <p className="text-sm text-ink-muted">{summary(item)}</p>
+                  {onRemove && (
+                    <IconButton
+                      label={`Remove ${item.name} from the comparison`}
+                      icon={X}
+                      onClick={() => onRemove(item.id)}
+                      className="absolute right-0 top-0 border border-line bg-surface-card"
+                    />
+                  )}
+                </div>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((column) => {
+            const best = winner(items, column)
             return (
-              <div
-                key={stat.key}
-                className="grid items-center gap-3 px-4 py-2.5"
-                style={{ gridTemplateColumns: `8rem repeat(${items.length}, 1fr)` }}
-              >
-                <span className="text-xs font-mono text-sc-accent2 truncate">{stat.label}</span>
-                {values.map((val, idx) => (
-                  <span
-                    key={idx}
-                    className={`text-sm font-mono text-center ${
-                      winner === idx
-                        ? 'text-sc-accent font-semibold'
-                        : val == null ? 'text-gray-600' : 'text-gray-200'
-                    }`}
-                    style={winner === idx ? { textShadow: '0 0 8px rgba(34, 211, 238, 0.4)' } : undefined}
-                  >
-                    {formatValue(val, stat)}
-                  </span>
-                ))}
-              </div>
+              <tr key={column.key} className="border-b border-line last:border-0">
+                <th scope="row" className="py-2 pr-3 text-left font-normal text-ink-muted">{column.label}</th>
+                {items.map((item, i) => {
+                  const value = cellValue(item, column)
+                  const isBest = best === i
+                  return (
+                    <td key={item.id} className={`px-3 py-2 tabular-nums ${isBest ? 'font-semibold text-accent' : 'text-ink'}`}>
+                      {value === null ? (
+                        <>
+                          <span aria-hidden="true" className="text-ink-muted">–</span>
+                          <span className="sr-only">none</span>
+                        </>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          {value}
+                          {isBest && (
+                            <>
+                              <Check aria-hidden="true" className="h-4 w-4" />
+                              <span className="sr-only">best</span>
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </td>
+                  )
+                })}
+              </tr>
             )
           })}
-        </div>
-      )}
+        </tbody>
+      </table>
     </div>
   )
 }
