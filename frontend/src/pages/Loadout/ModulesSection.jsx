@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
-import { ChevronDown, ChevronRight, Package, Check } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown, ChevronRight, Check } from 'lucide-react'
+import { focusRing } from '../../ui/focusRing'
 import { visibleModules, visibleSelections, moduleLabel } from '../../lib/moduleVisibility'
 
 function formatPortName(raw) {
@@ -60,29 +61,30 @@ export default function ModulesSection({ modules, ownedTitles, selections, onSel
   const portLabel = portCount === 1 ? '1 slot' : `${portCount} slots`
 
   return (
-    <div className="bg-white/[0.02] border border-white/[0.05] rounded-lg overflow-hidden">
-      <div className="flex items-center gap-1.5 px-3 py-2 bg-white/[0.02] border-b border-white/[0.06]">
-        <button
-          onClick={() => setCollapsed(c => !c)}
-          className="flex items-center gap-1.5 text-gray-400 hover:text-gray-200 transition-colors cursor-pointer"
-        >
-          {collapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          <Package className="w-4 h-4 text-purple-400" />
-          <span className="text-[12px] font-semibold uppercase tracking-wider font-hud">Modules</span>
-        </button>
-        <span className="text-[11px] text-gray-600">{portLabel}</span>
-        {editable && <span className="text-[10px] text-gray-600 ml-auto">Click to install</span>}
+    <section aria-label="Modules" className="rounded-xl border border-line bg-surface-card p-3 sm:p-4">
+      <div className="flex flex-wrap items-center gap-3 px-3 pb-2">
+        <h3 className="text-lg font-semibold text-ink">
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed(c => !c)}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-lg ${focusRing}`}
+          >
+            {collapsed ? <ChevronRight aria-hidden="true" className="h-4 w-4" /> : <ChevronDown aria-hidden="true" className="h-4 w-4" />}
+            Modules
+          </button>
+        </h3>
+        <span className="text-sm text-ink-muted">{portLabel}</span>
+        {editable && <span className="ml-auto text-sm text-ink-muted">Choose a module to install it</span>}
       </div>
 
       {!collapsed && (
-        <div className="divide-y divide-white/[0.04]">
+        <div className="divide-y divide-line">
           {[...byPort.entries()].map(([portName, portModules]) => {
             const installedUuid = installedByPort[portName]
             return (
-              <div key={portName} className="px-3 py-2">
-                <div className="text-[10px] text-gray-600 uppercase tracking-wider mb-1.5 font-hud">
-                  {formatPortName(portName)}
-                </div>
+              <div key={portName} className="px-3 py-3">
+                <h4 className="mb-2 text-sm text-ink-muted">{formatPortName(portName)}</h4>
                 <div className="space-y-1">
                   {portModules.map(m => {
                     const owned = isModuleOwned(m.display_name, ownedTitles)
@@ -93,46 +95,27 @@ export default function ModulesSection({ modules, ownedTitles, selections, onSel
                         key={m.id ?? m.uuid}
                         data-testid="module-row"
                         {...(editable ? { onClick: () => onSelect(portName, m), type: 'button' } : {})}
-                        className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-sm text-left transition-colors
-                          ${installed
-                            ? 'bg-sc-accent/10 border border-sc-accent/40'
-                            : m.is_default
-                              ? 'bg-white/[0.03] border border-white/[0.08]'
-                              : 'bg-white/[0.01] border border-transparent'}
-                          ${editable ? 'hover:bg-white/[0.06] cursor-pointer' : ''}
-                          ${owned && !installed ? 'border-purple-500/30' : ''}`}
+                        className={`flex w-full min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-left text-sm transition-colors
+                          ${installed ? 'border-ink bg-surface-raised' : 'border-line'}
+                          ${editable ? `hover:bg-surface-raised ${focusRing}` : ''}`}
                       >
-                        {m.size != null && (
-                          <span className="text-[10px] font-mono font-bold text-gray-500 bg-white/[0.05] px-1.5 py-0.5 rounded">
-                            S{m.size}
-                          </span>
-                        )}
-                        <span className={`flex-1 ${installed || m.is_default ? 'text-gray-200' : 'text-gray-400'}`}>
-                          {moduleLabel(m)}
-                        </span>
-                        {m.cargo > 0 && (
-                          <span className="text-[11px] text-sky-300 flex-shrink-0 tabular-nums">
-                            {m.cargo.toLocaleString()} SCU
-                          </span>
-                        )}
+                        {m.size != null && <span className="text-ink-muted">Size {m.size}</span>}
+                        <span className="flex-1 text-base text-ink">{moduleLabel(m)}</span>
+                        {m.cargo > 0 && <span className="shrink-0 tabular-nums text-ink">{m.cargo.toLocaleString()} SCU</span>}
                         {m.price != null ? (
-                          <span className="text-[11px] text-amber-300 flex-shrink-0 tabular-nums">
-                            {Math.round(m.price).toLocaleString()} aUEC
-                          </span>
+                          <span className="shrink-0 tabular-nums text-ink">{Math.round(m.price).toLocaleString()} aUEC</span>
                         ) : (
-                          <span className="text-[11px] text-gray-600 flex-shrink-0">—</span>
+                          <span className="shrink-0 text-ink-muted">—</span>
                         )}
                         {installed && (
-                          <span className="text-[9px] text-sc-accent uppercase tracking-wider font-semibold flex items-center gap-0.5">
-                            <Check className="w-3 h-3" /> Installed
+                          <span className="flex items-center gap-1 font-semibold text-ink">
+                            <Check aria-hidden="true" className="h-4 w-4" /> Installed
                           </span>
                         )}
-                        {!!m.is_default && !installed && (
-                          <span className="text-[9px] text-amber-400/70 uppercase tracking-wider font-semibold">Default</span>
-                        )}
+                        {!!m.is_default && !installed && <span className="text-ink-muted">Default</span>}
                         {owned && !installed && (
-                          <span className="flex items-center gap-0.5 text-[9px] text-purple-400 uppercase tracking-wider font-semibold">
-                            <Check className="w-3 h-3" /> Owned
+                          <span className="flex items-center gap-1 text-ink-muted">
+                            <Check aria-hidden="true" className="h-4 w-4" /> Owned
                           </span>
                         )}
                       </Row>
@@ -144,6 +127,6 @@ export default function ModulesSection({ modules, ownedTitles, selections, onSel
           })}
         </div>
       )}
-    </div>
+    </section>
   )
 }

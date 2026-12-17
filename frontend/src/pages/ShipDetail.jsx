@@ -9,7 +9,9 @@ import { CargoTile } from '../components/ModularCargo'
 import PersonalInventoryTile from '../components/PersonalInventoryTile'
 import { StoragePanel } from './Ships/StorageBreakdown'
 import HullPanel from './Ships/HullPanel'
-import { ComponentsTab, WeaponsTab, PaintsTab, SalvageTab } from './ShipDetail/legacyTabs'
+import { ComponentsTab, WeaponsTab } from './ShipDetail/LoadoutTabs'
+import PaintsTab from './ShipDetail/PaintsTab'
+import SalvageTab from './ShipDetail/SalvageTab'
 import { heroImage, keyNumbers, overviewFacts, priceFacts, performanceGroups, hasFacts } from './ShipDetail/shipFacts'
 import { readable } from './shipDatabase'
 import Breadcrumb from '../ui/Breadcrumb'
@@ -21,9 +23,9 @@ import EmptyState from '../ui/EmptyState'
 import ErrorState from '../ui/ErrorState'
 import LoadingState from '../ui/LoadingState'
 
-// Ship detail (UX overhaul plan 16). The frame, Overview, Performance and
-// Interior are rebuilt; Components, Weapons, Paints and Salvage still render
-// their old look from ShipDetail/legacyTabs.jsx until plan 16b.
+// Ship detail (UX overhaul plan 16). The frame and the Overview, Performance
+// and Interior tabs live here; Components and Weapons, Paints and Salvage are
+// in ShipDetail/ beside this file.
 
 const TAB_IDS = ['overview', 'components', 'weapons', 'interior', 'performance', 'paints', 'salvage']
 const card = 'rounded-xl border border-line bg-surface-card p-5'
@@ -269,7 +271,7 @@ export default function ShipDetail() {
     { id: 'weapons', label: 'Weapons', content: <WeaponsTab slug={slug} /> },
     { id: 'interior', label: 'Interior', content: <InteriorTab ship={ship} /> },
     { id: 'performance', label: 'Performance', content: <PerformanceTab ship={ship} /> },
-    { id: 'paints', label: 'Paints', content: <PaintsTab slug={slug} isAuthed={isAuthed} shipImage={ship.image_url_medium || ship.image_url} /> },
+    { id: 'paints', label: 'Paints', content: <PaintsTab slug={slug} isAuthed={isAuthed} /> },
     { id: 'salvage', label: 'Salvage', content: <SalvageTab slug={slug} /> },
   ]
 
