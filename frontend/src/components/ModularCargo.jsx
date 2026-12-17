@@ -8,7 +8,7 @@ export function CargoInline({ hull, modules, selections }) {
   if (total == null) return null
   return (
     <span>
-      Cargo <span className="text-gray-300" data-testid="cargo-total">{total.toLocaleString()}</span> SCU
+      Cargo <span className="text-ink" data-testid="cargo-total">{total.toLocaleString()}</span> SCU
     </span>
   )
 }
@@ -25,15 +25,15 @@ export function CargoTile({ hull, modules }) {
   const moduleNote = max != null && max > (stock || 0)
   return (
     <div className="flex items-center gap-3">
-      <div className="p-2.5 rounded-lg bg-sc-highlight/10 text-sc-highlight">
-        <Package className="w-5 h-5" />
+      <div className="rounded-lg bg-surface-raised p-2.5 text-ink-muted">
+        <Package aria-hidden="true" className="h-5 w-5" />
       </div>
       <div>
-        <p className="text-xl font-mono font-semibold text-white">
+        <p className="font-wide text-xl font-semibold text-ink">
           <span data-testid="cargo-total">{stock != null ? stock.toLocaleString() : '—'}</span>
-          {stock != null && <span className="text-sm text-gray-400"> SCU</span>}
+          {stock != null && <span className="text-base font-normal text-ink-muted"> SCU</span>}
         </p>
-        <p className="text-xs text-gray-500 mt-0.5">
+        <p className="text-sm text-ink-muted">
           Cargo grid{moduleNote && ` · up to ${max.toLocaleString()} SCU with modules`}
         </p>
       </div>

@@ -24,13 +24,11 @@ function fmtMicroScu(n) {
   return `${n.toLocaleString(undefined, { maximumFractionDigits: 2 })} µSCU`
 }
 
-function SummaryTile({ label, value, accent }) {
+function SummaryTile({ label, value }) {
   return (
-    <div className="panel">
-      <div className="p-3">
-        <div className="text-xs font-mono text-gray-500 uppercase tracking-wider">{label}</div>
-        <div className={`text-lg font-mono mt-1 ${accent || 'text-white'}`}>{value}</div>
-      </div>
+    <div className="rounded-lg bg-surface-raised p-3">
+      <div className="text-sm text-ink-muted">{label}</div>
+      <div className="font-wide text-xl font-semibold text-ink">{value}</div>
     </div>
   )
 }
@@ -44,8 +42,8 @@ function externalPodsValue(external, liveCargo) {
 function summaryTiles(summary, liveCargo) {
   if (!summary) return []
   return [
-    { label: 'External Pods', value: externalPodsValue(summary.external_cargo_scu, liveCargo), accent: 'text-emerald-400' },
-    { label: 'Refuel Cargo', value: fmtScu(summary.fuel_cargo_scu), accent: 'text-sky-400' },
+    { label: 'External Pods', value: externalPodsValue(summary.external_cargo_scu, liveCargo) },
+    { label: 'Refuel Cargo', value: fmtScu(summary.fuel_cargo_scu) },
     { label: 'Personal Grid', value: fmtMicroScu(summary.personal_grid_microscu) },
     { label: 'Suit Lockers', value: summary.locker_count > 0 ? String(summary.locker_count) : null },
   ].filter(t => t.value != null)
@@ -61,13 +59,11 @@ export function StoragePanel({ ship, modules }) {
   const liveCargo = ship.cargo ?? null
   if (!hasCargo && summaryTiles(ship, liveCargo).length === 0) return null
   return (
-    <div className="panel">
-      <div className="panel-header">Storage</div>
-      <div className="p-4 space-y-4">
-        {hasCargo && <CargoTile hull={ship.cargo} modules={modules} />}
-        <StorageBreakdown summary={ship} liveCargo={liveCargo} />
-      </div>
-    </div>
+    <section aria-label="Storage" className="space-y-4 rounded-xl border border-line bg-surface-card p-5">
+      <h2 className="text-lg font-semibold text-ink">Storage</h2>
+      {hasCargo && <CargoTile hull={ship.cargo} modules={modules} />}
+      <StorageBreakdown summary={ship} liveCargo={liveCargo} />
+    </section>
   )
 }
 
@@ -76,7 +72,7 @@ export default function StorageBreakdown({ summary, liveCargo }) {
   if (tiles.length === 0) return null
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-      {tiles.map(t => <SummaryTile key={t.label} label={t.label} value={t.value} accent={t.accent} />)}
+      {tiles.map(t => <SummaryTile key={t.label} label={t.label} value={t.value} />)}
     </div>
   )
 }

@@ -12,10 +12,19 @@ import { useEffect, useState } from 'react'
 // above and below, so object-cover keeps the ship at stage width and crops
 // that space evenly. The tallest ships (about 1 in 11) lose a little top and
 // bottom on a 4:3 stage.
+// fit="width": the render at stage width whatever its shape. Most ship
+// renders are wider than 4:3, and cover would cut off both ends of the ship;
+// a taller render is still cropped evenly top and bottom. The detail stage
+// uses it.
 // compact: a thumbnail-sized stage (about 2:1 inside its padding). Cover would
 // cut most ships there, so it shows the whole render and sets the fallback
 // name small.
-export default function Stage({ src, name, priority = false, compact = false, className = '', imgClassName = '' }) {
+function imageFit(fit, compact) {
+  if (fit === 'width') return 'h-auto w-full'
+  return `h-full w-full ${compact ? 'object-contain' : 'object-cover'}`
+}
+
+export default function Stage({ src, name, priority = false, compact = false, fit = 'cover', className = '', imgClassName = '' }) {
   const [failedSrc, setFailedSrc] = useState(null)
   const showImage = src && failedSrc !== src
 
@@ -26,7 +35,7 @@ export default function Stage({ src, name, priority = false, compact = false, cl
   return (
     <div className={`studio-floor relative grid place-items-center overflow-hidden rounded-2xl p-4 ${className}`}>
       {showImage ? (
-        <div className="absolute inset-4">
+        <div className={`absolute inset-4 ${fit === 'width' ? 'flex items-center overflow-hidden' : ''}`}>
           <img
             src={src}
             alt={name}
@@ -37,7 +46,7 @@ export default function Stage({ src, name, priority = false, compact = false, cl
               console.warn(`Stage: render failed to load for "${name}"`)
               setFailedSrc(src)
             }}
-            className={`h-full w-full ${compact ? 'object-contain' : 'object-cover'} drop-shadow-xl ${imgClassName}`}
+            className={`${imageFit(fit, compact)} drop-shadow-xl ${imgClassName}`}
           />
         </div>
       ) : (

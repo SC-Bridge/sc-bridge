@@ -41,5 +41,13 @@
   "src/ui/Pagination.jsx",
   "src/pages/ShipDB.jsx",
   "src/pages/shipDatabase.js",
-  "src/pages/Ships/SizeLineup.jsx"
+  "src/pages/Ships/SizeLineup.jsx",
+  "src/ui/FactList.jsx",
+  "src/ui/LinkButton.jsx",
+  "src/pages/ShipDetail.jsx",
+  "src/pages/ShipDetail/shipFacts.js",
+  "src/pages/Ships/HullPanel.jsx",
+  "src/pages/Ships/StorageBreakdown.jsx",
+  "src/components/PersonalInventoryTile.jsx",
+  "src/components/ModularCargo.jsx"
 ]
