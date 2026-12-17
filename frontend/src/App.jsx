@@ -28,8 +28,8 @@ const Analysis = lazy(() => import('./pages/Analysis'))
 const AnalysisHistory = lazy(() => import('./pages/AnalysisHistory'))
 const Import = lazy(() => import('./pages/Import'))
 const ShipDB = lazy(() => import('./pages/ShipDB'))
+const SalvageableRedirect = lazy(() => import('./pages/ShipDB').then((m) => ({ default: m.SalvageableRedirect })))
 const ShipDetail = lazy(() => import('./pages/ShipDetail'))
-const Salvageable = lazy(() => import('./pages/Salvageable'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Admin = lazy(() => import('./pages/Admin'))
 const UiKit = lazy(() => import('./pages/UiKit'))
@@ -162,7 +162,7 @@ export default function App() {
 
                       {/* Public game data routes */}
                       <Route path="/ships" element={<ShipDB />} />
-                      <Route path="/salvageable" element={<Salvageable />} />
+                      <Route path="/salvageable" element={<SalvageableRedirect />} />
                       <Route path="/ships/:slug" element={<ShipDetail />} />
                       <Route path="/paints" element={<PaintBrowser />} />
                       <Route path="/paints/:slug" element={<PaintDetail />} />

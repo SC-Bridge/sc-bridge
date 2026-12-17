@@ -1,7 +1,7 @@
 import React from 'react'
 import { ExternalLink } from 'lucide-react'
 
-const TOOLS = [
+export const TOOLS = [
   {
     name: 'CCU Game',
     url: 'https://ccugame.app/',
