@@ -1,12 +1,18 @@
-import { useId, useRef } from 'react'
+import { forwardRef, useId, useImperativeHandle, useRef } from 'react'
 import { Search, X } from 'lucide-react'
 import { focusRing } from './focusRing'
 
 // Search box with a clear button. Escape clears. label is read by screen
-// readers and is the placeholder unless one is given.
-export default function SearchField({ label, value, onChange, placeholder, className = '', ...rest }) {
+// readers and is the placeholder unless one is given. An onKeyDown passed in
+// runs first; calling preventDefault there keeps Escape from clearing (the
+// site search uses Escape to close its results first). The ref is the input.
+const SearchField = forwardRef(function SearchField(
+  { label, value, onChange, onKeyDown, placeholder, className = '', ...rest },
+  ref,
+) {
   const id = useId()
   const input = useRef(null)
+  useImperativeHandle(ref, () => input.current)
 
   function clear() {
     onChange('')
@@ -25,6 +31,8 @@ export default function SearchField({ label, value, onChange, placeholder, class
         placeholder={placeholder ?? label}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
+          onKeyDown?.(e)
+          if (e.defaultPrevented) return
           if (e.key === 'Escape' && value) {
             e.preventDefault()
             onChange('')
@@ -45,4 +53,6 @@ export default function SearchField({ label, value, onChange, placeholder, class
       )}
     </div>
   )
-}
+})
+
+export default SearchField

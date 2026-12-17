@@ -14,7 +14,10 @@ vi.mock('../lib/auth-client', () => ({
   useSession: () => session,
   signOut: () => signOut(),
 }))
-vi.mock('../hooks/useAPI', () => ({ useStatus: () => status }))
+vi.mock('../hooks/useAPI', () => ({
+  useStatus: () => status,
+  useSiteSearch: () => ({ data: null, loading: false, error: null, refetch: () => {} }),
+}))
 
 function Where() {
   const { pathname } = useLocation()

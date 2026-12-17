@@ -18,7 +18,10 @@ vi.mock('../lib/auth-client', () => ({
   useSession: () => session,
   signOut: () => signOut(),
 }))
-vi.mock('../hooks/useAPI', () => ({ useStatus: () => status }))
+vi.mock('../hooks/useAPI', () => ({
+  useStatus: () => status,
+  useSiteSearch: () => ({ data: null, loading: false, error: null, refetch: () => {} }),
+}))
 
 const read = (p) => readFileSync(resolve(process.cwd(), p), 'utf8')
 
@@ -101,9 +104,9 @@ describe('top bar', () => {
     expect(within(nav).getByRole('link', { name: 'Orgs' })).toHaveAttribute('href', '/orgs')
   })
 
-  it('has a search box slot', () => {
+  it('has the search box', () => {
     renderShell('/')
-    expect(screen.getByRole('searchbox', { name: /search/i })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Search SC Bridge' })).toBeInTheDocument()
   })
 
   it('renders the page inside the shell', () => {

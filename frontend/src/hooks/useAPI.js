@@ -82,6 +82,15 @@ export function useStatus() {
   return useAPI('/status')
 }
 
+// Site search (UX overhaul plans 13 + 14): ships, items, locations and
+// missions matching q. Asks nothing below two characters, as the API would
+// answer four empty lists anyway.
+export function useSiteSearch(q) {
+  const text = q.trim()
+  const skip = text.length < 2
+  return useAPI(skip ? null : `/search?q=${encodeURIComponent(text)}`, { skip })
+}
+
 // Game versions (public). Drives Settings → Preview Channel, which derives its
 // options from this rather than hardcoding a patch code — see lib/previewChannel.
 export function usePatches() {
