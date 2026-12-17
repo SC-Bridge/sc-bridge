@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fireEvent, render, screen, within } from '@testing-library/react'
@@ -102,6 +103,22 @@ describe('Stage', () => {
     const cls = screen.getByRole('img').className
     expect(cls).toMatch(/(^|\s)object-cover(\s|$)/)
     expect(cls).not.toMatch(/(^|\s)object-contain(\s|$)/)
+  })
+
+  // Most ship renders are wider than the 4:3 detail stage, so cover would cut
+  // off both ends of the ship. fit="width" keeps the ship at stage width:
+  // a tall render is cropped evenly top and bottom, a wide one is not cut.
+  it('fits the render to the stage width with fit="width"', () => {
+    render(<Stage src={IMG} name="Carrack" fit="width" />)
+    const cls = screen.getByRole('img').className
+    expect(cls).toMatch(/(^|\s)w-full(\s|$)/)
+    expect(cls).toMatch(/(^|\s)h-auto(\s|$)/)
+    expect(cls).not.toMatch(/object-(cover|contain)/)
+  })
+
+  it('fits the detail stage to its width', () => {
+    render(<DetailLayout src={IMG} name="Carrack" />)
+    expect(screen.getByRole('img', { name: 'Carrack' }).className).toMatch(/(^|\s)h-auto(\s|$)/)
   })
 
   // A compact stage is about 2:1 inside its padding: filling the width there
@@ -248,5 +265,17 @@ describe('DetailLayout', () => {
   it('loads the stage render at once: it is the main image above the fold', () => {
     render(<Detail />)
     expect(screen.getByRole('img', { name: 'Carrack' })).toHaveAttribute('loading', 'eager')
+  })
+
+  it('opens a larger view from the stage when it has onOpen', () => {
+    const onOpen = vi.fn()
+    render(<DetailLayout src={IMG} name="Carrack" onOpen={onOpen} openLabel="Open large view" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open large view' }))
+    expect(onOpen).toHaveBeenCalled()
+  })
+
+  it('has no stage button without onOpen', () => {
+    render(<Detail />)
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

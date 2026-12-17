@@ -9,15 +9,15 @@ export default function PersonalInventoryTile({ scu }) {
   if (scu == null || !(scu > 0)) return null
   return (
     <div className="flex items-center gap-3">
-      <div className="p-2.5 rounded-lg bg-sc-accent2/10 text-sc-accent2">
-        <Box className="w-5 h-5" />
+      <div className="rounded-lg bg-surface-raised p-2.5 text-ink-muted">
+        <Box aria-hidden="true" className="h-5 w-5" />
       </div>
       <div>
-        <p className="text-xl font-mono font-semibold text-white">
+        <p className="font-wide text-xl font-semibold text-ink">
           <span data-testid="personal-inventory">{scu.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>{' '}
-          <span className="text-sm text-gray-400">SCU</span>
+          <span className="text-base font-normal text-ink-muted">SCU</span>
         </p>
-        <p className="text-xs text-gray-500 mt-0.5">Personal inventory</p>
+        <p className="text-sm text-ink-muted">Personal inventory</p>
       </div>
     </div>
   )

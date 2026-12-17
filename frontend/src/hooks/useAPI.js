@@ -21,7 +21,9 @@ async function apiFetch(method, path, body) {
   }
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }))
-    throw new Error(err.error || res.statusText)
+    // The status travels with the error so a page can tell "not found" (404)
+    // from a failed request.
+    throw Object.assign(new Error(err.error || res.statusText), { status: res.status })
   }
   return res.json()
 }
@@ -56,6 +58,7 @@ export function useAPI(path, { skip = false } = {}) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(!skip)
   const [error, setError] = useState(null)
+  const [errorStatus, setErrorStatus] = useState(null)
 
   // Latest-request guard: when the path changes while a fetch is in flight,
   // the older response must never overwrite the newer one (or end loading).
@@ -67,15 +70,20 @@ export function useAPI(path, { skip = false } = {}) {
     const isLatest = () => latestPath.current === path
     setLoading(true)
     setError(null)
+    setErrorStatus(null)
     sharedFetchJSON(path)
       .then((d) => { if (isLatest()) setData(d) })
-      .catch((e) => { if (isLatest()) setError(e.message) })
+      .catch((e) => {
+        if (!isLatest()) return
+        setError(e.message)
+        setErrorStatus(e.status ?? null)
+      })
       .finally(() => { if (isLatest()) setLoading(false) })
   }, [path, skip])
 
   useEffect(() => { refetch() }, [refetch])
 
-  return { data, loading, error, refetch }
+  return { data, loading, error, errorStatus, refetch }
 }
 
 export function useStatus() {
