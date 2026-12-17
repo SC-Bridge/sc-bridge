@@ -211,6 +211,31 @@ describe('SearchField', () => {
     await userEvent.type(box, 'karna{Escape}')
     expect(box).toHaveValue('')
   })
+
+  it('runs a caller key handler first, which can keep Escape from clearing', async () => {
+    const seen = []
+    function Owned() {
+      const [q, setQ] = useState('')
+      return (
+        <SearchField
+          label="Search items"
+          value={q}
+          onChange={setQ}
+          onKeyDown={(e) => {
+            seen.push(e.key)
+            if (e.key === 'Escape' && seen.filter((k) => k === 'Escape').length === 1) e.preventDefault()
+          }}
+        />
+      )
+    }
+    render(<Owned />)
+    const box = screen.getByRole('searchbox')
+    await userEvent.type(box, 'karna{Escape}')
+    expect(box).toHaveValue('karna')
+    await userEvent.keyboard('{Escape}')
+    expect(box).toHaveValue('')
+    expect(seen.at(-1)).toBe('Escape')
+  })
 })
 
 describe('Select', () => {

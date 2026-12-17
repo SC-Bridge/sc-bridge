@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom'
-import { Search } from 'lucide-react'
 import { AREAS } from './navigation'
 import AccountMenu from './AccountMenu'
 import PhoneMenu from './PhoneMenu'
-import IconButton from '../ui/IconButton'
+import { InlineSearch, SearchDialog } from './SiteSearch'
 import { focusRing } from '../ui/focusRing'
 
 // The top bar (design §4). From the phone breakpoint (768 px, md) up: logo,
@@ -38,21 +37,15 @@ export default function TopBar({ current }) {
           </ul>
         </nav>
 
-        {/* Search arrives with plans 13 and 14; these keep its place. */}
+        {/* Search (plan 14): the box from lg up, a Search button below it. */}
         <div data-shell="desktop-only" className="ml-auto hidden items-center gap-2 md:flex">
-          <label className="sr-only" htmlFor="site-search">Search SC Bridge</label>
-          <input
-            id="site-search"
-            type="search"
-            disabled
-            placeholder="Search is coming soon"
-            className="hidden min-h-11 w-64 rounded-lg border border-line bg-surface-card px-3 text-sm text-ink placeholder:text-ink-muted disabled:cursor-not-allowed lg:block"
-          />
+          <InlineSearch />
+          <SearchDialog className="lg:hidden" />
           <AccountMenu />
         </div>
 
         <div data-shell="phone-only" className="ml-auto flex items-center gap-1 md:hidden">
-          <IconButton label="Search is coming soon" icon={Search} disabled />
+          <SearchDialog />
           <PhoneMenu />
         </div>
       </div>
