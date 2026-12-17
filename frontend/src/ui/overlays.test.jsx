@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { createRef } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { createRef, useState } from 'react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { User } from 'lucide-react'
 import Button from './Button'
@@ -224,5 +224,28 @@ describe('Menu', () => {
     screen.getByRole('button', { name: 'Account' }).focus()
     await user.keyboard('{Enter}')
     for (const item of screen.getAllByRole('menuitem')) expect(item.className).toMatch(/\bmin-h-11\b/)
+  })
+})
+
+// Plan 18: the loadout pickers open from outside the dialog, with no trigger.
+describe.each([['Dialog', Dialog], ['Sheet', Sheet]])('%s opened without a trigger', (_, Overlay) => {
+  function Harness() {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>Open it</button>
+        {open && <Overlay title="Picker" open onOpenChange={setOpen}>Body</Overlay>}
+      </>
+    )
+  }
+
+  it('puts focus back on the control that opened it when it closes', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Open it' }))
+    expect(screen.getByRole('dialog', { name: 'Picker' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Open it' })).toHaveFocus())
   })
 })

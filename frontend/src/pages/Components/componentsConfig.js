@@ -25,7 +25,7 @@ export function getTypeConfig(slug) {
   }
 }
 
-// Full column definitions per type — extends PICKER_COLUMNS with all stat columns
+// Full column definitions per type, with every stat column
 // Each column: key, label, format?, align?, width?, higherIsBetter? (for compare)
 const NAME_COL    = { key: 'name', label: 'Name', align: 'left' }
 const MFR_COL     = { key: 'manufacturer_name', label: 'Manufacturer', align: 'left' }

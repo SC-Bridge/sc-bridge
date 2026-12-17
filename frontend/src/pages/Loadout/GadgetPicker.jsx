@@ -1,83 +1,77 @@
-import React from 'react'
-import { X, Check, Ban } from 'lucide-react'
+import { Check, Ban } from 'lucide-react'
+import Dialog from '../../ui/Dialog'
+import { focusRing } from '../../ui/focusRing'
 import { getStrongestMod, MOD_LABELS, formatModPct } from '../Mining/miningUtils'
 import { SlotThumb } from './loadoutHelpers'
 
+// One choice. The whole row chooses; a thumbnail sits beside the button, not
+// inside it, so its own large-view button is never nested in another.
+function Choice({ pressed, onClick, thumb, children }) {
+  return (
+    <li className={`relative flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-sm ${pressed ? 'border-accent bg-surface-raised' : 'border-line hover:bg-surface-raised'}`}>
+      {thumb && <div className="relative z-10 shrink-0">{thumb}</div>}
+      <button
+        type="button"
+        aria-pressed={pressed}
+        onClick={onClick}
+        className={`flex min-w-0 flex-1 items-center gap-3 text-left after:absolute after:inset-0 after:rounded-lg ${focusRing}`}
+      >
+        {children}
+        {pressed && <Check aria-hidden="true" className="h-5 w-5 shrink-0 text-accent" />}
+      </button>
+    </li>
+  )
+}
+
+// The facts for one module: its power multiplier and strongest modifier.
+export function moduleFacts(gadget, isMining) {
+  if (!isMining) return []
+  const facts = []
+  const mult = gadget.damage_multiplier
+  if (mult && Math.abs(mult - 1) > 0.0001) facts.push(`Power ×${mult.toFixed(2)}`)
+  const mod = getStrongestMod(gadget)
+  if (mod && MOD_LABELS[mod.key]) facts.push(`${MOD_LABELS[mod.key]} ${formatModPct(mod.value)}`)
+  return facts
+}
+
 /**
- * Compact modal for choosing the gadget consumable in one head slot. Mirrors the
- * weapon ComponentPicker interaction (click a row to install) but lightweight —
- * the compatible gadgets are already fetched with the head's slots. Includes a
- * "Leave empty" row to clear the slot.
+ * Choose the module (gadget) in one mining or salvage head slot. Choosing a
+ * module, or Leave empty, applies it and closes.
  */
 export default function GadgetPicker({ slotLabel, kind, compatible = [], installedUuid, onSelect, onClose }) {
   const isMining = kind === 'mining'
+  const choose = (gadget) => { onSelect(gadget); onClose() }
+
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4 bg-black/70 backdrop-blur-sm" onClick={onClose}>
-      <div
-        className="bg-[#0c1018] border border-white/10 rounded-xl shadow-2xl shadow-black/50 w-full max-w-md max-h-[80vh] flex flex-col"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 flex-shrink-0">
-          <div>
-            <h3 className="text-sm font-semibold text-white tracking-wide">Select {isMining ? 'Mining' : 'Salvage'} Module</h3>
-            <p className="text-xs text-gray-500 mt-0.5">{slotLabel} · {compatible.length} compatible</p>
-          </div>
-          <button onClick={onClose} className="p-1.5 text-gray-500 hover:text-gray-300 hover:bg-white/[0.05] rounded-lg transition-colors" aria-label="Close">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-auto min-h-0 p-2 space-y-1">
-          {/* Leave empty */}
-          <button
-            type="button"
-            onClick={() => { onSelect(null); onClose() }}
-            className={`w-full flex items-center gap-2 px-3 py-2 rounded text-sm text-left transition-colors border
-              ${!installedUuid ? 'bg-sc-accent/[0.12] border-sc-accent/40' : 'bg-white/[0.01] border-transparent hover:bg-white/[0.05]'}`}
-          >
-            <Ban className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" />
-            <span className={`flex-1 ${!installedUuid ? 'text-gray-200' : 'text-gray-400'}`}>Leave empty</span>
-            {!installedUuid && <Check className="w-4 h-4 text-sc-accent" />}
-          </button>
-
-          {compatible.map(g => {
-            const installed = g.uuid === installedUuid
-            const mod = isMining ? getStrongestMod(g) : null
-            const dmg = isMining && g.damage_multiplier && Math.abs(g.damage_multiplier - 1) > 0.0001 ? g.damage_multiplier : null
-            return (
-              <button
-                key={g.uuid}
-                type="button"
-                onClick={() => { onSelect(g); onClose() }}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded text-sm text-left transition-colors border
-                  ${installed ? 'bg-sc-accent/[0.12] border-sc-accent/40' : 'bg-white/[0.01] border-transparent hover:bg-white/[0.05]'}`}
-              >
-                {g.size != null && (
-                  <span className="text-[10px] font-mono font-bold text-gray-500 bg-white/[0.05] px-1.5 py-0.5 rounded flex-shrink-0">S{g.size}</span>
-                )}
-                <SlotThumb item={g} title={g.name} />
-                <span className={`flex-1 truncate ${installed ? 'text-gray-100' : 'text-gray-300'}`}>{g.name}</span>
-                {dmg && <span className="text-[11px] text-emerald-400 tabular-nums flex-shrink-0" title="Power multiplier">×{dmg.toFixed(2)}</span>}
-                {mod && (
-                  <span className="text-[11px] text-gray-500 tabular-nums flex-shrink-0" title={MOD_LABELS[mod.key]}>
-                    {MOD_LABELS[mod.key]?.split(' ')[0]} {formatModPct(mod.value)}
-                  </span>
-                )}
-                {g.price != null ? (
-                  <span className="text-[11px] text-amber-300 tabular-nums flex-shrink-0">{Math.round(g.price).toLocaleString()} aUEC</span>
-                ) : (
-                  <span className="text-[11px] text-orange-400/70 flex-shrink-0">Loot</span>
-                )}
-                {installed && <Check className="w-4 h-4 text-sc-accent flex-shrink-0" />}
-              </button>
-            )
-          })}
-
-          {compatible.length === 0 && (
-            <div className="p-6 text-center text-gray-500 text-sm">No compatible modules.</div>
-          )}
-        </div>
-      </div>
-    </div>
+    <Dialog
+      title={`Choose a ${isMining ? 'mining' : 'salvage'} module`}
+      description={`${slotLabel}. ${compatible.length} fit.`}
+      open
+      onOpenChange={(open) => { if (!open) onClose() }}
+      sheetOnPhone
+    >
+      <ul className="space-y-2">
+        <Choice pressed={!installedUuid} onClick={() => choose(null)}>
+          <Ban aria-hidden="true" className="h-5 w-5 shrink-0 text-ink-muted" />
+          <span className="flex-1 text-ink">Leave empty</span>
+        </Choice>
+        {compatible.map((g) => {
+          const facts = moduleFacts(g, isMining)
+          return (
+            <Choice key={g.uuid} pressed={g.uuid === installedUuid} onClick={() => choose(g)} thumb={<SlotThumb item={g} title={g.name} />}>
+              <span className="min-w-0 flex-1">
+                <span className="block text-ink">{g.name}</span>
+                <span className="flex flex-wrap gap-x-3 text-ink-muted">
+                  {g.size != null && <span>Size {g.size}</span>}
+                  {facts.map((f) => <span key={f}>{f}</span>)}
+                  <span className="text-ink">{g.price != null ? `${Math.round(g.price).toLocaleString()} aUEC` : 'Not sold'}</span>
+                </span>
+              </span>
+            </Choice>
+          )
+        })}
+      </ul>
+      {compatible.length === 0 && <p className="mt-4 text-sm text-ink-muted">No modules fit this slot.</p>}
+    </Dialog>
   )
 }
