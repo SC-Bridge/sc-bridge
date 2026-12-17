@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { forwardRef, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import * as RadixDialog from '@radix-ui/react-dialog'
 import { MapPin, Package, Rocket, ScrollText, Search } from 'lucide-react'
@@ -244,7 +244,9 @@ export function SearchDialog({ className = '' }) {
   )
 }
 
-function SearchSheet({ onDone }) {
+// Radix's Portal gives its child a ref (for the closing animation), so the
+// sheet passes it on to the dialog content.
+const SearchSheet = forwardRef(function SearchSheet({ onDone }, ref) {
   const box = useSearchBox(onDone)
   const { listId, optionId } = useIds()
   const input = useRef(null)
@@ -252,6 +254,7 @@ function SearchSheet({ onDone }) {
 
   return (
     <RadixDialog.Content
+      ref={ref}
       aria-describedby={undefined}
       onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus() }}
       className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-surface-card p-4 text-ink focus:outline-none md:inset-x-0 md:top-20 md:bottom-auto md:mx-auto md:max-h-[80vh] md:w-full md:max-w-xl md:rounded-xl md:border md:border-line md:p-6 md:shadow-xl motion-safe:data-[state=open]:animate-fade-in"
@@ -277,4 +280,4 @@ function SearchSheet({ onDone }) {
       )}
     </RadixDialog.Content>
   )
-}
+})

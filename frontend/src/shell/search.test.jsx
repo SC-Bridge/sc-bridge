@@ -200,6 +200,17 @@ describe('search below the lg breakpoint', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('opens and closes the search sheet without a React warning', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderShell()
+    const phone = screen.getByRole('button', { name: 'Menu' }).closest('[data-shell="phone-only"]')
+    await userEvent.click(within(phone).getByRole('button', { name: 'Search' }))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
+  })
+
   it('shows the button below lg and the box from lg up', () => {
     renderShell()
     const desktop = screen.getByRole('button', { name: /Account menu/ }).closest('[data-shell="desktop-only"]')
