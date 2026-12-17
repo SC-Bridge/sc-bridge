@@ -21,12 +21,14 @@ function LocationProbe() {
 
 vi.mock('../hooks/useAPI', () => ({
   useShips: () => ({ data: SHIPS, loading: false, error: null, refetch: vi.fn() }),
+  useSalvageableShips: () => ({ data: null, loading: false, error: null, refetch: vi.fn() }),
 }))
 
 describe('ShipDB ship card', () => {
   it('shows the ship render as the main image, ahead of the RSI art', () => {
     render(<MemoryRouter><ShipDB /></MemoryRouter>)
-    const img = screen.getByAltText('Gladius')
+    // The featured ship above the list also shows Gladius, in its large render.
+    const img = within(screen.getByRole('list', { name: 'Ships' })).getByAltText('Gladius')
     expect(img.getAttribute('src')).toBe('https://renders.scbridge.app/abc123/512.webp')
   })
 })

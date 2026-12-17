@@ -223,7 +223,7 @@ describe('footer', () => {
 
 describe('old pages', () => {
   it("gives an old page today's background and width", () => {
-    render(<MemoryRouter initialEntries={['/ships']}><LegacyPage><p>Old</p></LegacyPage></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/loot']}><LegacyPage><p>Old</p></LegacyPage></MemoryRouter>)
     // The navy spans the whole page; the old width sits inside it.
     const width = screen.getByText('Old').parentElement
     expect(width.className).toMatch(/(^|\s)max-w-7xl(\s|$)/)

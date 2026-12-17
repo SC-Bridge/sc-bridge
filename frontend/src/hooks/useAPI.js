@@ -145,8 +145,8 @@ export function useShipSalvage(slug) {
   return useAPI(slug ? `/ships/${slug}/salvage` : null, { skip: !slug })
 }
 
-export function useSalvageableShips() {
-  return useAPI('/gamedata/salvageable-ships')
+export function useSalvageableShips({ skip = false } = {}) {
+  return useAPI(skip ? null : '/gamedata/salvageable-ships', { skip })
 }
 
 export function useChangelog() {

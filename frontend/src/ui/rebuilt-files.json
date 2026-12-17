@@ -37,5 +37,9 @@
   "src/shell/Footer.jsx",
   "src/shell/LegacyPage.jsx",
   "src/shell/PhoneMenu.jsx",
-  "src/shell/SiteSearch.jsx"
+  "src/shell/SiteSearch.jsx",
+  "src/ui/Pagination.jsx",
+  "src/pages/ShipDB.jsx",
+  "src/pages/shipDatabase.js",
+  "src/pages/Ships/SizeLineup.jsx"
 ]
