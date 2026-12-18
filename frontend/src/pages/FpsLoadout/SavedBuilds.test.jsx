@@ -16,12 +16,21 @@ describe('SavedBuilds', () => {
     const onSave = vi.fn()
     render(<SavedBuilds items={[]} onLoad={() => {}} onDelete={() => {}} onSave={onSave} canSave />)
     fireEvent.change(screen.getByPlaceholderText(/build name/i), { target: { value: 'My Build' } })
-    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save build' }))
     expect(onSave).toHaveBeenCalledWith('My Build')
   })
 
   it('disables save when canSave is false', () => {
     render(<SavedBuilds items={[]} onLoad={() => {}} onDelete={() => {}} onSave={() => {}} canSave={false} />)
-    expect(screen.getByRole('button', { name: /^Save$/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save build' })).toBeDisabled()
+  })
+
+  it('deletes a build only after asking', () => {
+    const onDelete = vi.fn()
+    render(<SavedBuilds items={items} onLoad={() => {}} onDelete={onDelete} onSave={() => {}} canSave />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Daily Carry' }))
+    expect(onDelete).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete build' }))
+    expect(onDelete).toHaveBeenCalledWith(items[0])
   })
 })

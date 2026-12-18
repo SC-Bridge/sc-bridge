@@ -1,6 +1,5 @@
 // frontend/src/pages/FpsLoadout/StatsGrid.jsx
-import React from 'react'
-import { Cell, fmt, pctDelta, DeltaSub } from './statCells'
+import { Cell, TONE, fmt, pctDelta, DeltaSub } from './statCells'
 
 // Recoil-family multipliers are inverted: a multiplier below 1.0 is an
 // improvement (less kick / faster recovery / tighter pattern). Convert to a
@@ -12,11 +11,10 @@ function invertImprovement(mult) {
 }
 
 function ImprovementSub({ improvementPct, goodWord = 'better', badWord = 'worse' }) {
-  if (improvementPct == null) return <span className="text-gray-600">curve</span>
-  if (Math.abs(improvementPct) < 0.5) return <span className="text-gray-600">stock</span>
+  if (improvementPct == null) return <span className="text-ink-muted">curve</span>
+  if (Math.abs(improvementPct) < 0.5) return <span className="text-ink-muted">stock</span>
   const better = improvementPct > 0
-  const cls = better ? 'text-sc-success' : 'text-sc-danger'
-  return <span className={cls}>{Math.abs(improvementPct).toFixed(0)}% {better ? goodWord : badWord}</span>
+  return <span className={better ? TONE.better : TONE.worse}>{Math.abs(improvementPct).toFixed(0)}% {better ? goodWord : badWord}</span>
 }
 
 export default function StatsGrid({ baseStats, stats }) {
@@ -57,14 +55,7 @@ export default function StatsGrid({ baseStats, stats }) {
 
   return (
     <div>
-      <div className="mb-2 flex items-center gap-2 text-[10px] uppercase tracking-wide text-sc-accent2">
-        <span>Stats</span>
-        <span className="flex-1 h-px bg-white/10" />
-        <span className="normal-case tracking-normal italic text-gray-600 text-[8.5px]">
-          fixed layout — sized for the full stat set; only values change
-        </span>
-      </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-4">
         {/* Dynamic — build value + delta vs base */}
         <Cell
           label="Damage"
@@ -79,10 +70,10 @@ export default function StatsGrid({ baseStats, stats }) {
           sub={<DeltaSub deltaPct={dpsDelta} suffix={base.dps != null ? fmt(base.dps, 1) : null} />}
         />
         <Cell
-          label="Fire Rate"
+          label="Fire rate"
           dyn
           value={fmt(build.rpm, 0)}
-          sub={<DeltaSub deltaPct={rpmDelta} suffix="RPM" />}
+          sub={<DeltaSub deltaPct={rpmDelta} suffix="a minute" />}
         />
         <Cell
           label="Recoil"
@@ -91,7 +82,6 @@ export default function StatsGrid({ baseStats, stats }) {
           na={kick == null}
           sub={<ImprovementSub improvementPct={invertImprovement(kick)} goodWord="less" badWord="more" />}
         />
-        <Cell label="Reload" dyn value={null} na sub="n/a" />
         <Cell
           label="Accuracy"
           dyn
@@ -100,21 +90,21 @@ export default function StatsGrid({ baseStats, stats }) {
           na={!hasSpread}
         />
         <Cell
-          label="Proj. Speed"
+          label="Projectile speed"
           dyn
           value={fmt(projSpeed, 0)}
           sub={<DeltaSub deltaPct={projDelta} suffix="m/s" />}
           na={projSpeed == null}
         />
         <Cell
-          label="Recoil Recovery"
+          label="Recoil recovery"
           dyn
           value={recovery != null ? `×${fmt(recovery, 2)}` : null}
           na={recovery == null}
           sub={<ImprovementSub improvementPct={invertImprovement(recovery)} goodWord="faster" badWord="slower" />}
         />
         <Cell
-          label="Recoil Stability"
+          label="Recoil stability"
           dyn
           value={stability != null ? `×${fmt(stability, 2)}` : null}
           na={stability == null}
@@ -122,20 +112,20 @@ export default function StatsGrid({ baseStats, stats }) {
         />
 
         {/* Static — plain values from base_stats */}
-        <Cell label="Damage Type" value={base.damage_type || null} na={!base.damage_type} sub={base.damage_type ? 'physical' : 'n/a'} />
-        <Cell label="Fire Modes" value={fireModes} na={!fireModes} sub={fireModes ? null : 'n/a'} />
-        <Cell label="Ammo" value={fmt(base.ammo_capacity, 0)} na={base.ammo_capacity == null} sub={base.ammo_capacity != null ? 'rds · mag' : 'n/a'} />
-        <Cell label="Eff. Range" value={fmt(base.effective_range, 0)} na={base.effective_range == null} sub={base.effective_range != null ? 'm' : 'n/a'} />
+        <Cell label="Damage type" value={base.damage_type || null} na={!base.damage_type} />
+        <Cell label="Fire modes" value={fireModes} na={!fireModes} />
+        <Cell label="Magazine" value={fmt(base.ammo_capacity, 0)} na={base.ammo_capacity == null} sub={base.ammo_capacity != null ? 'rounds' : null} />
+        <Cell label="Effective range" value={fmt(base.effective_range, 0)} na={base.effective_range == null} sub={base.effective_range != null ? 'metres' : null} />
 
-        {/* Conditional — attachment-driven or absent from base_stats today */}
+        {/* Attachment-driven */}
         <Cell
-          label="Heat / Shot"
+          label="Heat per shot"
           dyn
           value={heat != null ? `×${fmt(heat, 2)}` : null}
           na={heat == null}
           sub={heat != null
             ? <ImprovementSub improvementPct={invertImprovement(heat)} goodWord="cooler" badWord="hotter" />
-            : 'n/a'}
+            : null}
         />
         <Cell
           label="Sound"
@@ -147,21 +137,19 @@ export default function StatsGrid({ baseStats, stats }) {
             : 'suppressor'}
         />
         <Cell
-          label="ADS Speed"
+          label="Aim-down-sight speed"
           dyn
           value={ads != null ? `×${fmt(ads, 2)}` : null}
           na={ads == null}
           sub={ads != null
             ? <ImprovementSub improvementPct={(ads - 1) * 100} goodWord="faster" badWord="slower" />
-            : 'aim-down-sight'}
+            : null}
         />
-        <Cell label="Overheat" value={null} na sub="n/a" />
-        <Cell label="Charge Time" value={null} na sub="n/a" />
         <Cell
           label="Zoom"
           value={build.zoom || null}
           na={!build.zoom}
-          sub={build.zoom ? 'optic' : 'optic'}
+          sub="optic"
         />
       </div>
     </div>

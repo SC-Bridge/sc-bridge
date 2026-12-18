@@ -1,7 +1,11 @@
 // frontend/src/pages/FpsLoadout/SavedBuilds.jsx
-import React, { useState } from 'react'
+import { useState } from 'react'
+import Button from '../../ui/Button'
+import Dialog from '../../ui/Dialog'
+import TextField from '../../ui/TextField'
 
-// Saved item-bench builds palette (weapon or armour). Backed by /api/item-builds.
+// Saved bench builds for the item on the bench (weapon or armour). Backed by
+// /api/item-builds. Deleting asks first.
 export default function SavedBuilds({ items = [], onLoad, onDelete, onSave, canSave = false }) {
   const [name, setName] = useState('')
 
@@ -13,39 +17,60 @@ export default function SavedBuilds({ items = [], onLoad, onDelete, onSave, canS
   }
 
   return (
-    <div className="space-y-2">
-      <h4 className="text-xs uppercase tracking-wider text-gray-500">Saved Builds</h4>
-
-      <div className="flex gap-2">
-        <input
-          type="text"
+    <div className="space-y-3">
+      <h4 className="text-base font-semibold text-ink">Saved builds</h4>
+      <div className="flex flex-wrap items-end gap-3">
+        <TextField
+          label="Build name"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={setName}
           placeholder="Build name"
+          maxLength={100}
           disabled={!canSave}
-          className="flex-1 px-2 py-1 text-xs rounded border border-white/10 bg-transparent text-white placeholder-gray-600 disabled:opacity-40"
+          onKeyDown={(e) => { if (e.key === 'Enter') save() }}
+          className="min-w-0 flex-1"
         />
-        <button type="button" onClick={save} disabled={!canSave || !name.trim()}
-          className="px-2.5 py-1 text-xs rounded border border-sc-accent/40 text-sc-accent hover:bg-sc-accent/10 disabled:opacity-40 disabled:cursor-not-allowed">
-          Save
-        </button>
+        <Button variant="secondary" onClick={save} disabled={!canSave || !name.trim()}>Save build</Button>
       </div>
-
       {items.length === 0 ? (
-        <p className="text-[11px] text-gray-600">No saved builds yet.</p>
+        <p className="text-sm text-ink-muted">No saved builds for this item yet.</p>
       ) : (
-        <ul className="space-y-1">
+        <ul className="divide-y divide-line rounded-lg border border-line">
           {items.map((b) => (
-            <li key={b.id} className="flex items-center gap-2 text-xs">
-              <span className="flex-1 truncate text-gray-300">{b.name}</span>
-              <button type="button" onClick={() => onLoad(b)}
-                className="px-2 py-0.5 rounded border border-white/10 text-gray-400 hover:text-white">Load</button>
-              <button type="button" onClick={() => onDelete(b)}
-                className="px-2 py-0.5 rounded border border-white/10 text-gray-500 hover:text-red-400">Delete</button>
+            <li key={b.id} className="flex flex-wrap items-center gap-2 px-3 py-1">
+              <span className="min-w-0 flex-1 break-words text-base text-ink">{b.name}</span>
+              <Button variant="quiet" onClick={() => onLoad(b)}>
+                <span aria-hidden="true">Load</span>
+                <span className="sr-only">Load {b.name}</span>
+              </Button>
+              <DeleteBuild build={b} onDelete={onDelete} />
             </li>
           ))}
         </ul>
       )}
     </div>
+  )
+}
+
+function DeleteBuild({ build, onDelete }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Dialog
+      title={`Delete ${build.name}?`}
+      description="The build and its settings go for good."
+      open={open}
+      onOpenChange={setOpen}
+      trigger={(
+        <Button variant="quiet">
+          <span aria-hidden="true">Delete</span>
+          <span className="sr-only">Delete {build.name}</span>
+        </Button>
+      )}
+    >
+      <div className="flex flex-wrap justify-end gap-3">
+        <Button variant="secondary" onClick={() => setOpen(false)}>Keep it</Button>
+        <Button onClick={() => { setOpen(false); onDelete(build) }}>Delete build</Button>
+      </div>
+    </Dialog>
   )
 }

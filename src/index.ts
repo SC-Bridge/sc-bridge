@@ -417,7 +417,7 @@ app.get("/api/status", async (c) => {
     features: {
       ops: c.env.ENVIRONMENT !== "production",
       hangarCleanup: true, // launched 2026-11-08
-      fpsLoadout: true, // live everywhere behind the page-level WIP banner
+      fpsLoadout: true, // live everywhere; the page says it is still being built
       multiAccount: multiAccountEnabled(c.env),
       model3d: true, // Stage C: launched 2026-12-07 (C8)
     },

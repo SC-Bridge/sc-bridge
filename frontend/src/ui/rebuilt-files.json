@@ -112,5 +112,15 @@
   "src/pages/Crafting/QualitySimPage.jsx",
   "src/pages/Crafting/QualitySlider.jsx",
   "src/pages/Crafting/SavedBlueprints.jsx",
-  "src/pages/Crafting/simFacts.js"
+  "src/pages/Crafting/simFacts.js",
+  "src/ui/MaskIcon.jsx",
+  "src/pages/FpsLoadout/index.jsx",
+  "src/pages/FpsLoadout/LoadoutContainer.jsx",
+  "src/pages/FpsLoadout/MyLoadout.jsx",
+  "src/pages/FpsLoadout/LoadoutStats.jsx",
+  "src/pages/FpsLoadout/ItemBench.jsx",
+  "src/pages/FpsLoadout/StatsGrid.jsx",
+  "src/pages/FpsLoadout/statCells.jsx",
+  "src/pages/FpsLoadout/ArmourStatsGrid.jsx",
+  "src/pages/FpsLoadout/SavedBuilds.jsx"
 ]
