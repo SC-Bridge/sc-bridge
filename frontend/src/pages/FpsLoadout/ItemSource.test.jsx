@@ -1,299 +1,166 @@
+// Item Source is the slot picker (UX overhaul plan 27): it lists what fits the
+// chosen slot, with key numbers, sort and filters, like the ship part picker.
+// It replaces the old type tabs and pills, whose tests lived here before.
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
+import { DndContext } from '@dnd-kit/core'
 import ItemSource from './ItemSource'
 
-const weapons = [
-  { uuid: 'w1', name: 'P4-AR Rifle', sub_type: 'rifle' },
-  { uuid: 'w2', name: 'A03 Sniper Rifle', sub_type: 'sniper' },
+const RIFLE = { uuid: 'w1', name: 'behr rifle', sub_type: 'rifle', manufacturer_name: 'Behring', render_item_key: 'behr_rifle_01',
+  base_stats: { item_name: 'P4-AR Rifle', dps: 220, damage: 22, rounds_per_minute: 600, effective_range: 80, damage_type: 'Ballistic',
+    attachment_ports: [{ port_type: 'IronSight', size_min: 1, size_max: 2 }] } }
+const SMG = { uuid: 'w2', name: 'c54', sub_type: 'smg', manufacturer_name: 'Gemini',
+  base_stats: { item_name: 'C54 SMG', dps: 175, damage: 15, rounds_per_minute: 700, effective_range: 40, damage_type: 'Energy' } }
+const CORE = { uuid: 'a1', name: 'core', manufacturer_name: 'CDS', base_stats: { item_name: 'Marauder Core', armour_slot: 'core', armour_weight: 'Heavy', resist_physical: 0.6 } }
+const CORE_LIGHT = { uuid: 'a3', name: 'core2', manufacturer_name: 'RRS', base_stats: { item_name: 'Pembroke Core', armour_slot: 'core', armour_weight: 'Light', resist_physical: 0.9 } }
+const ARMS = { uuid: 'a2', name: 'arms', base_stats: { item_name: 'ADP Arms', armour_slot: 'arms', armour_weight: 'Medium' } }
+const OPTIC = { uuid: 'o1', name: 'Tarsus Scope', slot: 'optic', attach_port_type: 'IronSight', attach_size: 1, zoom_scale: 4 }
+const BARREL = { uuid: 'b1', name: 'Comp', slot: 'barrel', attach_port_type: 'Barrel', attach_size: 1 }
+const MAGS = [
+  { uuid: 'm1', name: 'P4-AR Magazine', magazine_capacity: 30, fits_class: 'behr_rifle_01' },
+  { uuid: 'm2', name: 'Other Magazine', magazine_capacity: 40, fits_class: 'other_01' },
 ]
-// Real user_item_builds row shape post-migration (item_uuid, not weapon_uuid).
-const builds = [{ id: 1, name: 'CQB Build', item_uuid: 'w1', config: {} }]
-const ownership = { owned: new Set(['w1']), wishlisted: new Set(['w2']) }
 
-describe('ItemSource', () => {
-  it('defaults to the Weapons tab with the "All" sub-filter active for a weapon slot', () => {
-    render(<ItemSource slotKey="primary" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('type-weapons')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('cat-all')).toHaveAttribute('aria-pressed', 'true')
+function setup(props = {}) {
+  const onChoose = vi.fn()
+  render(
+    <DndContext>
+      <ItemSource
+        slotKey="primary"
+        weapon={RIFLE}
+        weapons={[RIFLE, SMG]}
+        armours={[CORE, CORE_LIGHT, ARMS]}
+        attachments={[OPTIC, BARREL]}
+        builds={[{ id: 5, kind: 'weapon', name: 'Long range', item_uuid: 'w1', weaponName: 'P4-AR Rifle', config: { qualities: { 0: 900 } } }]}
+        armourBuilds={[]}
+        utility={[{ uuid: 'u1', name: 'MK-4 Frag Grenade', util_slot: 'throwable' }, { uuid: 'u2', name: 'MedPen', util_slot: 'medical' }]}
+        knives={[{ uuid: 'k1', name: 'Combat Knife', util_slot: 'knife' }]}
+        magazines={MAGS}
+        ownership={{ owned: new Set(['w1']), wishlisted: new Set(['w2']) }}
+        equipped={{ itemUuid: 'w1', buildId: null }}
+        onChoose={onChoose}
+        {...props}
+      />
+    </DndContext>,
+  )
+  return { onChoose }
+}
+
+const rowNames = (list) => within(list).getAllByRole('listitem').map((li) => li.getAttribute('aria-label'))
+
+describe('ItemSource picker', () => {
+  it('names what it is choosing and how many fit', () => {
+    setup()
+    expect(screen.getByRole('heading', { name: 'Choose a weapon for Primary' })).toBeInTheDocument()
+    expect(screen.getByText('3 fit')).toBeInTheDocument()
   })
 
-  // The container no longer remounts ItemSource on slot change (search text
-  // must survive it) — the active tab now follows the slotKey PROP via an
-  // effect instead of a fresh useState from a remount.
-  it('switches the active tab when the slotKey prop changes, without remounting', () => {
-    const { rerender } = render(<ItemSource slotKey="primary" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('type-weapons')).toHaveAttribute('aria-pressed', 'true')
-
-    rerender(<ItemSource slotKey="helmet" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('type-armour')).toHaveAttribute('aria-pressed', 'true')
+  it('lists the weapons with their key numbers, highest DPS first', () => {
+    setup()
+    const list = screen.getByRole('list', { name: 'Everything that fits' })
+    expect(rowNames(list)).toEqual(['P4-AR Rifle', 'C54 SMG'])
+    const rifle = within(list).getByRole('listitem', { name: 'P4-AR Rifle' })
+    expect(rifle).toHaveTextContent('DPS 220')
+    expect(rifle).toHaveTextContent('Fire rate 600 RPM')
+    expect(rifle).toHaveTextContent('Range 80 m')
+    expect(rifle).toHaveTextContent('Behring')
+    expect(rifle).not.toHaveTextContent(/NaN|undefined/)
   })
 
-  // FIX 2: the slot-following effect must also carry the matching sub-filter
-  // pill, not just the TYPE tab — selecting the Helmet slot should land on
-  // the Helmet pill within Armour, not "All". Search text must keep surviving
-  // the slot jump (regression guard for the recently-shipped persistence fix).
-  it('follows the slot into the matching Armour sub-filter pill, without losing search text', () => {
-    const { rerender } = render(<ItemSource slotKey="primary" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    fireEvent.change(screen.getByTestId('item-source-search'), { target: { value: 'FS' } })
-
-    rerender(<ItemSource slotKey="helmet" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('type-armour')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('cat-helmet')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('item-source-search')).toHaveValue('FS')
+  it('says which item is equipped, owned or on the wishlist', () => {
+    setup()
+    const list = screen.getByRole('list', { name: 'Everything that fits' })
+    const rifle = within(list).getByRole('listitem', { name: 'P4-AR Rifle' })
+    expect(rifle).toHaveTextContent('Equipped')
+    expect(rifle).toHaveTextContent('Owned')
+    expect(within(list).getByRole('listitem', { name: 'C54 SMG' })).toHaveTextContent('On your wishlist')
   })
 
-  // Same slot-follow behaviour on the Utility side: a pen slot -> Utility
-  // tab + Medical pill (see the dedicated slice-3 dynamic-slot test below
-  // for the full family -> tab/pill mapping).
-  it('follows the slot into the matching Utility sub-filter pill', () => {
-    const { rerender } = render(<ItemSource slotKey="primary" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-
-    rerender(<ItemSource slotKey="pen_2" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('type-utility')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('cat-medical')).toHaveAttribute('aria-pressed', 'true')
+  it('lists the player\'s designs for the slot apart from the catalogue', () => {
+    setup()
+    const designs = screen.getByRole('list', { name: 'Your designs' })
+    expect(rowNames(designs)).toEqual(['Long range'])
+    expect(designs).toHaveTextContent('Your design of the P4-AR Rifle')
   })
 
-  it('shows an owned tick for P4-AR, renders the custom build with a CUSTOM tag and its own aspirational badge, and fires onPick on click', () => {
-    const onPick = vi.fn()
-    render(<ItemSource slotKey="primary" weapons={weapons} attachments={[]} builds={builds} ownership={ownership} onPick={onPick} />)
-
-    // P4-AR (owned) is visible under the default "All" sub-filter.
-    expect(screen.getByText('P4-AR Rifle')).toBeInTheDocument()
-    expect(screen.getByLabelText('owned')).toBeInTheDocument()
-
-    // The saved build for this slot's weapon sits at the top, tagged as a custom design.
-    const buildRow = screen.getByTestId('item-build-1')
-    expect(buildRow).toHaveTextContent('CQB Build')
-    expect(buildRow).toHaveTextContent(/CUSTOM Q/)
-    // Regression: buildOwnershipState reads item_uuid post-migration — a build
-    // whose base weapon (w1) is tracked (owned here) still renders as aspirational
-    // (a saved config is never "confirmed owned" outright).
-    expect(within(buildRow).getByLabelText('aspirational')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByTestId('item-weapon-w1'))
-    expect(onPick).toHaveBeenCalledWith(weapons[0])
+  it('reports the chosen item', () => {
+    const { onChoose } = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose C54 SMG' }))
+    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ name: 'C54 SMG', payload: { kind: 'weapon', weapon: SMG } }))
   })
 
-  it('narrows to the Sniper sub-filter, showing A03 with an aspirational badge and hiding P4-AR', () => {
-    render(<ItemSource slotKey="primary" weapons={weapons} attachments={[]} builds={[]} ownership={ownership} onPick={() => {}} />)
-
-    // Narrow to Rifles first so A03 (a Sniper) is excluded.
-    fireEvent.click(screen.getByTestId('cat-rifles'))
-    expect(screen.queryByText('A03 Sniper Rifle')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByTestId('cat-sniper'))
-
-    expect(screen.getByText('A03 Sniper Rifle')).toBeInTheDocument()
-    expect(screen.getByLabelText('aspirational')).toBeInTheDocument()
-    expect(screen.queryByText('P4-AR Rifle')).not.toBeInTheDocument()
+  it('sorts by the chosen number', () => {
+    setup()
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'dps:asc' } })
+    expect(rowNames(screen.getByRole('list', { name: 'Everything that fits' }))).toEqual(['C54 SMG', 'P4-AR Rifle'])
   })
 
-  it('defaults to the Armour tab for an armour slot, and an empty state for Utility', () => {
-    render(<ItemSource slotKey="helmet" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('type-armour')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText(/No armour matches/)).toBeInTheDocument()
+  it('filters by name, maker and damage type, and can clear the filters', () => {
+    setup()
+    fireEvent.change(screen.getByLabelText('Filter by name or maker'), { target: { value: 'gemini' } })
+    expect(rowNames(screen.getByRole('list', { name: 'Everything that fits' }))).toEqual(['C54 SMG'])
+    expect(screen.getByText('1 of 3 shown')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByTestId('type-utility'))
-    expect(screen.getByText(/No utility items match/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Filter by name or maker'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Damage type'), { target: { value: 'Energy' } })
+    expect(rowNames(screen.getByRole('list', { name: 'Everything that fits' }))).toEqual(['C54 SMG'])
+
+    fireEvent.change(screen.getByLabelText('Filter by name or maker'), { target: { value: 'zzz' } })
+    expect(screen.getByRole('heading', { name: 'Nothing matches these filters' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(rowNames(screen.getByRole('list', { name: 'Everything that fits' }))).toEqual(['P4-AR Rifle', 'C54 SMG'])
   })
 
-  it('lists armour rows on the Armour tab with a slot/weight sub-line, and fires onPick on click', () => {
-    const armours = [
-      { uuid: 'ar1', name: 'Light_Core_01', base_stats: { item_name: 'Explorer Core', armour_slot: 'core', armour_weight: 'light' } },
-      { uuid: 'ar2', name: 'Heavy_Helmet_01', base_stats: { item_name: 'Marauder Helmet', armour_slot: 'helmet', armour_weight: 'heavy' } },
-    ]
-    const onPick = vi.fn()
-    // slotKey is a weapon slot here (not an armour slot) so the slot-follow
-    // effect leaves the sub-filter on "All" — this test is about row shape
-    // and onPick, not slot-following (covered separately below).
-    render(<ItemSource slotKey="primary" weapons={[]} attachments={[]} builds={[]} armours={armours} ownership={{}} onPick={onPick} />)
-    fireEvent.click(screen.getByTestId('type-armour'))
-
-    expect(screen.getByText('Explorer Core')).toBeInTheDocument()
-    expect(screen.getByText('core · light')).toBeInTheDocument()
-    expect(screen.getByText('Marauder Helmet')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByTestId('item-armour-ar1'))
-    expect(onPick).toHaveBeenCalledWith(armours[0])
+  it('lists the attachments the weapon on the bench can take', () => {
+    const { onChoose } = setup()
+    const list = screen.getByRole('list', { name: 'Attachments for the P4-AR Rifle' })
+    expect(rowNames(list)).toEqual(['Tarsus Scope'])
+    expect(list).toHaveTextContent('Zoom 4x')
+    fireEvent.click(within(list).getByRole('button', { name: 'Choose Tarsus Scope' }))
+    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ payload: { kind: 'attachment', attachment: OPTIC } }))
   })
 
-  it('filters the Armour tab by slot pill', () => {
-    const armours = [
-      { uuid: 'ar1', name: 'Light_Core_01', base_stats: { item_name: 'Explorer Core', armour_slot: 'core', armour_weight: 'light' } },
-      { uuid: 'ar2', name: 'Heavy_Helmet_01', base_stats: { item_name: 'Marauder Helmet', armour_slot: 'helmet', armour_weight: 'heavy' } },
-    ]
-    // slotKey is a weapon slot here so the slot-follow effect leaves the
-    // sub-filter on "All", isolating this test to the pill-click mechanism
-    // (slot-following itself is covered separately below).
-    render(<ItemSource slotKey="primary" weapons={[]} attachments={[]} builds={[]} armours={armours} ownership={{}} onPick={() => {}} />)
-    fireEvent.click(screen.getByTestId('type-armour'))
-
-    // Both visible under the default "All" slot filter.
-    expect(screen.getByTestId('item-armour-ar1')).toBeInTheDocument()
-    expect(screen.getByTestId('item-armour-ar2')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByTestId('cat-helmet'))
-    expect(screen.queryByTestId('item-armour-ar1')).not.toBeInTheDocument()
-    expect(screen.getByTestId('item-armour-ar2')).toBeInTheDocument()
+  it('lists only the chosen armour piece, with weight as a filter', () => {
+    setup({ slotKey: 'core', weapon: CORE, equipped: null })
+    expect(screen.getByRole('heading', { name: 'Choose core armour for Core' })).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'Everything that fits' })
+    expect(rowNames(list)).toEqual(['Marauder Core', 'Pembroke Core'])
+    expect(list).toHaveTextContent('Physical 40%')
+    fireEvent.change(screen.getByLabelText('Weight'), { target: { value: 'Light' } })
+    expect(rowNames(screen.getByRole('list', { name: 'Everything that fits' }))).toEqual(['Pembroke Core'])
+    expect(screen.queryByRole('list', { name: /Attachments/ })).not.toBeInTheDocument()
   })
 
-  it('makes armour rows dnd-kit draggables carrying { kind: "armour" }', () => {
-    const armours = [{ uuid: 'ar1', name: 'Light_Core_01', base_stats: { item_name: 'Explorer Core', armour_slot: 'core', armour_weight: 'light' } }]
-    render(<ItemSource slotKey="core" weapons={[]} attachments={[]} builds={[]} armours={armours} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('item-armour-ar1')).toHaveAttribute('aria-roledescription', 'draggable')
+  it('lists grenades for a grenade slot', () => {
+    setup({ slotKey: 'grenade_2', weapon: null })
+    expect(screen.getByRole('heading', { name: 'Choose a grenade for Grenade 2' })).toBeInTheDocument()
+    expect(rowNames(screen.getByRole('list', { name: 'Everything that fits' }))).toEqual(['MK-4 Frag Grenade'])
   })
 
-  it('lists attachments on the Attach tab', () => {
-    const attachments = [{ uuid: 'a1', name: 'Stark Barrel', sub_type: 'barrel' }]
-    const onPick = vi.fn()
-    render(<ItemSource slotKey="primary" weapons={[]} attachments={attachments} builds={[]} ownership={{}} onPick={onPick} />)
-
-    fireEvent.click(screen.getByTestId('type-attach'))
-    expect(screen.getByText('Stark Barrel')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByTestId('item-attach-a1'))
-    expect(onPick).toHaveBeenCalledWith(attachments[0])
+  it('keeps magazines to the weapons in the loadout until asked for all', () => {
+    setup({ slotKey: 'mag_1', weapon: null, loadoutWeaponClasses: new Set(['behr_rifle_01']) })
+    const only = screen.getByLabelText('Only magazines for your weapons')
+    expect(only).toBeChecked()
+    expect(rowNames(screen.getByRole('list', { name: 'Everything that fits' }))).toEqual(['P4-AR Magazine'])
+    expect(screen.getByText('Fits the P4-AR Rifle')).toBeInTheDocument()
+    fireEvent.click(only)
+    expect(rowNames(screen.getByRole('list', { name: 'Everything that fits' }))).toEqual(['Other Magazine', 'P4-AR Magazine'])
   })
 
-  // Regression: blueprint.name from useCrafting is the raw internal name
-  // ("Behr Lmg Ballistic 01"); the friendly, player-facing name lives at
-  // base_stats.item_name ("FS-9 LMG"). Both display and search must use it.
-  it('shows and finds a weapon by its friendly base_stats.item_name, not its raw name', () => {
-    const lmgWeapons = [
-      { name: 'Behr Lmg Ballistic 01', base_stats: { item_name: 'FS-9 LMG', ammo_capacity: 50 }, sub_type: 'lmg' },
-    ]
-    render(<ItemSource slotKey="primary" weapons={lmgWeapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-
-    // Default category is "All", so no need to switch to LMG first.
-    expect(screen.getByTestId('cat-all')).toHaveAttribute('aria-pressed', 'true')
-
-    fireEvent.change(screen.getByTestId('item-source-search'), { target: { value: 'FS' } })
-
-    expect(screen.getByText('FS-9 LMG')).toBeInTheDocument()
-    expect(screen.queryByText('Behr Lmg Ballistic 01')).not.toBeInTheDocument()
+  it('says so when nothing fits the slot', () => {
+    setup({ slotKey: 'pen_1', weapon: null, utility: [] })
+    expect(screen.getByRole('heading', { name: 'Nothing fits Pen 1' })).toBeInTheDocument()
   })
 
-  it('shows a saved build tagged with its resolved weapon name when enriched by the container', () => {
-    const enrichedBuilds = [{ id: 1, name: 'CQB Build', item_uuid: 'w1', config: {}, weaponName: 'FS-9 LMG' }]
-    render(<ItemSource slotKey="primary" weapons={[]} attachments={[]} builds={enrichedBuilds} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByText('CQB Build')).toBeInTheDocument()
-    expect(screen.getByText(/FS-9 LMG/)).toBeInTheDocument()
-  })
-
-  // FIX 1: a design must be findable by its own name OR its weapon's friendly
-  // name — a crafting-page quality-sim design named "my sim" on the FS-9
-  // should still surface when the user searches "FS".
-  it('finds a design by its weapon name when the design name does not match the search', () => {
-    const designs = [{ id: 'bp-x-1', name: 'my sim', weaponUuid: 'x', weaponName: 'FS-9 LMG', config: {} }]
-    render(<ItemSource slotKey="primary" weapons={[]} attachments={[]} builds={designs} ownership={{}} onPick={() => {}} />)
-    fireEvent.change(screen.getByTestId('item-source-search'), { target: { value: 'FS' } })
-    expect(screen.getByText('my sim')).toBeInTheDocument()
-  })
-
-  // Rows are dnd-kit drag sources (pointer-based, not native HTML5 DnD) —
-  // dnd-kit marks them with role/aria-roledescription and pointer listeners.
-  it('makes weapon and attachment rows dnd-kit draggables', () => {
-    const attachments = [{ uuid: 'a1', name: 'Stark Barrel', sub_type: 'barrel', slot: 'barrel' }]
-    render(<ItemSource slotKey="primary" weapons={weapons} attachments={attachments} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('item-weapon-w1')).toHaveAttribute('aria-roledescription', 'draggable')
-    fireEvent.click(screen.getByTestId('type-attach'))
-    expect(screen.getByTestId('item-attach-a1')).toHaveAttribute('aria-roledescription', 'draggable')
-  })
-
-  it('filters attachments by slot sub-filter (Optics / Barrels / Underbarrel)', () => {
-    const attachments = [
-      { uuid: 'a1', name: 'Stark Barrel', slot: 'barrel' },
-      { uuid: 'a2', name: 'Delta Reflex', slot: 'optic' },
-      { uuid: 'a3', name: 'FieldLite Flashlight', slot: 'underbarrel' },
-    ]
-    render(<ItemSource slotKey="primary" weapons={[]} attachments={attachments} builds={[]} ownership={{}} onPick={() => {}} />)
-    fireEvent.click(screen.getByTestId('type-attach'))
-    // All three visible by default
-    expect(screen.getByTestId('item-attach-a1')).toBeInTheDocument()
-    expect(screen.getByTestId('item-attach-a2')).toBeInTheDocument()
-    // Optics only
-    fireEvent.click(screen.getByTestId('cat-optics'))
-    expect(screen.queryByTestId('item-attach-a1')).not.toBeInTheDocument()
-    expect(screen.getByTestId('item-attach-a2')).toBeInTheDocument()
-    expect(screen.queryByTestId('item-attach-a3')).not.toBeInTheDocument()
-  })
-
-  it('pill-follow maps the new dynamic slot keys to the right tab and pill (slice 3)', () => {
-    const { rerender } = render(<ItemSource slotKey="primary" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-
-    rerender(<ItemSource slotKey="grenade_2" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('type-utility')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('cat-throwable')).toHaveAttribute('aria-pressed', 'true')
-
-    rerender(<ItemSource slotKey="pen_3" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('type-utility')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('cat-medical')).toHaveAttribute('aria-pressed', 'true')
-
-    rerender(<ItemSource slotKey="util_gadget" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('type-utility')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('cat-gadgets')).toHaveAttribute('aria-pressed', 'true')
-
-    rerender(<ItemSource slotKey="util_knife" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('type-utility')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('cat-knife')).toHaveAttribute('aria-pressed', 'true')
-
-    rerender(<ItemSource slotKey="mag_3" weapons={weapons} attachments={[]} builds={[]} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('type-attach')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('cat-magazines')).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('lists knife rows under the Utility tab\'s Knife pill, dragging as { kind: "melee" }', () => {
-    const knives = [
-      { uuid: 'k1', name: 'Combat Knife', sub_type: 'Knife', manufacturer_name: 'Kastak Arms', util_slot: 'knife' },
-      { uuid: 'k2', name: 'Survival Knife', sub_type: 'Knife', manufacturer_name: 'Greycat', util_slot: 'knife' },
-    ]
-    render(<ItemSource slotKey="util_knife" weapons={[]} attachments={[]} builds={[]} utility={[]} knives={knives} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('cat-knife')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Combat Knife')).toBeInTheDocument()
-    expect(screen.getByTestId('item-knife-k1')).toHaveAttribute('aria-roledescription', 'draggable')
-  })
-
-  it('shows knives under the "All" utility pill too', () => {
-    const knives = [{ uuid: 'k1', name: 'Combat Knife', sub_type: 'Knife', manufacturer_name: 'Kastak Arms', util_slot: 'knife' }]
-    render(<ItemSource slotKey="primary" weapons={[]} attachments={[]} builds={[]} utility={[]} knives={knives} ownership={{}} onPick={() => {}} />)
-    fireEvent.click(screen.getByTestId('type-utility'))
-    expect(screen.getByTestId('cat-all')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Combat Knife')).toBeInTheDocument()
-  })
-
-  it('lists magazine rows under the Attach tab\'s Magazines pill, with a fits_class sub-line, dragging as { kind: "magazine" }', () => {
-    const magazines = [{ uuid: 'm1', name: 'Behring 30rd Mag', size: 2, magazine_capacity: 30, fits_class: 'behr_lmg_ballistic_01' }]
-    render(<ItemSource slotKey="mag_1" weapons={[]} attachments={[]} builds={[]} magazines={magazines} ownership={{}} onPick={() => {}} />)
-    expect(screen.getByTestId('cat-magazines')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Behring 30rd Mag')).toBeInTheDocument()
-    expect(screen.getByText(/behr_lmg_ballistic_01/)).toBeInTheDocument()
-    expect(screen.getByTestId('item-magazine-m1')).toHaveAttribute('aria-roledescription', 'draggable')
-  })
-
-  it('lists utility items with slot sub-filters; slot items drag, tool attachments do not', () => {
-    const utility = [
-      { uuid: 'u1', name: 'ParaMed Medical Device', util_slot: 'medical', manufacturer_name: 'CureLife' },
-      { uuid: 'u2', name: 'Pyro RYT Multi-Tool', util_slot: 'gadget', manufacturer_name: 'Greycat' },
-      { uuid: 'u3', name: 'MK-4 Frag Grenade', util_slot: 'throwable', manufacturer_name: 'Behring' },
-      { uuid: 'u4', name: 'OxyTorch Cutter Attachment', util_slot: null, manufacturer_name: 'Greycat' },
-    ]
-    // slotKey is a weapon slot here so the slot-follow effect leaves the
-    // sub-filter on "All" — Medical-slot-follow is covered separately below.
-    render(<ItemSource slotKey="primary" weapons={[]} attachments={[]} builds={[]} utility={utility} ownership={{}} onPick={() => {}} />)
-    fireEvent.click(screen.getByTestId('type-utility'))
-    // all four listed under 'All'
-    expect(screen.getByTestId('item-utility-u1')).toBeInTheDocument()
-    expect(screen.getByTestId('item-utility-u4')).toBeInTheDocument()
-    // Slot-equippable rows are draggable; tool attachments are not
-    expect(screen.getByTestId('item-utility-u1')).toHaveAttribute('aria-roledescription', 'draggable')
-    expect(screen.getByTestId('item-utility-u4')).not.toHaveAttribute('aria-roledescription')
-    // Medical sub-filter narrows to the medgun
-    fireEvent.click(screen.getByTestId('cat-medical'))
-    expect(screen.getByTestId('item-utility-u1')).toBeInTheDocument()
-    expect(screen.queryByTestId('item-utility-u2')).not.toBeInTheDocument()
-    // Tool Attach. sub-filter shows only util_slot=null rows
-    fireEvent.click(screen.getByTestId('cat-toolattach'))
-    expect(screen.getByTestId('item-utility-u4')).toBeInTheDocument()
-    expect(screen.queryByTestId('item-utility-u1')).not.toBeInTheDocument()
+  it('keeps the search text when the slot changes', () => {
+    const props = {
+      weapon: RIFLE, weapons: [RIFLE, SMG], armours: [CORE], attachments: [], builds: [], armourBuilds: [],
+      utility: [], knives: [], magazines: [], ownership: {}, onChoose: vi.fn(),
+    }
+    const { rerender } = render(<DndContext><ItemSource slotKey="primary" {...props} /></DndContext>)
+    fireEvent.change(screen.getByLabelText('Filter by name or maker'), { target: { value: 'core' } })
+    rerender(<DndContext><ItemSource slotKey="core" {...props} /></DndContext>)
+    expect(screen.getByLabelText('Filter by name or maker')).toHaveValue('core')
+    expect(rowNames(screen.getByRole('list', { name: 'Everything that fits' }))).toEqual(['Marauder Core'])
   })
 })

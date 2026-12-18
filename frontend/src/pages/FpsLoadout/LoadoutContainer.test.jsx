@@ -1,6 +1,6 @@
 // frontend/src/pages/FpsLoadout/LoadoutContainer.test.jsx
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 
 const WEAPON_PRIMARY = {
   uuid: 'w-primary', name: 'P4-AR Rifle', type: 'weapons', sub_type: 'rifle',
@@ -166,7 +166,7 @@ describe('LoadoutContainer', () => {
     render(<LoadoutContainer />)
     fireEvent.click(screen.getByTestId('slot-helmet'))
     expect(screen.queryByTestId('slot-placeholder')).not.toBeInTheDocument()
-    expect(screen.getByText(/Select an armour piece from Item Source/)).toBeInTheDocument()
+    expect(screen.getByText('Nothing is in Helmet yet. Choose a helmet for it.')).toBeInTheDocument()
   })
 
   it('calls putLoadoutSlot with the bench config when "Set to loadout" is clicked', () => {
@@ -211,147 +211,110 @@ describe('LoadoutContainer', () => {
     )
   })
 
+  // Plan 27: the picker lists what fits the chosen slot, and Choose saves it
+  // there at once (as a ship part does), the same as dropping the row on the
+  // slot. These replace the tests of the old type tabs, where a click only
+  // previewed the item on the bench.
+
   // FIX 4: named/skin variants aren't independently craftable — only base weapons are.
   it('excludes named/skin weapon variants from the catalog (base weapons only)', () => {
     render(<LoadoutContainer />)
     fireEvent.change(screen.getByTestId('item-source-search'), { target: { value: 'Blacklist' } })
     expect(screen.queryByText(/Blacklist/)).not.toBeInTheDocument()
-    expect(screen.getByText(/No weapons match/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Nothing matches these filters' })).toBeInTheDocument()
   })
 
-  // FIX 3: saved builds for weapons other than the one currently on the bench
-  // must still surface via Item Source search, and picking one must load its
-  // own weapon into the bench — not just apply when that weapon was already selected.
-  it('surfaces a saved build for a different weapon via search, and loads that weapon on pick', () => {
+  // FIX 3: saved builds for weapons other than the one in the slot still
+  // surface via search, and choosing one saves that build's own weapon.
+  it('surfaces a saved build for a different weapon via search, and saves that weapon with the build on choose', () => {
     render(<LoadoutContainer />)
-    expect(screen.getByRole('heading', { name: 'P4-AR Rifle' })).toBeInTheDocument() // default slot = primary
-
     fireEvent.change(screen.getByTestId('item-source-search'), { target: { value: 'Stealth' } })
-    const buildRow = screen.getByTestId('item-build-5')
+    const buildRow = screen.getByTestId('pick-build-5')
     expect(buildRow).toHaveTextContent('Stealth SMG')
     expect(buildRow).toHaveTextContent('C54 SMG') // enriched with its resolved weapon name
 
-    fireEvent.click(buildRow)
+    fireEvent.click(within(buildRow).getByRole('button', { name: 'Choose Stealth SMG' }))
 
-    expect(screen.getByRole('heading', { name: 'C54 SMG' })).toBeInTheDocument()
+    expect(putLoadoutSlot).toHaveBeenCalledWith(1, 'primary', expect.objectContaining({
+      itemUuid: 'w-secondary', itemName: 'C54 SMG', itemBuildId: 5, config: expect.objectContaining({ name: 'Stealth SMG' }),
+    }))
   })
 
-  // FIX 1: a build made in the Crafting page's quality sim (user_blueprint_builds,
-  // surfaced via useUserBlueprints) must appear in Item Source, not just designs
-  // saved from the bench itself (user_item_builds / useItemBuilds).
-  it("surfaces the user's crafting-page quality-sim designs in Item Source, and loads their config on pick", () => {
+  // FIX 1: a build made in the Crafting page's quality sim (user_blueprint_builds)
+  // appears in the picker, and choosing it saves its qualities.
+  it("lists the user's crafting-page quality-sim designs, and saves their config on choose", () => {
     render(<LoadoutContainer />)
-    const row = screen.getByTestId('item-build-bp-w-primary-9')
+    const designs = screen.getByRole('list', { name: 'Your designs' })
+    const row = within(designs).getByTestId('pick-build-bp-w-primary-9')
     expect(row).toHaveTextContent('Ranked Loadout')
 
-    fireEvent.click(row)
+    fireEvent.click(within(row).getByRole('button', { name: 'Choose Ranked Loadout' }))
 
-    // Still the P4-AR (design's own weapon), but with the design's quality config applied.
-    expect(screen.getByRole('heading', { name: 'P4-AR Rifle' })).toBeInTheDocument()
-    expect(screen.getByRole('slider')).toHaveValue('700')
+    expect(putLoadoutSlot).toHaveBeenCalledWith(1, 'primary', expect.objectContaining({
+      itemUuid: 'w-primary', itemBuildId: null, config: expect.objectContaining({ qualities: { 0: 700 } }),
+    }))
   })
 
-  // FIX 3: an empty weapon slot (no saved item, nothing picked) should default
-  // the bench to the FS-9 LMG, not whatever weapon sorts first alphabetically.
-  it('defaults an empty weapon slot to the FS-9 LMG', () => {
-    render(<LoadoutContainer />)
-    fireEvent.click(screen.getByTestId('slot-sidearm')) // no saved slot in LOADOUT, nothing picked
-    expect(screen.getByRole('heading', { name: 'FS-9 LMG' })).toBeInTheDocument()
-  })
-
-  // Live staging bug: handlePick pinned every pick to selectedSlot — with
-  // Core selected, clicking an Arms piece in Item Source left the bench (and
-  // "Set to loadout") targeting Core, so Set-to-loadout would have persisted
-  // the arms piece into the core slot. Armour pieces must jump to their OWN
-  // slot on pick, mirroring the drop paths (equip-armour/load-bench).
-  it('clicking an armour piece from a different slot targets that piece\'s own slot, not the currently selected one', () => {
+  it('lists only the pieces for the chosen armour slot, and saves the chosen one there', () => {
     render(<LoadoutContainer />)
     fireEvent.click(screen.getByTestId('slot-core'))
-    // Selecting Core now also narrows the Armour sub-filter to the Core pill
-    // (slot-follow); widen back to "All" to browse across slots, as this test
-    // is exercising cross-slot pick-routing, not slot-follow itself.
-    fireEvent.click(screen.getByTestId('cat-all'))
-    fireEvent.click(screen.getByTestId('item-armour-a-arms'))
+    const list = screen.getByRole('list', { name: 'Everything that fits' })
+    expect(within(list).queryByRole('button', { name: 'Choose Explorer Arms' })).not.toBeInTheDocument()
 
-    expect(screen.getByTestId('set-to-loadout')).toHaveTextContent('Arms')
-
-    fireEvent.click(screen.getByTestId('set-to-loadout'))
-    expect(putLoadoutSlot).toHaveBeenCalledWith(
-      1,
-      'arms',
-      expect.objectContaining({ itemUuid: 'a-arms' }),
-    )
+    fireEvent.click(within(list).getByRole('button', { name: 'Choose Explorer Core' }))
+    expect(putLoadoutSlot).toHaveBeenCalledWith(1, 'core', expect.objectContaining({ itemUuid: 'a-core', itemName: 'Explorer Core' }))
   })
 
-  // Regression: weapon slots are interchangeable (primary/secondary/sidearm),
-  // so clicking a weapon must keep targeting whichever weapon slot is selected.
-  it('clicking a weapon keeps targeting the currently selected weapon slot', () => {
-    render(<LoadoutContainer />)
-    fireEvent.click(screen.getByTestId('slot-primary'))
-    fireEvent.click(screen.getByTestId('item-weapon-w-secondary'))
-
-    expect(screen.getByRole('heading', { name: 'C54 SMG' })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByTestId('set-to-loadout'))
-    expect(putLoadoutSlot).toHaveBeenCalledWith(
-      1,
-      'primary',
-      expect.objectContaining({ itemUuid: 'w-secondary' }),
-    )
-  })
-
-  // Mirror of the armour fix above: with an armour slot selected, the picked
-  // weapon can't resolve in the armour benchCatalog, so the bench appeared
-  // dead. Weapon picks must jump OUT of an armour slot onto a weapon slot.
-  it('clicking a weapon while an armour slot is selected jumps to a weapon slot', () => {
-    render(<LoadoutContainer />)
-    fireEvent.click(screen.getByTestId('slot-arms'))
-    fireEvent.click(screen.getByTestId('type-weapons'))
-    fireEvent.click(screen.getByTestId('item-weapon-w-primary'))
-
-    expect(screen.getByRole('heading', { name: 'P4-AR Rifle' })).toBeInTheDocument()
-    expect(screen.getByTestId('set-to-loadout')).toHaveTextContent('Primary')
-
-    fireEvent.click(screen.getByTestId('set-to-loadout'))
-    expect(putLoadoutSlot).toHaveBeenCalledWith(
-      1,
-      'primary',
-      expect.objectContaining({ itemUuid: 'w-primary' }),
-    )
-  })
-
-  // Weapon-slot invariance: picking a weapon while a non-primary weapon slot
-  // is already selected must stay on that slot (the three weapon slots are
-  // interchangeable — only an armour-slot selection needs to jump).
-  it('clicking a weapon while a weapon slot is already selected stays on that slot', () => {
+  // Weapon slots are interchangeable: a chosen weapon goes into whichever
+  // weapon slot is selected.
+  it('saves a chosen weapon into the selected weapon slot', () => {
     render(<LoadoutContainer />)
     fireEvent.click(screen.getByTestId('slot-secondary'))
-    fireEvent.click(screen.getByTestId('item-weapon-w-primary'))
-
-    expect(screen.getByTestId('set-to-loadout')).toHaveTextContent('Secondary')
-
-    fireEvent.click(screen.getByTestId('set-to-loadout'))
-    expect(putLoadoutSlot).toHaveBeenCalledWith(
-      1,
-      'secondary',
-      expect.objectContaining({ itemUuid: 'w-primary' }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Choose P4-AR Rifle' }))
+    expect(putLoadoutSlot).toHaveBeenCalledWith(1, 'secondary', expect.objectContaining({ itemUuid: 'w-primary' }))
   })
 
-  // Live staging bug: <ItemSource key={selectedSlot}> remounted on every slot
-  // change, wiping the search box (and all pill state) — increasingly
-  // disruptive now that armour/weapon picks jump the selected slot. Search
-  // text must persist across slot changes; only the active TYPE tab should
-  // follow the newly selected slot's default.
-  it('preserves the item-source search text across a slot change, while the tab follows the new slot\'s default', () => {
+  it('offers no weapons while an armour slot is selected', () => {
+    render(<LoadoutContainer />)
+    fireEvent.click(screen.getByTestId('slot-arms'))
+    expect(screen.queryByRole('button', { name: 'Choose P4-AR Rifle' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Choose arm armour for Arms' })).toBeInTheDocument()
+  })
+
+  // Before plan 27, utility items, knives and magazines could only be dragged.
+  it('saves a chosen medical pen, knife or magazine into the selected slot', () => {
+    render(<LoadoutContainer />)
+    fireEvent.click(screen.getByTestId('slot-pen_1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Choose ParaMed Medical Device' }))
+    expect(putLoadoutSlot).toHaveBeenCalledWith(1, 'pen_1', expect.objectContaining({ itemUuid: 'u-medgun', config: null }))
+
+    fireEvent.click(screen.getByTestId('slot-util_knife'))
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Combat Knife' }))
+    expect(putLoadoutSlot).toHaveBeenCalledWith(1, 'util_knife', expect.objectContaining({ itemUuid: 'u-knife' }))
+
+    fireEvent.click(screen.getByTestId('slot-mag_1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Choose 30rd Mag' }))
+    expect(putLoadoutSlot).toHaveBeenCalledWith(1, 'mag_1', expect.objectContaining({ itemUuid: 'mg1' }))
+  })
+
+  // The picker's search text survives a slot change (it used to be wiped);
+  // what it lists follows the new slot.
+  it('keeps the search text across a slot change, while the list follows the new slot', () => {
     render(<LoadoutContainer />)
     fireEvent.change(screen.getByTestId('item-source-search'), { target: { value: 'Rifle' } })
+    fireEvent.click(screen.getByTestId('slot-arms'))
     expect(screen.getByTestId('item-source-search')).toHaveValue('Rifle')
+    expect(screen.getByRole('heading', { name: 'Choose arm armour for Arms' })).toBeInTheDocument()
+  })
 
-    fireEvent.click(screen.getByTestId('slot-helmet'))
-
-    expect(screen.getByTestId('item-source-search')).toHaveValue('Rifle')
-    expect(screen.getByTestId('type-armour')).toHaveAttribute('aria-pressed', 'true')
+  // At phone width the picker opens as a Sheet from Your kit.
+  it('opens the picker in a sheet, which closes once an item is chosen', async () => {
+    render(<LoadoutContainer />)
+    fireEvent.click(screen.getByTestId('open-picker'))
+    const sheet = await screen.findByRole('dialog', { name: 'Choose a weapon for Primary' })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Choose C54 SMG' }))
+    expect(putLoadoutSlot).toHaveBeenCalledWith(1, 'primary', expect.objectContaining({ itemUuid: 'w-secondary' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   // Slice 3: capacity is derived from the loadout's equipped core + legs

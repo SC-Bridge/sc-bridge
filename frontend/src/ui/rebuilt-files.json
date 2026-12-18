@@ -122,5 +122,7 @@
   "src/pages/FpsLoadout/StatsGrid.jsx",
   "src/pages/FpsLoadout/statCells.jsx",
   "src/pages/FpsLoadout/ArmourStatsGrid.jsx",
-  "src/pages/FpsLoadout/SavedBuilds.jsx"
+  "src/pages/FpsLoadout/SavedBuilds.jsx",
+  "src/pages/FpsLoadout/ItemSource.jsx",
+  "src/pages/FpsLoadout/pickerItems.js"
 ]
