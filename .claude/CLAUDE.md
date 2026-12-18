@@ -122,6 +122,12 @@ All filter/sort/pagination state uses URL query strings (`useSearchParams`) for 
 - `index.jsx` — Faction list (kit `LinkList`, filter by name), then one faction (`?faction=code`): breadcrumb, `Pagination` (`?page=N`), each loadout a kit `Disclosure` (`&loadout=name` opens that one, as item detail pages link). Each item with an item page links to `/loot/:uuid/detail`
 - `npcFacts.js` — Pure rules: body and cosmetic parts hidden, readable names when the data has only the internal one, slot names head to toe, loadout titles (drops the `SLoadoutAssortment.` prefix), faction rows
 
+`POI/index.jsx` is `/poi`, the Locations list, rebuilt on the Showroom kit in UX overhaul plan 29 (the rest of `POI/` is the detail page's parts):
+- Kit `Tabs` kept in `?section` (containers default, shops, npcs); switching tab drops the other tab's filters. Filters `?q`, `?group` (location type), `?system`, `?shoptype`, `?view=rows`, `?page`
+- Loot locations: a system only where the key names one (`*_Pyro`, `Cave_Daymar_*`, `WelcomeToNyx`…); every other location is "any system" and stays listed whatever system is chosen, with a note saying how many. Tiles and rows have no render (`stage={false}`)
+- Shops: placed in their system through `lib/locationHierarchy`; a row opens `ShopStockDialog` (kit Dialog, sheet on phones) with the stock and prices; a row links to `/loot/:uuid/detail` when the inventory row's `loot_uuid` is set (the endpoint returns `loot_map.uuid AS loot_uuid`)
+- `locationsList.js` — Pure rules for all three tabs. Rarity counts are pool counts, not item counts: only the rarest is shown ("Finds up to legendary")
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |

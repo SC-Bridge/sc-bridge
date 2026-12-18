@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { InventoryPanel } from './Shops'
-import { ShopInventoryPanel } from './POI'
 
 vi.mock('../hooks/useRenderVariants', () => ({
   useRenderVariants: () => ({
@@ -23,7 +22,6 @@ const INVENTORY = [
 
 vi.mock('../hooks/useAPI', () => ({
   useAPI: () => ({ data: INVENTORY, loading: false }),
-  useLootLocations: () => ({ data: null, loading: false }),
 }))
 
 const SHOP = { slug: 'render-shop', display_name: 'Render Shop', shop_type: 'weapons', item_count: 2 }
@@ -31,7 +29,6 @@ const SRC = 'https://renders.scbridge.app/r2/512.webp'
 
 describe.each([
   ['Shops', InventoryPanel],
-  ['Locations', ShopInventoryPanel],
 ])('%s shop inventory renders', (_page, Panel) => {
   it('shows a row thumbnail per item, a placeholder when there is none, and opens the large view', () => {
     const onClose = vi.fn()

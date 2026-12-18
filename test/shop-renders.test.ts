@@ -73,4 +73,15 @@ describe("GET /api/gamedata/shops/:slug/inventory renders", () => {
 
     expect(by("rs-unknown").render).toBeNull();
   });
+
+  // The Locations page links a row to its item page only when it is a loot item.
+  it("names the loot item a row is, and null for a vehicle or an unknown uuid", async () => {
+    const res = await SELF.fetch("http://localhost/api/gamedata/shops/render-shop/inventory");
+    const rows = (await res.json()) as Array<Record<string, unknown>>;
+    const by = (uuid: string) => rows.find((r) => r.item_uuid === uuid)!;
+    expect(by("rs-rifle").loot_uuid).toBe("rs-rifle");
+    expect(by("rs-rifle-red").loot_uuid).toBe("rs-rifle-red");
+    expect(by("rs-ship").loot_uuid).toBeNull();
+    expect(by("rs-unknown").loot_uuid).toBeNull();
+  });
 });

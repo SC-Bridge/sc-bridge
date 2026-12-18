@@ -6,13 +6,15 @@ import { firstKeyNumbers } from './showroomNumbers'
 
 // One object in a gallery: render, name, maker, an optional note and up to
 // four key numbers. The whole tile is the link. fit is passed to the Stage.
-export default function Tile({ to, src, name, maker, note, numbers = [], fit, className = '' }) {
+// stage={false} leaves the stage out, for things that have no render at all
+// (a place, a faction) rather than one that is missing.
+export default function Tile({ to, src, name, maker, note, numbers = [], fit, stage = true, className = '' }) {
   return (
     <Link
       to={to}
       className={`flex flex-col gap-4 rounded-2xl border border-line bg-surface-card p-3 text-ink transition-colors hover:bg-surface-raised ${focusRing} ${className}`}
     >
-      <Stage src={src} name={name} fit={fit} className="aspect-[4/3] w-full" />
+      {stage && <Stage src={src} name={name} fit={fit} className="aspect-[4/3] w-full" />}
       <div className="space-y-1 px-1">
         <h3 className="font-wide text-lg font-semibold">{name}</h3>
         {maker && <p className="text-sm text-ink-muted">{maker}</p>}
