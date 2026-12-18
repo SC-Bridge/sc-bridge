@@ -13,7 +13,7 @@ import LinkButton from '../../ui/LinkButton'
 import LoadingState from '../../ui/LoadingState'
 import ErrorState from '../../ui/ErrorState'
 import EmptyState from '../../ui/EmptyState'
-import useAddressFilters from './useAddressFilters'
+import useAddressFilters from '../../hooks/useAddressFilters'
 import { placeLinks } from './locationFacts'
 import { plural } from './locationsList'
 
