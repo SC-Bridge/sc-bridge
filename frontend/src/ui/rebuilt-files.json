@@ -127,5 +127,8 @@
   "src/pages/FpsLoadout/ItemSource.jsx",
   "src/pages/FpsLoadout/pickerItems.js",
   "src/pages/NPCLoadouts/index.jsx",
-  "src/pages/NPCLoadouts/npcFacts.js"
+  "src/pages/NPCLoadouts/npcFacts.js",
+  "src/pages/POI/index.jsx",
+  "src/pages/POI/locationsList.js",
+  "src/pages/POI/ShopStockDialog.jsx"
 ]

@@ -417,6 +417,7 @@ const [
              ${sellPriceSQL("ti")} as sell_price,
              ti.base_inventory, ti.max_inventory,
              COALESCE(fi.name, v.name, ti.item_name) as resolved_name,
+             fi.uuid AS loot_uuid,
              ${renderCols("r")}, r.kind AS render_variants_kind, r.item_key AS render_item_key,
              r.variant AS render_variant
            FROM ${t("terminal_inventory")} ti

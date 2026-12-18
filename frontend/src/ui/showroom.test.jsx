@@ -218,9 +218,26 @@ describe('Tile', () => {
     inRouter(<Tile to="/loot/u1/detail" src={IMG} name="Arrowhead" maker="Klaus & Werner" note="Found in shops" />)
     expect(within(screen.getByRole('link')).getByText('Found in shops').className).toContain('text-sm')
   })
+
+  it('leaves the stage out for things that have no render, without logging', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    inRouter(<Tile to="/poi/Kareah" stage={false} name="Kareah" maker="Named location" numbers={[{ label: 'Items', value: '9' }]} />)
+    const link = screen.getByRole('link')
+    expect(link.querySelector('.studio-floor')).toBeNull()
+    expect(within(link).getByRole('heading', { name: 'Kareah' })).toBeInTheDocument()
+    expect(link.querySelectorAll('dd')).toHaveLength(1)
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
 })
 
 describe('ListRow', () => {
+  it('leaves the stage out for things that have no render', () => {
+    inRouter(<ListRow to="/poi/Kareah" stage={false} name="Kareah" maker="Named location" />)
+    expect(screen.getByRole('link').querySelector('.studio-floor')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Kareah' })).toBeInTheDocument()
+  })
+
   it('shows a note under the maker when given one', () => {
     inRouter(<ListRow to="/loot/u1/detail" src={IMG} name="Arrowhead" maker="Klaus & Werner" note="Found in shops" />)
     expect(within(screen.getByRole('link')).getByText('Found in shops').className).toContain('text-sm')
