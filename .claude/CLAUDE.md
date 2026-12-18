@@ -118,6 +118,10 @@ All filter/sort/pagination state uses URL query strings (`useSearchParams`) for 
 - `LoadoutStats.jsx` — Totals tables (weapons; armour resistances per piece and a sum)
 - Slot and attachment icons are the game's one-colour SVGs in `/inventory-assets/`, drawn with `ui/MaskIcon` so they take the text colour
 
+`NPCLoadouts/` (`/npc-loadouts`) is rebuilt on the Showroom kit in UX overhaul plan 28:
+- `index.jsx` — Faction list (kit `LinkList`, filter by name), then one faction (`?faction=code`): breadcrumb, `Pagination` (`?page=N`), each loadout a kit `Disclosure` (`&loadout=name` opens that one, as item detail pages link). Each item with an item page links to `/loot/:uuid/detail`
+- `npcFacts.js` — Pure rules: body and cosmetic parts hidden, readable names when the data has only the internal one, slot names head to toe, loadout titles (drops the `SLoadoutAssortment.` prefix), faction rows
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |

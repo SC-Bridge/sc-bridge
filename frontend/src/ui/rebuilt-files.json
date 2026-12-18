@@ -10,6 +10,7 @@
   "src/ui/Toggle.jsx",
   "src/ui/Menu.jsx",
   "src/ui/Dialog.jsx",
+  "src/ui/Disclosure.jsx",
   "src/ui/Sheet.jsx",
   "src/ui/OverlayHeader.jsx",
   "src/ui/overlayScrim.js",
@@ -124,5 +125,7 @@
   "src/pages/FpsLoadout/ArmourStatsGrid.jsx",
   "src/pages/FpsLoadout/SavedBuilds.jsx",
   "src/pages/FpsLoadout/ItemSource.jsx",
-  "src/pages/FpsLoadout/pickerItems.js"
+  "src/pages/FpsLoadout/pickerItems.js",
+  "src/pages/NPCLoadouts/index.jsx",
+  "src/pages/NPCLoadouts/npcFacts.js"
 ]
