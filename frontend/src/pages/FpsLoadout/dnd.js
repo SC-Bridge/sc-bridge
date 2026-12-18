@@ -41,7 +41,7 @@ export const ARMOUR_SLOT_KEYS = new Set(['helmet', 'core', 'arms', 'legs', 'back
 // A utility item's util_slot -> which capacity family/families it can equip
 // into. 'gadget' items (multi-tools etc.) can occupy either the dedicated
 // gadget slot or the knife slot — both are general-purpose tool mounts.
-const UTIL_SLOT_FAMILIES = {
+export const UTIL_SLOT_FAMILIES = {
   throwable: ['grenades'],
   medical: ['pens'],
   gadget: ['utilGadget', 'utilKnife'],

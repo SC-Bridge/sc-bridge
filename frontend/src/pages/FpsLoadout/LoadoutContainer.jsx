@@ -27,7 +27,9 @@ import { getBenchAdapter } from './benchAdapters'
 import { attachmentSlot } from './attachmentCompat'
 import { isValidTarget, resolveDrop, resolveDropFromCollisions, mergeAttachmentIntoConfig } from './dnd'
 import { portCapacity } from './portCapacity'
+import { nounForSlot } from './pickerItems'
 import Button from '../../ui/Button'
+import Sheet from '../../ui/Sheet'
 import Select from '../../ui/Select'
 import LoadingState from '../../ui/LoadingState'
 import ErrorState from '../../ui/ErrorState'
@@ -136,6 +138,7 @@ export default function LoadoutContainer() {
   // + the DragOverlay ghost); equipRequest tells the bench to equip an attachment
   // after a successful drop (seq bumps so the same attachment can be re-dropped).
   const [activeDrag, setActiveDrag] = useState(null)
+  const [pickerOpen, setPickerOpen] = useState(false) // the picker Sheet on phones
   const [equipRequest, setEquipRequest] = useState(null) // { uuid, seq }
   const equipSeqRef = useRef(0)
   const [saving, setSaving] = useState(false)
@@ -361,42 +364,6 @@ export default function LoadoutContainer() {
 
   const onConfigChange = useCallback((cfg) => { liveConfigRef.current = cfg }, [])
 
-  const handlePick = (item) => {
-    if (!item) return
-    // A saved design/build — either a user_item_builds row (item_uuid) or a
-    // crafting-page quality-sim build surfaced via useUserBlueprints (weaponUuid).
-    // Either way: load that design's own item into the bench (not whatever's
-    // currently loaded) plus its exact config.
-    const buildUuid = item.item_uuid || item.weaponUuid
-    if (buildUuid) {
-      // Only user_item_builds rows have a persistable build id worth carrying
-      // into "Set to loadout" — crafting designs aren't rows in that table.
-      const buildId = item.item_uuid ? item.id : null
-      // Armour builds jump to their own piece's slot (mirrors the drop paths'
-      // load-bench/equip-build routing); weapon builds/designs jump to a
-      // weapon slot — staying on selectedSlot if it's already one (the three
-      // weapon slots are interchangeable), else 'primary' (mirrors load-bench;
-      // picking a weapon while an armour slot is selected can't resolve in
-      // the armour benchCatalog otherwise, and the bench appears dead).
-      const targetSlot = item.kind === 'armour'
-        ? (item.armourSlot ?? selectedSlot)
-        : (WEAPON_SLOTS.has(selectedSlot) ? selectedSlot : 'primary')
-      setPickState({ slotKey: targetSlot, itemUuid: buildUuid, buildId, config: { ...(item.config || {}), name: item.name } })
-      setSelectedSlot(targetSlot)
-    } else if (item.uuid && item.base_stats) {
-      // A plain weapon/armour catalog blueprint — reset to a fresh config.
-      // Armour pieces jump to their own slot (mirrors equip-armour's drop
-      // semantics); weapons jump to a weapon slot the same way builds do above.
-      const targetSlot = item.base_stats.armour_slot != null
-        ? item.base_stats.armour_slot
-        : (WEAPON_SLOTS.has(selectedSlot) ? selectedSlot : 'primary')
-      setPickState({ slotKey: targetSlot, itemUuid: item.uuid, buildId: null, config: null })
-      setSelectedSlot(targetSlot)
-    }
-    // Attachment picks (Item Source → Attach) aren't auto-equipped here —
-    // the bench's own drag/click UI on its attachment slots handles that.
-  }
-
   const handleNewLoadout = async () => {
     setNewLoadoutError(null)
     try {
@@ -468,7 +435,29 @@ export default function LoadoutContainer() {
     // top hit, which may be the invalid outer container.
     const action = resolveDropFromCollisions(drag, e.collisions, dropCtx)
       || resolveDrop(drag, e.over?.data?.current, dropCtx)
-    if (!action) return
+    if (action) await runAction(action)
+  }
+
+  // Choosing in the picker is the same as dropping the row: onto the chosen
+  // slot (saved at once, as a ship part is), or onto its bench attachment zone.
+  const handleChoose = async (entry) => {
+    setPickerOpen(false)
+    const payload = entry.payload
+    const target = payload.kind === 'attachment'
+      ? { kind: 'bench-slot', slot: payload.attachment.slot }
+      : { kind: 'loadout-slot', slotKey: selectedSlot }
+    const action = resolveDrop(payload, target, dropCtx)
+    if (!action) {
+      flash('err', `${entry.name} doesn't fit ${slotLabel}.`)
+      return
+    }
+    await runAction(action)
+  }
+
+  // Carry out a resolved drop or choice.
+  const runAction = async (action) => {
+    // A saved item replaces any unsaved preview on the bench for that slot.
+    if (action.slotKey) setPickState((p) => (p && p.slotKey === action.slotKey ? null : p))
     if (action.type === 'equip-attachment') {
       // The bench owns equipped state — signal it (seq-guarded so the same
       // attachment can be dropped again after removal).
@@ -668,6 +657,12 @@ export default function LoadoutContainer() {
   }, [currentLoadout, armours])
 
   const slotLabel = labelForSlotKey(selectedSlot)
+  const equipped = savedSlot?.item_uuid ? { itemUuid: savedSlot.item_uuid, buildId: savedSlot.item_build_id ?? null } : null
+  // Weapons in the loadout, by the class their magazines name.
+  const loadoutWeaponClasses = useMemo(
+    () => new Set(Object.values(slotWeapons).map((w) => w.render_item_key).filter(Boolean)),
+    [slotWeapons],
+  )
   const blueprintOwned = Boolean(blueprint && ownership.owned.has(blueprint.uuid))
 
   // Ghost label for the DragOverlay — the name of whatever is being dragged.
@@ -676,10 +671,17 @@ export default function LoadoutContainer() {
     : activeDrag?.kind === 'armour' ? (activeDrag.armour?.base_stats?.item_name || activeDrag.armour?.name)
     : activeDrag?.kind === 'build' ? activeDrag.build?.name
     : activeDrag?.kind === 'attachment' ? activeDrag.attachment?.name
-    : activeDrag?.kind === 'utility' ? activeDrag.item?.name
+    : activeDrag?.kind === 'utility' || activeDrag?.kind === 'melee' ? activeDrag.item?.name
+    : activeDrag?.kind === 'magazine' ? activeDrag.magazine?.name
     : activeDrag?.kind === 'bench-combo' && blueprint
       ? `${blueprint.base_stats?.item_name || blueprint.name} (custom build)`
     : null
+
+  const sourceProps = {
+    slotKey: selectedSlot, weapon: blueprint, weapons, attachments, builds: buildsForSource,
+    utility: nonKnifeUtility, knives, magazines, armours, armourBuilds: armourBuildsForSource,
+    ownership, equipped, loadoutWeaponClasses, onChoose: handleChoose,
+  }
 
   const pageLoading = (!loadoutsQ.data && loadoutsQ.loading) || (!craftingQ.data && craftingQ.loading)
   const pageError = (!loadoutsQ.data && loadoutsQ.error) || (!craftingQ.data && craftingQ.error)
@@ -706,6 +708,14 @@ export default function LoadoutContainer() {
           <Panel id="fps-kit" title="Your kit" note={currentLoadout.name}>
             <MyLoadout loadout={currentLoadout} selectedSlot={selectedSlot} onSelectSlot={setSelectedSlot}
               activeDrag={activeDrag} dropCtx={dropCtx} capacity={capacity} />
+            <Sheet
+              title={`Choose ${nounForSlot(selectedSlot)} for ${slotLabel}`}
+              open={pickerOpen}
+              onOpenChange={setPickerOpen}
+              trigger={<Button variant="secondary" className="sticky bottom-4 z-10 w-full shadow-lg md:hidden" data-testid="open-picker">Choose {nounForSlot(selectedSlot)} for {slotLabel}</Button>}
+            >
+              <ItemSource {...sourceProps} draggable={false} showHeading={false} />
+            </Sheet>
           </Panel>
 
           <Panel
@@ -736,16 +746,14 @@ export default function LoadoutContainer() {
               </>
             ) : (
               <p className="py-8 text-center text-base text-ink-muted">
-                {benchKind === 'armour' ? 'Select an armour piece from Item Source.' : 'No craftable weapons available.'}
+                {benchKind === 'armour' ? `Nothing is in ${slotLabel} yet. Choose ${nounForSlot(selectedSlot)} for it.` : 'No craftable weapons available.'}
               </p>
             )}
           </Panel>
 
-          <Panel id="fps-source" title="Item source" note={`Items for ${slotLabel}`} className="lg:col-span-2 lg:max-h-[48rem] lg:overflow-y-auto xl:col-span-1">
-            <ItemSource slotKey={selectedSlot} weapon={blueprint} weapons={weapons} attachments={attachments}
-              builds={buildsForSource} utility={nonKnifeUtility} knives={knives} magazines={magazines}
-              armours={armours} armourBuilds={armourBuildsForSource}
-              ownership={ownership} onPick={handlePick} />
+          {/* On phones the picker opens in a Sheet from Your kit instead. */}
+          <Panel id="fps-source" title="Item source" className="hidden md:block lg:col-span-2 lg:max-h-[48rem] lg:overflow-y-auto xl:col-span-1">
+            <ItemSource {...sourceProps} />
           </Panel>
         </div>
 

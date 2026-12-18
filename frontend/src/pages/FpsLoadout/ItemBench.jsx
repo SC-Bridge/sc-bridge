@@ -34,7 +34,7 @@ function BenchDropZone({ slot, blueprint, activeDrag, equippedAtt, onToggle }) {
           <Button variant="quiet" onClick={() => onToggle(equippedAtt)} aria-label={`Remove from ${label}`}>Remove</Button>
         </span>
       ) : (
-        <span className="text-sm text-ink-muted">Empty. Drag an attachment here.</span>
+        <span className="text-sm text-ink-muted">Empty. Drag one here or choose it in Item source.</span>
       )}
     </div>
   )
