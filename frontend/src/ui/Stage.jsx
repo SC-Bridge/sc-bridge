@@ -16,11 +16,15 @@ import { useEffect, useState } from 'react'
 // renders are wider than 4:3, and cover would cut off both ends of the ship;
 // a taller render is still cropped evenly top and bottom. The detail stage
 // uses it.
+// fit="contain": the whole render, never cropped, centred on the floor. Item
+// renders are square and often tall (helmets, glasses, backpacks), so cover
+// would cut them off on a wide stage.
 // compact: a thumbnail-sized stage (about 2:1 inside its padding). Cover would
 // cut most ships there, so it shows the whole render and sets the fallback
 // name small.
 function imageFit(fit, compact) {
   if (fit === 'width') return 'h-auto w-full'
+  if (fit === 'contain') return 'h-full w-full object-contain'
   return `h-full w-full ${compact ? 'object-contain' : 'object-cover'}`
 }
 

@@ -1,163 +1,81 @@
-import { rarityStyle, effectiveCategory, humanizeRawDisplayName } from '../../lib/lootDisplay'
-import { getStatConfig } from './CategoryStatConfig'
+import { Check, X } from 'lucide-react'
+import RenderThumb from '../../components/RenderThumb'
+import IconButton from '../../ui/IconButton'
+import { compareBest, compareRows, compareValue, itemName, itemSummary } from './itemFinder'
 
-// Stats to compare per category — ordered by importance
-const COMPARE_STATS = {
-  weapon: [
-    { key: 'dps', label: 'DPS', higher: true },
-    { key: 'damage_type', label: 'Damage Type' },
-    { key: 'rounds_per_minute', label: 'RPM', higher: true },
-    { key: 'effective_range', label: 'Range', suffix: 'm', higher: true },
-    { key: 'ammo_capacity', label: 'Ammo', higher: true },
-  ],
-  armour: [
-    { key: 'resist_physical', label: 'Physical Resist', lower: true, format: 'resist' },
-    { key: 'resist_energy', label: 'Energy Resist', lower: true, format: 'resist' },
-    { key: 'resist_distortion', label: 'Distortion Resist', lower: true, format: 'resist' },
-  ],
-  helmet: [
-    { key: 'resist_physical', label: 'Physical Resist', lower: true, format: 'resist' },
-    { key: 'resist_energy', label: 'Energy Resist', lower: true, format: 'resist' },
-    { key: 'resist_distortion', label: 'Distortion Resist', lower: true, format: 'resist' },
-    { key: 'atmosphere_capacity', label: 'EVA Support', higher: true },
-  ],
-  ship_component: [
-    { key: 'comp_size', label: 'Size' },
-    { key: 'comp_grade', label: 'Grade' },
-    { key: 'power_output', label: 'Power Output', higher: true },
-    { key: 'cooling_rate', label: 'Cooling Rate', higher: true },
-    { key: 'shield_hp', label: 'Shield HP', higher: true },
-    { key: 'shield_regen', label: 'Shield Regen', higher: true, suffix: '/s' },
-    { key: 'quantum_speed', label: 'QT Speed', higher: true, suffix: ' m/s' },
-    { key: 'quantum_range', label: 'QT Range', higher: true },
-    { key: 'dps', label: 'DPS', higher: true },
-    { key: 'hp', label: 'HP', higher: true },
-    { key: 'mass', label: 'Mass', suffix: ' kg', lower: true },
-    { key: 'em_signature', label: 'EM Signature', lower: true },
-  ],
-  ship_weapon: [
-    { key: 'dps', label: 'DPS', higher: true },
-    { key: 'damage_type', label: 'Damage Type' },
-    { key: 'comp_size', label: 'Size' },
-    { key: 'comp_grade', label: 'Grade' },
-  ],
-  missile: [
-    { key: 'missile_damage', label: 'Damage', higher: true },
-    { key: 'tracking_signal', label: 'Tracking' },
-    { key: 'lock_time', label: 'Lock Time', suffix: 's', lower: true },
-    { key: 'missile_speed', label: 'Speed', suffix: ' m/s', higher: true },
-  ],
-  consumable: [
-    { key: 'heal_amount', label: 'Heal Amount', higher: true },
-  ],
-  attachment: [
-    { key: 'zoom_scale', label: 'Zoom', higher: true, suffix: 'x' },
-    { key: 'damage_multiplier', label: 'Damage Mod', format: 'multiplier' },
-    { key: 'sound_radius_multiplier', label: 'Sound Mod', format: 'multiplier', lower: true },
-  ],
-  _default: [],
-}
-
-function formatValue(val, stat) {
-  if (val == null) return '—'
-  if (stat.format === 'resist') {
-    return Math.round((1 - val) * 100) + '%'
-  }
-  if (stat.format === 'multiplier') {
-    const n = parseFloat(val)
-    if (isNaN(n) || n === 1) return '—'
-    return (n < 1 ? '' : '+') + Math.round((n - 1) * 100) + '%'
-  }
-  const n = typeof val === 'number' ? val : parseFloat(val)
-  if (!isNaN(n)) {
-    const formatted = n >= 1000 ? n.toLocaleString(undefined, { maximumFractionDigits: 0 }) : n % 1 === 0 ? String(n) : n.toFixed(1)
-    return formatted + (stat.suffix || '')
-  }
-  return String(val)
-}
-
-function getWinner(values, stat) {
-  const nums = values.map(v => {
-    if (v == null) return null
-    const n = typeof v === 'number' ? v : parseFloat(v)
-    return isNaN(n) ? null : n
-  })
-  const validNums = nums.filter(n => n !== null)
-  if (validNums.length < 2) return null
-
-  if (stat.higher) {
-    const max = Math.max(...validNums)
-    if (validNums.filter(n => n === max).length === validNums.length) return null // tie
-    return nums.indexOf(max)
-  }
-  if (stat.lower) {
-    const min = Math.min(...validNums)
-    if (validNums.filter(n => n === min).length === validNums.length) return null
-    return nums.indexOf(min)
-  }
-  return null
-}
-
-export default function CompareTable({ items, category }) {
+// Chosen items side by side (UX overhaul plan 21). Where one figure is better
+// than the rest it is marked best in words as well as weight.
+export default function CompareTable({ items, category, onRemove }) {
   if (!items || items.length < 2) return null
-
-  const stats = COMPARE_STATS[category] || COMPARE_STATS._default
-  // Filter to stats where at least one item has a value
-  const activeStats = stats.filter(s => items.some(i => i[s.key] != null))
+  const rows = compareRows(category, items)
 
   return (
-    <div className="space-y-3">
-      {/* Item headers */}
-      <div className="grid gap-3" style={{ gridTemplateColumns: `8rem repeat(${items.length}, 1fr)` }}>
-        <div />
-        {items.map(item => {
-          const rs = item.rarity ? rarityStyle(item.rarity) : null
-          return (
-            <div key={item.uuid} className="panel p-3 text-center">
-              <p className="text-xs font-medium text-white truncate">{humanizeRawDisplayName(item.name)}</p>
-              {item.manufacturer_name && (
-                <p className="text-[9px] font-mono text-gray-500 mt-0.5 truncate">{item.manufacturer_name}</p>
-              )}
-              {item.rarity && rs && (
-                <span className={`inline-block text-[9px] font-mono px-1.5 py-0.5 rounded border mt-1 ${rs.badge}`}>
-                  {item.rarity}
-                </span>
-              )}
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Stat rows */}
-      {activeStats.length === 0 ? (
-        <p className="text-xs font-mono text-gray-600 text-center py-4">No comparable stats for this category</p>
-      ) : (
-        <div className="border border-sc-border rounded overflow-hidden divide-y divide-sc-border/50">
-          {activeStats.map(stat => {
-            const values = items.map(i => i[stat.key])
-            const winner = getWinner(values, stat)
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[32rem] text-sm">
+        <caption className="sr-only">Comparison</caption>
+        <thead>
+          <tr className="border-b border-line">
+            <td className="w-40" />
+            {items.map((item) => {
+              const name = itemName(item)
+              return (
+                <th key={item.uuid} scope="col" className="px-3 pb-3 text-left align-top font-normal">
+                  <div className="relative space-y-2">
+                    <RenderThumb render={item.render} kind={item.render_variants_kind} itemKey={item.render_item_key} title={name} />
+                    <p className="pr-12 text-base font-semibold text-ink">{name}</p>
+                    <p className="text-sm text-ink-muted">{itemSummary(item)}</p>
+                    <IconButton
+                      label={`Remove ${name} from the comparison`}
+                      icon={X}
+                      onClick={() => onRemove(item.uuid)}
+                      className="absolute right-0 top-0 border border-line bg-surface-card"
+                    />
+                  </div>
+                </th>
+              )
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={items.length + 1} className="py-4 text-base text-ink-muted">These items have no figures to compare yet.</td>
+            </tr>
+          )}
+          {rows.map((row) => {
+            const best = compareBest(items, row)
             return (
-              <div
-                key={stat.key}
-                className="grid items-center gap-3 px-3 py-2"
-                style={{ gridTemplateColumns: `8rem repeat(${items.length}, 1fr)` }}
-              >
-                <span className="text-[10px] font-mono text-gray-500 truncate">{stat.label}</span>
-                {values.map((val, idx) => (
-                  <span
-                    key={idx}
-                    className={`text-xs font-mono text-center ${
-                      winner === idx ? 'text-emerald-400 font-semibold' : val == null ? 'text-gray-700' : 'text-gray-300'
-                    }`}
-                  >
-                    {formatValue(val, stat)}
-                  </span>
-                ))}
-              </div>
+              <tr key={row.key} className="border-b border-line last:border-0">
+                <th scope="row" className="py-2 pr-3 text-left font-normal text-ink-muted">{row.label}</th>
+                {items.map((item, i) => {
+                  const value = compareValue(item, row)
+                  const isBest = best === i
+                  return (
+                    <td key={item.uuid} className={`px-3 py-2 tabular-nums ${isBest ? 'font-semibold text-accent' : 'text-ink'}`}>
+                      {value === null ? (
+                        <>
+                          <span aria-hidden="true" className="text-ink-muted">–</span>
+                          <span className="sr-only">none</span>
+                        </>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          {value}
+                          {isBest && (
+                            <>
+                              <Check aria-hidden="true" className="h-4 w-4" />
+                              <span className="sr-only">best</span>
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </td>
+                  )
+                })}
+              </tr>
             )
           })}
-        </div>
-      )}
+        </tbody>
+      </table>
     </div>
   )
 }

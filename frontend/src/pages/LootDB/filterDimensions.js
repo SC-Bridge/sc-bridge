@@ -1,4 +1,4 @@
-// Multi-dimensional filter config per effective category.
+// The sub-type filters each Item Finder category offers, in sentence case.
 // Each dimension defines: URL key, item field to match, display label, and value labels.
 // multiValue: true means the field is comma-separated (match ANY token).
 // numeric: true means values are auto-derived from data, sorted numerically.
@@ -10,16 +10,16 @@ export const FILTER_DIMENSIONS = {
       field: 'weapon_class',
       label: 'Type',
       values: {
-        'Assault Rifle': 'Assault Rifle', SMG: 'SMG', LMG: 'LMG', Sniper: 'Sniper',
+        'Assault Rifle': 'Assault rifle', SMG: 'SMG', LMG: 'LMG', Sniper: 'Sniper',
         Shotgun: 'Shotgun', Pistol: 'Pistol', Launcher: 'Launcher', 'Multi-Tool': 'Multi-Tool',
       },
     },
     {
       key: 'fire_mode',
       field: 'weapon_fire_modes',
-      label: 'Fire Mode',
+      label: 'Fire mode',
       multiValue: true,
-      values: { Single: 'Single', Rapid: 'Full Auto', Burst: 'Burst', Beam: 'Beam', Charge: 'Charge' },
+      values: { Single: 'Single', Rapid: 'Full auto', Burst: 'Burst', Beam: 'Beam', Charge: 'Charge' },
     },
   ],
   armour: [
@@ -45,9 +45,9 @@ export const FILTER_DIMENSIONS = {
       field: 'type',
       label: 'Type',
       values: {
-        PowerPlant: 'Power Plants', Cooler: 'Coolers', Shield: 'Shields',
-        QuantumDrive: 'Quantum Drives', Radar: 'Radar', MiningModifier: 'Mining',
-        TractorBeam: 'Tractor Beams',
+        PowerPlant: 'Power plants', Cooler: 'Coolers', Shield: 'Shields',
+        QuantumDrive: 'Quantum drives', Radar: 'Radars', MiningModifier: 'Mining modules',
+        TractorBeam: 'Tractor beams',
       },
     },
     { key: 'size', field: 'comp_size', label: 'Size', numeric: true },
@@ -69,7 +69,7 @@ export const FILTER_DIMENSIONS = {
     {
       key: 'damage_type',
       field: 'damage_type',
-      label: 'Damage',
+      label: 'Damage type',
       values: { Physical: 'Physical', Energy: 'Energy', Distortion: 'Distortion' },
     },
   ],
@@ -78,7 +78,7 @@ export const FILTER_DIMENSIONS = {
       key: 'tracking',
       field: 'tracking_signal',
       label: 'Tracking',
-      values: { Infrared: 'IR', Electromagnetic: 'EM', CrossSection: 'CS' },
+      values: { Infrared: 'Infrared', Electromagnetic: 'Electromagnetic', CrossSection: 'Cross-section' },
     },
   ],
   attachment: [
@@ -86,7 +86,7 @@ export const FILTER_DIMENSIONS = {
       key: 'attach_type',
       field: 'sub_type',
       label: 'Type',
-      values: { IronSight: 'Sights', Barrel: 'Barrels', BottomAttachment: 'Underbarrel', Utility: 'Utility', Magazine: 'Magazines' },
+      values: { IronSight: 'Sights', Barrel: 'Barrels', BottomAttachment: 'Underbarrels', Utility: 'Utility', Magazine: 'Magazines' },
     },
   ],
   clothing: [
