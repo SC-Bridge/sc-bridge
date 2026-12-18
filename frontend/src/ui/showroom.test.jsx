@@ -295,6 +295,21 @@ describe('DetailLayout', () => {
     expect(cls).not.toMatch(/(^|\s)grid-cols-(?!1\b)/)
   })
 
+  it('leaves the stage out for things that have no render, and the facts take the full width', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { container } = render(
+      <DetailLayout stage={false} name="Orison" maker="Landing zone" numbers={[{ label: 'Shops', value: '32' }]}>
+        <p>Floating platforms above Crusader.</p>
+      </DetailLayout>,
+    )
+    expect(container.querySelector('.studio-floor')).toBeNull()
+    expect(container.firstChild.className).not.toMatch(/md:grid-cols-/)
+    expect(screen.getByRole('heading', { level: 1, name: 'Orison' })).toBeInTheDocument()
+    expect(screen.getByText('Floating platforms above Crusader.')).toBeInTheDocument()
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('caps the stage height so the name and numbers fit on a 900 px screen', () => {
     render(<Detail />)
     const stage = screen.getByRole('img', { name: 'Carrack' }).closest('.studio-floor')

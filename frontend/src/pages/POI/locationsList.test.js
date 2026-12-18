@@ -62,8 +62,8 @@ describe('factions', () => {
       { key: 'advocacy', itemCount: 3, rarities: {} },
     ])
     expect(rows.map((r) => [r.name, r.to, r.best])).toEqual([
-      ['Advocacy', '/poi/npc/advocacy', null],
-      ['Nine Tails', '/poi/npc/ninetails', 'Epic'],
+      ['Advocacy', '/npc-loadouts?faction=advocacy', null],
+      ['Nine Tails', '/npc-loadouts?faction=ninetails', 'Epic'],
     ])
     expect(lootFactions([{ key: 'ninetails', name: 'Nine Tails' }, { key: 'advocacy', name: 'Advocacy' }], 'nine').map((r) => r.key)).toEqual(['ninetails'])
   })

@@ -126,7 +126,15 @@ All filter/sort/pagination state uses URL query strings (`useSearchParams`) for 
 - Kit `Tabs` kept in `?section` (containers default, shops, npcs); switching tab drops the other tab's filters. Filters `?q`, `?group` (location type), `?system`, `?shoptype`, `?view=rows`, `?page`
 - Loot locations: a system only where the key names one (`*_Pyro`, `Cave_Daymar_*`, `WelcomeToNyx`…); every other location is "any system" and stays listed whatever system is chosen, with a note saying how many. Tiles and rows have no render (`stage={false}`)
 - Shops: placed in their system through `lib/locationHierarchy`; a row opens `ShopStockDialog` (kit Dialog, sheet on phones) with the stock and prices; a row links to `/loot/:uuid/detail` when the inventory row's `loot_uuid` is set (the endpoint returns `loot_map.uuid AS loot_uuid`)
-- `locationsList.js` — Pure rules for all three tabs. Rarity counts are pool counts, not item counts: only the rarest is shown ("Finds up to legendary")
+- `locationsList.js` — Pure rules for all three tabs. Rarity counts are pool counts, not item counts: only the rarest is shown ("Finds up to legendary"). NPC faction rows link to `/npc-loadouts?faction=code` (NPC loot is keyed by loadout, not faction)
+
+The location detail pages are rebuilt in UX overhaul plan 30 (`POI/`):
+- `LocationDetail.jsx` — `/poi/:slug` and `/poi/:type/:slug`. A location: `Breadcrumb` of its parents (each a `/poi/` link), `DetailLayout stage={false}` (no render for places), then Shops (`/poi/shop/:slug`), Missions (`/missions?q=title`; missions have no page of their own; known placeholders like `{ReputationRank} Rank - ` are tidied, and titles that are raw keys like `{DataHeistTitle_VH}` are left out with a count), Loot, Places inside (`usePOIChildren` by the canonical slug; a 404 means none) and Nearby (siblings, "See every place in X" → `/poi/at/:parent` when cut at 12). An alias address (`/poi/Kareah`) stays as it is: loot is keyed by the alias and the canonical slug has none. When the POI API returns 404 (a cave or outpost off the star map: most of the Locations list), the page shows that place's loot from `/loot/locations/container/:key` instead; "No such location" only when that is empty too. `/poi/shop/:slug` renders `ShopDetail`; `/poi/npc/:code` redirects to `/npc-loadouts?faction=code`
+- `LocationLoot.jsx` — loot pools with per roll / per container odds, or (`items`) a place off the star map's flat list with per container odds; `?q`, `?kind`, `?quality` in the address; a pool shows 60 items and a Show all button
+- `ShopDetail.jsx` — one shop's priced stock (`/loot/locations/shop/:slug`, which matches slug or name); `?q`, `?cat` in the address; items with a loot entry link to `/loot/:uuid/detail`
+- `LocationChildren.jsx` — `/poi/at/:parentSlug`: every place inside a location; `?q`, `?active=1`
+- `ItemRows.jsx` — item rows (thumbnail, linked name, labelled values) shared by the shop page, loot and `ShopStockDialog`
+- `locationFacts.js` — pure rules for these pages (named apart from `LocationDetail.jsx`: on Windows the two names would be the same import); `useAddressFilters.js` — filters kept in the address
 
 ## Cron Jobs (wrangler.toml)
 
