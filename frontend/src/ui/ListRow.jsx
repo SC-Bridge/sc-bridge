@@ -4,11 +4,11 @@ import KeyNumbers from './KeyNumbers'
 import { focusRing } from './focusRing'
 import { firstKeyNumbers } from './showroomNumbers'
 
-// The same facts as a Tile in one row: a small render, name and maker, then
+// The same facts as a Tile in one row: a small render, name, maker and note, then
 // the key numbers (they drop under the name when the row is too narrow to
 // hold both). The whole row is
 // the link.
-export default function ListRow({ to, src, name, maker, numbers = [], className = '' }) {
+export default function ListRow({ to, src, name, maker, note, numbers = [], className = '' }) {
   return (
     <Link
       to={to}
@@ -18,6 +18,7 @@ export default function ListRow({ to, src, name, maker, numbers = [], className 
       <div className="min-w-[12rem] flex-1">
         <h3 className="truncate font-wide text-lg font-semibold">{name}</h3>
         {maker && <p className="truncate text-sm text-ink-muted">{maker}</p>}
+        {note && <p className="truncate text-sm text-ink-muted">{note}</p>}
       </div>
       {numbers.length > 0 && (
         <KeyNumbers items={firstKeyNumbers(numbers, 'ListRow')} className="w-full sm:w-auto sm:flex-nowrap" />

@@ -4,9 +4,9 @@ import KeyNumbers from './KeyNumbers'
 import { focusRing } from './focusRing'
 import { firstKeyNumbers } from './showroomNumbers'
 
-// One object in a gallery: render, name, maker and up to four key numbers.
-// The whole tile is the link.
-export default function Tile({ to, src, name, maker, numbers = [], className = '' }) {
+// One object in a gallery: render, name, maker, an optional note and up to
+// four key numbers. The whole tile is the link.
+export default function Tile({ to, src, name, maker, note, numbers = [], className = '' }) {
   return (
     <Link
       to={to}
@@ -16,6 +16,7 @@ export default function Tile({ to, src, name, maker, numbers = [], className = '
       <div className="space-y-1 px-1">
         <h3 className="font-wide text-lg font-semibold">{name}</h3>
         {maker && <p className="text-sm text-ink-muted">{maker}</p>}
+        {note && <p className="text-sm text-ink-muted">{note}</p>}
       </div>
       {numbers.length > 0 && <KeyNumbers items={firstKeyNumbers(numbers, 'Tile')} className="px-1 pb-1" />}
     </Link>

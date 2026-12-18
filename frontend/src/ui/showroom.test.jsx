@@ -201,9 +201,19 @@ describe('Tile', () => {
     expect(screen.getByRole('link').querySelectorAll('dd')).toHaveLength(4)
     warn.mockRestore()
   })
+
+  it('shows a note under the maker when given one', () => {
+    inRouter(<Tile to="/loot/u1/detail" src={IMG} name="Arrowhead" maker="Klaus & Werner" note="Found in shops" />)
+    expect(within(screen.getByRole('link')).getByText('Found in shops').className).toContain('text-sm')
+  })
 })
 
 describe('ListRow', () => {
+  it('shows a note under the maker when given one', () => {
+    inRouter(<ListRow to="/loot/u1/detail" src={IMG} name="Arrowhead" maker="Klaus & Werner" note="Found in shops" />)
+    expect(within(screen.getByRole('link')).getByText('Found in shops').className).toContain('text-sm')
+  })
+
   it('is one link holding the same facts in a row', () => {
     inRouter(<ListRow to="/ships/carrack" src={IMG} name="Carrack" maker="Anvil Aerospace" numbers={NUMBERS} />)
     const links = screen.getAllByRole('link')

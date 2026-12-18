@@ -82,5 +82,15 @@
   "src/pages/Components/ComponentSheet.jsx",
   "src/pages/Components/CompareBar.jsx",
   "src/pages/Components/CompareTable.jsx",
-  "src/pages/Components/useCompareSelection.js"
+  "src/pages/Components/useCompareSelection.js",
+  "src/ui/Stepper.jsx",
+  "src/pages/LootDB/index.jsx",
+  "src/pages/LootDB/itemFinder.js",
+  "src/pages/LootDB/filterDimensions.js",
+  "src/pages/LootDB/CategoryStrip.jsx",
+  "src/pages/LootDB/ItemEntry.jsx",
+  "src/pages/LootDB/FeaturedItem.jsx",
+  "src/pages/LootDB/YourCollection.jsx",
+  "src/pages/LootDB/CompareBar.jsx",
+  "src/pages/LootDB/CompareTable.jsx"
 ]
