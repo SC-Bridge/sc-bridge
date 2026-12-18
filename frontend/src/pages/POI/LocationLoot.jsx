@@ -11,7 +11,7 @@ import FilterBar from '../../ui/FilterBar'
 import Button from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
 import ItemRows from './ItemRows'
-import useAddressFilters from './useAddressFilters'
+import useAddressFilters from '../../hooks/useAddressFilters'
 import { lootPools, containerLoot } from './locationFacts'
 import { plural } from './locationsList'
 

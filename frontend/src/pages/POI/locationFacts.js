@@ -4,6 +4,7 @@ import { CATEGORY_ORDER, RARITY_ORDER, effectiveCategory, humanizeRawDisplayName
 import { CATEGORY_NAMES } from '../LootDB/itemFinder'
 import { shopTypeLabel, plural, lootLocations, locationPlace } from './locationsList'
 import { friendlyLocation } from '../../lib/lootLocations'
+import { missionKind, tidyMissionTitle } from '../Missions/missionsList'
 
 const capitalise = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 const words = (s) => String(s).replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
@@ -57,51 +58,17 @@ export function shopLinks(envelope) {
   return { rows }
 }
 
-// The placeholders the game fills in at play time that a title can do
-// without: the rank prefix, the cargo grade and the bounty target's name.
-const PLACEHOLDERS = [
-  [/^\{ReputationRank\}\s*Rank\s*-\s*/, ''],
-  [/\{CargoGradeToken\}\s*/g, ''],
-  [/\s*(?::|\bFor)\s*\{TargetName\}/g, ''],
-]
-// "Direct Cargo Haul" → "Direct cargo haul"; "(HRT)" stays.
-const sentence = (s) => s.split(' ').map((w, i) => (i > 0 && /^[A-Z][a-z]+$/.test(w) ? w.toLowerCase() : w)).join(' ')
-
-// A mission's title for people, or null when it has none: a title the game
-// never filled in is its localisation key ("{DataHeistTitle_VH}"), and a
-// placeholder this page doesn't know can't be shown.
-function missionTitle(raw) {
-  const title = raw?.trim()
-  if (!title || /^\{[^}]*\}$/.test(title) || title.startsWith('@')) return null
-  if (!title.includes('{')) return capitalise(title)
-  let tidy = title
-  for (const [find, put] of PLACEHOLDERS) tidy = tidy.replace(find, put)
-  tidy = tidy.replace(/\s+/g, ' ').trim()
-  if (!tidy || tidy.includes('{')) return null
-  return capitalise(sentence(tidy))
-}
-
-// A mission's kind in words. The data mixes plain words, file-name stems
-// ("missiontype.delivery") and run-together ones ("bountyhunter").
-const MISSION_KINDS = { bountyhunter: 'Bounty hunter', servicebeacon: 'Service beacon', ecn: 'ECN' }
-function missionKind(raw) {
-  if (!raw) return null
-  const key = String(raw).toLowerCase().replace(/^missiontype\./, '')
-  if (MISSION_KINDS[key]) return MISSION_KINDS[key]
-  const hauling = key.match(/^hauling_(\w+)$/)
-  if (hauling) return `${capitalise(hauling[1])} hauling`
-  return capitalise(words(key))
-}
-
-// Missions here, each linking to the missions list searched for it. Missions
-// with no readable name are counted, not shown. { rows, unnamed, failed? }
+// Missions here, each linking to the missions list searched for it (by the
+// game's own title; a title with a placeholder is a template, which the list
+// shows only when asked). Missions with no readable name are counted, not
+// shown. { rows, unnamed, failed? }
 export function missionLinks(envelope) {
   if (failed(envelope)) return { rows: [], unnamed: 0, failed: true }
   const rows = []
   const seen = new Set()
   let unnamed = 0
   for (const m of envelope?.data || []) {
-    const label = missionTitle(m.title)
+    const label = tidyMissionTitle(m.title)
     if (!label) {
       unnamed++
       continue
@@ -115,7 +82,7 @@ export function missionLinks(envelope) {
     rows.push({
       key: String(m.id),
       label,
-      to: `/missions?q=${encodeURIComponent(m.title)}`,
+      to: `/missions?q=${encodeURIComponent(m.title)}${m.title.includes('{') ? '&templates=1' : ''}`,
       detail: capitalise(detail) || null,
       value,
     })

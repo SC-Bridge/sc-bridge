@@ -1,4 +1,4 @@
-// Filters kept in the address (UX overhaul plan 30). defaults: { key: value };
+// Filters kept in the address (UX overhaul plans 30 and 31). defaults: { key: value };
 // a filter at its default ('' or 'all') is left out of the address. Typing
 // replaces the history entry; a choice adds one.
 import { useSearchParams } from 'react-router-dom'

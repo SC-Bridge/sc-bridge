@@ -137,5 +137,10 @@
   "src/pages/POI/ShopDetail.jsx",
   "src/pages/POI/ItemRows.jsx",
   "src/pages/POI/locationFacts.js",
-  "src/pages/POI/useAddressFilters.js"
+  "src/hooks/useAddressFilters.js",
+  "src/pages/Missions/index.jsx",
+  "src/pages/Missions/MissionRow.jsx",
+  "src/pages/Missions/MissionFactions.jsx",
+  "src/pages/Missions/MissionReputation.jsx",
+  "src/pages/Missions/missionsList.js"
 ]
