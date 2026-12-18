@@ -22,7 +22,7 @@ export default function Tabs({ label, tabs, value, onChange, className = '' }) {
   const active = tabs[selected]
   return (
     <div className={className}>
-      <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-line" onKeyDown={onKeyDown}>
+      <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line" onKeyDown={onKeyDown}>
         {tabs.map((t, i) => {
           const isSelected = i === selected
           return (

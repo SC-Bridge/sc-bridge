@@ -100,5 +100,11 @@
   "src/pages/LootDB/ReportPriceDialog.jsx",
   "src/pages/LootDB/LootItemRedirect.jsx",
   "src/pages/ArmorSetDetail.jsx",
-  "src/pages/LootDB/setFacts.js"
+  "src/pages/LootDB/setFacts.js",
+  "src/pages/Crafting/Blueprints.jsx",
+  "src/pages/Crafting/BlueprintEntry.jsx",
+  "src/pages/Crafting/BlueprintCompare.jsx",
+  "src/pages/Crafting/BlueprintDetail.jsx",
+  "src/pages/Crafting/CraftingTabs.jsx",
+  "src/pages/Crafting/blueprintFacts.js"
 ]

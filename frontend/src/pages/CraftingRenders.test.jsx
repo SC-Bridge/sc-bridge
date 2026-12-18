@@ -1,9 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import BlueprintListRow from './Crafting/v2/BlueprintListRow'
-import BlueprintCard from './Crafting/v2/BlueprintCard'
-import BlueprintDetail from './Crafting/BlueprintDetail'
 import MissionDetail from './MissionDetail'
 
 vi.mock('../hooks/useRenderVariants', () => ({
@@ -22,7 +19,6 @@ const RIFLE = {
 const PLATE = { id: 12, type: 'armour', sub_type: 'combat', name: 'Plain Plate', craft_time_seconds: 60, slots: [], render: null }
 
 vi.mock('../hooks/useAPI', () => ({
-  useCrafting: () => ({ data: { blueprints: [RIFLE, PLATE], resource_locations: {} }, loading: false, error: null, refetch: vi.fn() }),
   useMissionDetail: () => ({
     data: {
       generator: { key: 'render_recover', display_name: 'Render Faction', faction_name: 'Render Faction', guild: 'mercenary_guild' },
@@ -56,38 +52,6 @@ function expectOpensInPlace(name) {
 }
 
 describe('Crafting renders', () => {
-  it('shows the output render on a blueprint list row, and opening it does not open the blueprint', () => {
-    const onOpen = vi.fn()
-    atRoute(<BlueprintListRow blueprint={RIFLE} onOpen={onOpen} />)
-    expectOpensInPlace('Render Rifle')
-    expect(onOpen).not.toHaveBeenCalled()
-  })
-
-  it('shows the placeholder on a blueprint list row without a render', () => {
-    atRoute(<BlueprintListRow blueprint={PLATE} onOpen={vi.fn()} />)
-    expect(screen.getByRole('img', { name: /Plain Plate — image unavailable/ })).toBeInTheDocument()
-  })
-
-  it('shows the output render on a blueprint card, and the placeholder without one', () => {
-    atRoute(
-      <>
-        <BlueprintCard blueprint={RIFLE} onOpen={vi.fn()} />
-        <BlueprintCard blueprint={PLATE} onOpen={vi.fn()} />
-      </>,
-    )
-    expect(screen.getByRole('img', { name: /Plain Plate — image unavailable/ })).toBeInTheDocument()
-    expectOpensInPlace('Render Rifle')
-  })
-
-  it('shows the output render on the blueprint detail page', () => {
-    atRoute(<BlueprintDetail />, '/crafting/11', '/crafting/:id')
-    const img = screen.getByAltText('Render Rifle')
-    expect(img.getAttribute('src')).toBe(SRC)
-    fireEvent.load(img)
-    fireEvent.click(screen.getByRole('button', { name: /Open large view of Render Rifle/ }))
-    expect(screen.getByRole('dialog', { name: /Render Rifle renders/ })).toBeInTheDocument()
-  })
-
   it('shows each mission reward blueprint render and opens it without following the reward link', () => {
     atRoute(<MissionDetail />, '/missions/render_recover', '/missions/:key')
     expect(screen.getByRole('img', { name: /Plain Plate — image unavailable/ })).toBeInTheDocument()

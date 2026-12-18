@@ -834,8 +834,9 @@ export function useMissionDetail(key) {
 
 // --- User Blueprints (Crafting Tracker) ---
 
-export function useUserBlueprints() {
-  return useAPI('/blueprints')
+// isAuthed false skips the request (a signed-out visitor has no blueprints).
+export function useUserBlueprints(isAuthed = true) {
+  return useAPI('/blueprints', { skip: !isAuthed })
 }
 
 export async function saveUserBlueprint({ blueprintUuid, craftingBlueprintId, nickname, qualityConfig }) {

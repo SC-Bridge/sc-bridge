@@ -12,6 +12,7 @@ import {
 import LoadingState from '../../components/LoadingState'
 import ErrorState from '../../components/ErrorState'
 import PageHeader from '../../components/PageHeader'
+import CraftingTabs from './CraftingTabs'
 import { TYPE_LABELS, TYPE_COLORS, SUBTYPE_LABELS, formatTime } from './craftingUtils'
 
 function prettyNameFromTag(tag) {
@@ -422,12 +423,13 @@ export default function SavedBlueprints() {
     return items
   }, [items, filter])
 
-  if (loading) return <LoadingState fullScreen message="Loading saved blueprints..." />
-  if (error) return <ErrorState message={error} onRetry={refetch} />
+  if (loading) return <CraftingTabs current="saved"><LoadingState message="Loading saved blueprints..." /></CraftingTabs>
+  if (error) return <CraftingTabs current="saved"><ErrorState message={error} onRetry={refetch} /></CraftingTabs>
 
   const totalCrafted = items.reduce((sum, i) => sum + (i.crafted_quantity || 0), 0)
 
   return (
+    <CraftingTabs current="saved">
     <div className="space-y-4">
       <PageHeader
         title="My Blueprints"
@@ -485,6 +487,7 @@ export default function SavedBlueprints() {
         </div>
       )}
     </div>
+    </CraftingTabs>
   )
 }
 
