@@ -184,6 +184,17 @@ describe('Item Finder: featured item', () => {
   })
 })
 
+describe('Item Finder: renders', () => {
+  // Item renders are square and often tall (helmets, glasses): cropping them to
+  // fill a wide stage cut the object off, so the whole render is shown.
+  it('shows each item and the featured item whole, not cropped', () => {
+    page()
+    const featured = screen.getByRole('region', { name: 'Featured item' })
+    expect(within(featured).getByRole('img').className).toContain('object-contain')
+    for (const img of within(list()).getAllByRole('img')) expect(img.className).toContain('object-contain')
+  })
+})
+
 describe('Item Finder: category strip', () => {
   it('filters by category and keeps it in the address', async () => {
     page()

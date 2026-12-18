@@ -37,7 +37,7 @@ export default function ItemEntry({
   return (
     <li className="relative">
       {view === 'tiles'
-        ? <Tile {...facts} className={`h-full ${room}`} />
+        ? <Tile {...facts} fit="contain" className={`h-full ${room}`} />
         : <ListRow {...facts} className={`${room} lg:pb-3 ${wide}`} />}
       <div className={`absolute flex flex-wrap items-center gap-2 ${place}`}>
         {!build && (

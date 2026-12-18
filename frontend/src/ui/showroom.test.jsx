@@ -86,6 +86,13 @@ describe('Stage', () => {
   // A loaded image's own (square) shape would otherwise set the grid row's
   // height: it overflowed the 4:3 stage and the ship sat low, clipped at the
   // bottom. The image is held in a box pinned to the stage's inner edges.
+  it('shows the whole render, uncropped, with fit="contain"', () => {
+    render(<Stage src={IMG} name="Aviator glasses" fit="contain" />)
+    const img = screen.getByRole('img')
+    expect(img.className).toMatch(/(^|\s)object-contain(\s|$)/)
+    expect(img.className).not.toMatch(/object-cover/)
+  })
+
   it('holds the image inside the stage, so a loaded render stays centred', () => {
     const { container } = render(<Stage src={IMG} name="Carrack" />)
     expect(container.firstChild.className).toMatch(/(^|\s)relative(\s|$)/)
@@ -200,6 +207,11 @@ describe('Tile', () => {
     )
     expect(screen.getByRole('link').querySelectorAll('dd')).toHaveLength(4)
     warn.mockRestore()
+  })
+
+  it('passes its fit to the stage', () => {
+    inRouter(<Tile to="/loot/u1/detail" src={IMG} name="Aviator glasses" fit="contain" />)
+    expect(screen.getByRole('img').className).toMatch(/(^|\s)object-contain(\s|$)/)
   })
 
   it('shows a note under the maker when given one', () => {
