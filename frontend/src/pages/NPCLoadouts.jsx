@@ -1,18 +1,12 @@
-import React, { useState, useMemo, useCallback } from 'react'
-import { useSearchParams, Link } from 'react-router-dom'
-import {
-  useNPCLoadouts, useNPCFactionLoadouts,
-  useLootCollection, useLootWishlist,
-  setLootCollectionQuantity, toggleLootWishlist,
-} from '../hooks/useAPI'
-import { useSession } from '../lib/auth-client'
+import React, { useState, useCallback } from 'react'
+import { useSearchParams, useNavigate, Link } from 'react-router-dom'
+import { useNPCLoadouts, useNPCFactionLoadouts } from '../hooks/useAPI'
 import PageHeader from '../components/PageHeader'
 import LoadingState from '../components/LoadingState'
 import ErrorState from '../components/ErrorState'
 import { Users, ChevronDown, ChevronRight, ChevronLeft, ArrowLeft, Shield, Shirt, Crosshair, Wrench, Bug, Swords, FileText } from 'lucide-react'
 import { toWords } from '../lib/lootLocations'
 import { formatLoadoutName } from '../lib/npcNames'
-import DetailPanel from './LootDB/DetailPanel'
 import RenderThumb from '../components/RenderThumb'
 
 // Tags for cosmetic/body items that aren't real gear — filter from display
@@ -380,48 +374,13 @@ function FactionDetail({ factionCode, autoExpandLoadout, onBack, onSelectItem })
 export default function NPCLoadouts() {
   const { data: factions, loading, error, refetch } = useNPCLoadouts()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { data: session } = useSession()
-  const isAuthed = !!session?.user
+  const navigate = useNavigate()
 
   const selectedFaction = searchParams.get('faction') || null
   const autoExpandLoadout = searchParams.get('loadout') || null
 
-  // Detail panel state
-  const [detailUuid, setDetailUuid] = useState(null)
-  const [detailItemId, setDetailItemId] = useState(null)
-
-  // Collection & wishlist (same pattern as LootDB)
-  const { data: collectionIds, refetch: refetchCollection } = useLootCollection(isAuthed)
-  const { data: wishlistItems, refetch: refetchWishlist } = useLootWishlist(isAuthed)
-
-  const collected = useMemo(() => {
-    if (!collectionIds) return new Map()
-    return new Map(collectionIds.map(e => [e.loot_uuid, e.quantity]))
-  }, [collectionIds])
-
-  const wishlistIds = useMemo(
-    () => new Set(wishlistItems?.map(i => i.uuid) ?? []),
-    [wishlistItems]
-  )
-
-  const handleSelectItem = useCallback((uuid, itemId) => {
-    setDetailUuid(uuid)
-    setDetailItemId(itemId ?? null)
-  }, [])
-
-  const handleSetCollectionQty = useCallback(async (uuid, qty) => {
-    try {
-      await setLootCollectionQuantity(uuid, qty)
-      refetchCollection()
-    } catch (err) { console.warn('[NPCLoadouts] Collection update failed:', err.message) }
-  }, [refetchCollection])
-
-  const handleToggleWishlist = useCallback(async (uuid, isWishlisted) => {
-    try {
-      await toggleLootWishlist(uuid, isWishlisted)
-      refetchWishlist()
-    } catch (err) { console.warn('[NPCLoadouts] Wishlist toggle failed:', err.message) }
-  }, [refetchWishlist])
+  // An item opens on its own detail page (UX overhaul plan 22).
+  const handleSelectItem = useCallback((uuid) => navigate(`/loot/${uuid}/detail`), [navigate])
 
   const setSelectedFaction = useCallback((code) => {
     setSearchParams(prev => {
@@ -470,18 +429,6 @@ export default function NPCLoadouts() {
         </div>
       )}
 
-      {detailUuid && (
-        <DetailPanel
-          uuid={detailUuid}
-          manufacturerName={null}
-          collectionQty={collected.get(detailUuid) ?? 0}
-          onSetCollectionQty={handleSetCollectionQty}
-          wishlisted={wishlistIds.has(detailUuid)}
-          onToggleWishlist={handleToggleWishlist}
-          isAuthed={isAuthed}
-          onClose={() => { setDetailUuid(null); setDetailItemId(null) }}
-        />
-      )}
     </>
   )
 }

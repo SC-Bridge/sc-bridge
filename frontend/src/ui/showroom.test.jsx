@@ -296,6 +296,11 @@ describe('DetailLayout', () => {
     expect(onOpen).toHaveBeenCalled()
   })
 
+  it('can show the whole render, for square item renders', () => {
+    render(<DetailLayout src={IMG} name="Helmet" fit="contain" />)
+    expect(screen.getByRole('img', { name: 'Helmet' }).className).toMatch(/(^|\s)object-contain(\s|$)/)
+  })
+
   it('has no stage button without onOpen', () => {
     render(<Detail />)
     expect(screen.queryByRole('button')).toBeNull()

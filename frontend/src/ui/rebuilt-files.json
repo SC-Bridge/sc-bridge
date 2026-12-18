@@ -92,5 +92,11 @@
   "src/pages/LootDB/FeaturedItem.jsx",
   "src/pages/LootDB/YourCollection.jsx",
   "src/pages/LootDB/CompareBar.jsx",
-  "src/pages/LootDB/CompareTable.jsx"
+  "src/pages/LootDB/CompareTable.jsx",
+  "src/ui/LinkList.jsx",
+  "src/ui/TextField.jsx",
+  "src/pages/LootDB/ItemDetail.jsx",
+  "src/pages/LootDB/detailFacts.js",
+  "src/pages/LootDB/ReportPriceDialog.jsx",
+  "src/pages/LootDB/LootItemRedirect.jsx"
 ]

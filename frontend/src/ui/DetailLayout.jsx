@@ -7,8 +7,10 @@ import { focusRing } from './focusRing'
 // stack with the stage first. The stage is capped at 60 % of the screen
 // height so the name and numbers sit above the fold at 1440 x 900.
 // onOpen makes the stage a button (openLabel names it) that opens a larger view.
-export default function DetailLayout({ src, name, maker, numbers = [], onOpen, openLabel, children, className = '' }) {
-  const stage = <Stage src={src} name={name} priority fit="width" className="aspect-[4/3] max-h-[60vh] w-full" />
+// fit="contain" shows the whole render: item renders are square, so filling
+// the width would cut off the top and bottom of a tall one.
+export default function DetailLayout({ src, name, maker, numbers = [], onOpen, openLabel, fit = 'width', children, className = '' }) {
+  const stage = <Stage src={src} name={name} priority fit={fit} className="aspect-[4/3] max-h-[60vh] w-full" />
   return (
     <div className={`grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start ${className}`}>
       {onOpen ? (
