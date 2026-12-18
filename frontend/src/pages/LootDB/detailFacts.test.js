@@ -140,6 +140,24 @@ describe('npcRows', () => {
     expect(rows[0].detail).toBe('Civilian')
     expect(rows[1].to).toBe('/npc-loadouts?faction=pyro_combat')
   })
+
+  it('leaves out a faction the data calls unknown, and a row with nothing to name', () => {
+    const rows = npcRows([
+      { faction: 'unknown', actor: 'Criminal_Gang_Guard_Heavy_06', location_key: 'f3cd8103-9ef1-53b8-bd81-58afe80eca82' },
+      { faction: 'unknown', actor: null, location_key: 'f3cd8103-9ef1-53b8-bd81-58afe80eca82' },
+      { faction: null, actor: null },
+    ])
+    expect(rows).toHaveLength(1)
+    expect(rows[0].label).toBe('Criminal Gang Guard Heavy #06')
+    expect(rows[0].detail).toBeNull()
+    expect(rows[0].to).toBeUndefined()
+  })
+
+  it('reads a raw faction code as the faction, in sentence case, and links it', () => {
+    const rows = npcRows([{ faction: 'criminal_gang', actor: 'SLoadoutAssortment.Criminal_Guard_Stanton_Heavy_01' }])
+    expect(rows[0].detail).toBe('Criminal gang')
+    expect(rows[0].to).toBe('/npc-loadouts?faction=criminal_gang&loadout=SLoadoutAssortment.Criminal_Guard_Stanton_Heavy_01')
+  })
 })
 
 describe('shopRows', () => {

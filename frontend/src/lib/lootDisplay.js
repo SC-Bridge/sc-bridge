@@ -73,15 +73,6 @@ export const RESISTANCE_KEYS = [
   'resist_thermal', 'resist_biochemical', 'resist_stun',
 ]
 
-export const RESISTANCE_LABELS = {
-  resist_physical: 'Physical',
-  resist_energy: 'Energy',
-  resist_distortion: 'Distortion',
-  resist_thermal: 'Thermal',
-  resist_biochemical: 'Biochemical',
-  resist_stun: 'Stun',
-}
-
 /**
  * Humanise raw-pattern item display names.
  *

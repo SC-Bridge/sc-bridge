@@ -77,22 +77,21 @@ React SPA. 41 page components including: `Dashboard`, `FleetTable`, `ShipDB`, `S
 
 All filter/sort/pagination state uses URL query strings (`useSearchParams`) for deep-linking.
 
-`LootDB/` is the first directory-based page decomposition:
-- `index.jsx` — Main component (ambient collection/wishlist, category strip, stat cards, filters)
-- `ItemDetail.jsx` — The one item detail page for every category (at `/loot/:uuid/detail`; `?build=ID` shows a saved build). `/loot/:uuid` and the old `/loot?build=ID` redirect here. NPC loadouts and Fleet Chat link to it; there is no slide-over any more
+`LootDB/` is the Item Finder (rebuilt on the Showroom kit in UX overhaul plans 21–23):
+- `index.jsx` — Item Finder list: category strip, filters, tiles/rows, compare, saved builds; old `/loot?build=ID` redirects to the build's detail page
+- `itemFinder.js` — Pure list rules: address params, matching, order, tile numbers, category names
+- `filterDimensions.js` — Sub-type filters each category offers
+- `CategoryStrip.jsx` — Category pills with counts
+- `ItemEntry.jsx` — One item as a tile or row, linking to its detail page
+- `FeaturedItem.jsx` — Today's item panel
+- `YourCollection.jsx` — Signed-in collection summary and wishlist shopping list
+- `CompareBar.jsx`, `CompareTable.jsx` — Items chosen to compare, side by side
+- `ItemDetail.jsx` — The one item detail page for every category (at `/loot/:uuid/detail`; `?build=ID` shows a saved build). `/loot/:uuid` redirects here. NPC loadouts and Fleet Chat link to it; there is no slide-over any more
 - `detailFacts.js` — Pure helpers for the detail page: key numbers (armour = six resistances), stat groups, and place/shop/NPC/mission/blueprint rows
 - `ReportPriceDialog.jsx` — Report a player price (kit Dialog, sheet on phones)
 - `LootItemRedirect.jsx` — `/loot/:uuid` → `/loot/:uuid/detail`
-- `CategoryStrip.jsx` — Horizontal icon+label category pills with counts
-- `CategoryStatConfig.js` — Per-category stat display configurations
-- `ItemCard.jsx` — Category-aware cards with stats, manufacturer, collected overlay
-- `ItemCardStats.jsx` — Category-specific stat zone renderer (DPS, resistance bars, size/grade)
-- `CompareDrawer.jsx` — Bottom-anchored compare drawer (max 3 same-category items)
-- `CompareTable.jsx` — Side-by-side stat comparison with winner highlighting
-- `InlineExpand.jsx` — Lightweight inline detail for simple items
-- `LocationSection.jsx` — Location grouping (containers, NPCs, shops)
-- `lootHelpers.js` — `extractSetName`, `resolveLocationEntry`, `buildShoppingList`, pagination constants
-- `WishlistRow.jsx`, `CollectionStepper.jsx`, `SourceIcons.jsx` — Extracted sub-components
+- `setFacts.js` — Pure helpers for the armour set page (`pages/ArmorSetDetail.jsx`, `/loot/sets/:setSlug`): pieces head to toe, per-piece resistances, where-to-find merged across pieces
+- `lootHelpers.js` — `extractSetName`, `buildShoppingList`, build multipliers, staleness
 
 ## Cron Jobs (wrangler.toml)
 
