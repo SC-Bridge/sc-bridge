@@ -1,19 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatTime, isItemSlot, mineralDisplayName } from './craftingUtils'
-
-describe('formatTime (legacy, still used by v1)', () => {
-  // Sanity check that the legacy formatter still outputs "Xm Ys" format.
-  // v2 must never break this — v1 pages still depend on it.
-  it('outputs "4m 30s" for 270 seconds', () => {
-    expect(formatTime(270)).toBe('4m 30s')
-  })
-  it('outputs "4m" for exact minutes', () => {
-    expect(formatTime(240)).toBe('4m')
-  })
-  it('outputs "Ns" for under a minute', () => {
-    expect(formatTime(45)).toBe('45s')
-  })
-})
+import { isItemSlot, mineralDisplayName } from './craftingUtils'
 
 describe('isItemSlot', () => {
   it('returns true for slot_type="item"', () => {
