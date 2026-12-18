@@ -1,5 +1,5 @@
 // frontend/src/pages/FpsLoadout/ItemBench.jsx
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import QualitySlider from '../Crafting/QualitySlider'
 import StatsGrid from './StatsGrid'
@@ -9,33 +9,41 @@ import { isCompatible, weaponAttachmentSlots, SLOT_LABEL } from './attachmentCom
 import { isValidTarget } from './dnd'
 import { resolveWeaponIcon } from './weaponIcon'
 import RenderThumb from '../../components/RenderThumb'
+import Button from '../../ui/Button'
+import { focusRing } from '../../ui/focusRing'
 
-// A bench attachment slot as a dnd-kit drop target. Highlights when it's a
-// valid target for the in-flight drag, and stronger when hovered.
+// A bench attachment slot as a dnd-kit drop target. Marked when it is a
+// valid target for the drag in flight, and filled when hovered.
 function BenchDropZone({ slot, blueprint, activeDrag, equippedAtt, onToggle }) {
   const { setNodeRef, isOver } = useDroppable({
     id: `bench-${slot}`,
     data: { kind: 'bench-slot', slot },
   })
   const valid = isValidTarget(activeDrag, { kind: 'bench-slot', slot }, { benchWeapon: blueprint })
-  const border = isOver && valid ? 'border-sc-accent bg-white/10 text-sc-accent'
-    : valid ? 'border-sc-accent/60 bg-white/5 text-gray-300'
-    : 'border-white/15 text-gray-400'
+  const border = isOver && valid ? 'border-2 border-accent bg-surface-raised'
+    : valid ? 'border-2 border-dashed border-accent'
+    : 'border border-dashed border-line'
+  const label = SLOT_LABEL[slot] || slot
   return (
-    <div ref={setNodeRef} data-testid={`dropzone-${slot}`}
-      className={`min-w-[7rem] px-2.5 py-2 text-xs rounded border border-dashed ${border}`}>
-      <div className="uppercase tracking-wide text-[9px] text-gray-600">{SLOT_LABEL[slot] || slot}</div>
-      {equippedAtt
-        ? <button type="button" onClick={() => onToggle(equippedAtt)} className="text-sc-accent">{equippedAtt.name} ✕</button>
-        : <span className="text-gray-600">drop here</span>}
+    <div ref={setNodeRef} data-testid={`dropzone-${slot}`} data-drop={valid ? 'valid' : undefined}
+      className={`min-w-36 flex-1 rounded-lg px-3 py-2 ${border}`}>
+      <div className="text-sm text-ink-muted">{label}</div>
+      {equippedAtt ? (
+        <span className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-ink">{equippedAtt.name}</span>
+          <Button variant="quiet" onClick={() => onToggle(equippedAtt)} aria-label={`Remove from ${label}`}>Remove</Button>
+        </span>
+      ) : (
+        <span className="text-sm text-ink-muted">Empty. Drag an attachment here.</span>
+      )}
     </div>
   )
 }
 
-// The bench header doubles as a drag handle for the WHOLE current combo
-// (weapon + slider qualities + equipped attachments): drag it onto a paperdoll
-// weapon slot to save the custom build into that slot. The container resolves
-// the live config on drop, so no payload is carried here beyond the kind.
+// The bench header doubles as a drag handle for the whole current build
+// (item, material qualities and attachments): drop it on a loadout slot to
+// save it there. "Set to loadout" does the same without dragging. The
+// container works out the live config on drop.
 function BenchComboHandle({ url, displayName, blueprint }) {
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({
     id: 'bench-combo',
@@ -47,18 +55,23 @@ function BenchComboHandle({ url, displayName, blueprint }) {
       {...listeners}
       {...attributes}
       data-testid="bench-combo-handle"
-      className="flex items-center gap-3 cursor-grab touch-none rounded"
-      style={{ opacity: isDragging ? 0.35 : 1 }}
+      className={`flex cursor-grab touch-none flex-wrap items-center gap-3 rounded-lg ${isDragging ? 'opacity-40' : ''} ${focusRing}`}
       title="Drag onto a loadout slot to save this build there"
     >
       {blueprint?.render
-        ? <RenderThumb render={blueprint.render} kind={blueprint.render_variants_kind} itemKey={blueprint.render_item_key}
-            variant={blueprint.render_variant ?? ''} title={displayName} aspectRatio="thumbnail" />
+        ? (
+          <span className="block w-24 shrink-0">
+            <RenderThumb render={blueprint.render} kind={blueprint.render_variants_kind} itemKey={blueprint.render_item_key}
+              variant={blueprint.render_variant ?? ''} title={displayName} aspectRatio="thumbnail" />
+          </span>
+        )
         : url
-        ? <img src={url} alt={displayName} className="w-16 h-10 object-contain" />
-        : <span className="w-16 h-10 flex items-center justify-center text-[9px] uppercase tracking-wide text-gray-600 border border-dashed border-white/10 rounded">no icon</span>}
-      <h3 className="text-lg font-semibold text-white">{displayName}</h3>
-      <span className="ml-auto text-[9px] uppercase tracking-wide text-gray-600 select-none">⠿ drag to loadout</span>
+          ? <img src={url} alt={displayName} className="h-12 w-24 object-contain" />
+          : null}
+      <span className="min-w-0 flex-1">
+        <h3 className="break-words text-lg font-semibold text-ink">{displayName}</h3>
+        <span className="block select-none text-sm text-ink-muted">Drag onto a slot to save it there</span>
+      </span>
     </div>
   )
 }
@@ -124,7 +137,7 @@ export default function ItemBench({ kind = 'weapon', blueprint, attachments = []
   }, [adapter, blueprint, qualities, equippedList])
 
   if (!blueprint) {
-    return <div className="text-center py-12 text-gray-500 text-sm">Select {kind === 'armour' ? 'an armour piece' : 'a weapon'} to begin.</div>
+    return <p className="py-8 text-center text-base text-ink-muted">Select {kind === 'armour' ? 'an armour piece' : 'a weapon'} to begin.</p>
   }
 
   const toggle = (att) => setEquipped((prev) => {
@@ -137,25 +150,29 @@ export default function ItemBench({ kind = 'weapon', blueprint, attachments = []
   const diverged = baseline.current && !sameQualities(qualities, baseline.current.qualities)
 
   // The item's render comes first (weapons and armour); without one, the
-  // weapon's loadout icon (base_stats.loadout_icon), else placeholder text.
+  // weapon's loadout icon (base_stats.loadout_icon), else just the name.
   const { url } = kind === 'weapon' ? resolveWeaponIcon({ ...blueprint, icon_url: blueprint.base_stats?.loadout_icon }) : { url: null }
   // blueprint.name from useCrafting is the raw internal name (e.g. "Behr Lmg Ballistic 01");
   // the friendly, player-facing name lives at base_stats.item_name (e.g. "FS-9 LMG").
   const displayName = blueprint.base_stats?.item_name || blueprint.name
+
+  // The attachment slots this weapon exposes (optic/barrel/underbarrel), from
+  // its ports, falling back to the available attachments' slots.
+  const slotNames = adapter.hasAttachments ? weaponAttachmentSlots(blueprint, attachments) : []
 
   return (
     <div className="space-y-5">
       <BenchComboHandle url={url} displayName={displayName} blueprint={blueprint} />
 
       {diverged && (
-        <div className="text-xs rounded border border-amber-500/30 bg-amber-500/10 text-amber-300 px-3 py-2">
-          Preview only — these stats no longer match your saved weapon &ldquo;{baseline.current.name}&rdquo;.
-        </div>
+        <p className="rounded-lg border border-line bg-surface-raised px-3 py-2 text-sm text-ink">
+          Preview only. These stats no longer match your saved {kind === 'armour' ? 'armour' : 'weapon'} &ldquo;{baseline.current.name}&rdquo;.
+        </p>
       )}
 
       <div>
-        <h4 className="text-xs uppercase tracking-wider text-gray-500 mb-2">Crafting Materials</h4>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <h4 className="mb-2 text-base font-semibold text-ink">Crafting materials</h4>
+        <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
           {slots.map((slot, i) => (
             <QualitySlider key={i} slot={slot} value={qualities[i] ?? 500}
               onChange={(v) => setQualities((q) => ({ ...q, [i]: v }))} />
@@ -163,25 +180,22 @@ export default function ItemBench({ kind = 'weapon', blueprint, attachments = []
         </div>
       </div>
 
-      {adapter.hasAttachments && (() => {
-        // The attachment slots THIS weapon exposes (optic/barrel/underbarrel), from
-        // its ports — not the union of every attachment's slot. Falls back to the
-        // available attachments' slots when the weapon carries no port data.
-        const slotNames = weaponAttachmentSlots(blueprint, attachments)
-        return slotNames.length > 0 && (
-          <div>
-            <h4 className="text-xs uppercase tracking-wider text-gray-500 mb-2">Slots</h4>
-            <div className="flex flex-wrap gap-2">
-              {slotNames.map((slot) => (
-                <BenchDropZone key={slot} slot={slot} blueprint={blueprint} activeDrag={activeDrag}
-                  equippedAtt={attachments.find((a) => a.uuid === equipped[slot])} onToggle={toggle} />
-              ))}
-            </div>
+      {slotNames.length > 0 && (
+        <div>
+          <h4 className="mb-2 text-base font-semibold text-ink">Attachment slots</h4>
+          <div className="flex flex-wrap gap-2">
+            {slotNames.map((slot) => (
+              <BenchDropZone key={slot} slot={slot} blueprint={blueprint} activeDrag={activeDrag}
+                equippedAtt={attachments.find((a) => a.uuid === equipped[slot])} onToggle={toggle} />
+            ))}
           </div>
-        )
-      })()}
+        </div>
+      )}
 
-      {kind === 'armour' ? <ArmourStatsGrid baseStats={blueprint.base_stats} stats={stats} /> : <StatsGrid baseStats={blueprint.base_stats} stats={stats} />}
+      <div>
+        <h4 className="mb-2 text-base font-semibold text-ink">Stats</h4>
+        {kind === 'armour' ? <ArmourStatsGrid baseStats={blueprint.base_stats} stats={stats} /> : <StatsGrid baseStats={blueprint.base_stats} stats={stats} />}
+      </div>
     </div>
   )
 }

@@ -4,8 +4,8 @@
 // item bench, the catalog (ItemSource) and the summary (LoadoutStats)
 // together against the /fps-loadouts + weapon-bench APIs. Absorbs the old
 // WeaponBenchContainer's weapon/attachment resolution and saved-build flow,
-// generalized (#200 slice 2) to also drive armour pieces through ItemBench.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+// generalized (issue 200, slice 2) to also drive armour pieces through ItemBench.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DndContext, DragOverlay, PointerSensor, useSensor, useSensors, useDroppable,
   pointerWithin, rectIntersection,
@@ -17,7 +17,7 @@ import {
   useLootCollection, useLootWishlist,
 } from '../../hooks/useAPI'
 import { useSession } from '../../lib/auth-client'
-import MyLoadout from './MyLoadout'
+import MyLoadout, { labelForSlotKey } from './MyLoadout'
 import ItemBench from './ItemBench'
 import SavedBuilds from './SavedBuilds'
 import ItemSource from './ItemSource'
@@ -26,7 +26,11 @@ import { combinedMultipliers, computeBenchStats } from './weaponBenchStats'
 import { getBenchAdapter } from './benchAdapters'
 import { attachmentSlot } from './attachmentCompat'
 import { isValidTarget, resolveDrop, resolveDropFromCollisions, mergeAttachmentIntoConfig } from './dnd'
-import { portCapacity, labelForSlotKey } from './portCapacity'
+import { portCapacity } from './portCapacity'
+import Button from '../../ui/Button'
+import Select from '../../ui/Select'
+import LoadingState from '../../ui/LoadingState'
+import ErrorState from '../../ui/ErrorState'
 
 // Forgiving collision: prefer the droppable directly under the pointer, but
 // fall back to any droppable the dragged rect overlaps — so a near-miss on a
@@ -37,95 +41,74 @@ function forgivingCollision(args) {
 }
 
 // Palette lifted from the FPS loadout visual system (see MyLoadout.jsx / mock v5).
-const CYAN = '#00e8ff'
-const CYAN_DIM = '#5fbecb'
-const ICE_DIM = 'rgba(192,246,254,0.45)'
-const LINE = 'rgba(120,200,220,0.14)'
-const LINE2 = 'rgba(120,200,220,0.30)'
-const PANEL = '#0b1218'
-const OWN = '#36e08a'
-const WANT = '#f3b03a'
-
 const WEAPON_SLOTS = new Set(['primary', 'secondary', 'sidearm'])
 const ARMOUR_SLOTS = new Set(['helmet', 'core', 'arms', 'legs', 'backpack', 'undersuit'])
 const ARMOUR_STAT_SLOT_KEYS = ['helmet', 'core', 'arms', 'legs', 'undersuit']
-const WEAPON_SLOT_LABEL = { primary: 'Primary', secondary: 'Secondary', sidearm: 'Sidearm' }
 const STAT_SLOT_KEYS = ['primary', 'secondary', 'sidearm']
 
 // Shown when the signed-in user has no saved loadout yet — a transient,
 // in-memory stand-in so the paperdoll/bench/source still render sensibly.
-const EMPTY_LOADOUT = { id: null, name: 'Unsaved Loadout', slots: [] }
+const EMPTY_LOADOUT = { id: null, name: 'Unsaved loadout', slots: [] }
 
-function ColHeader({ children }) {
+// The loadout bar: which loadout is open, and making a new one or a copy.
+function LoadoutBar({ loadouts, currentLoadoutId, onSelect, onNew, onDuplicate, duplicating, newLoadoutError }) {
   return (
-    <div
-      className="flex items-center gap-2 uppercase"
-      style={{ padding: '9px 12px', borderBottom: `1px solid ${LINE}`, letterSpacing: '2.4px', fontSize: 11, color: CYAN_DIM }}
-    >
-      {children}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
+        {loadouts.length > 0 ? (
+          <Select
+            label="Loadout"
+            value={currentLoadoutId == null ? '' : String(currentLoadoutId)}
+            onChange={(v) => onSelect(Number(v))}
+            options={loadouts.map((l) => ({ value: String(l.id), label: l.name }))}
+            className="w-full sm:w-72"
+          />
+        ) : (
+          <p className="min-w-0 flex-1 text-base text-ink-muted">
+            You have no saved loadout yet. Setting an item into a slot creates one.
+          </p>
+        )}
+        <Button variant="secondary" data-testid="duplicate-loadout" onClick={onDuplicate}
+          disabled={!currentLoadoutId || duplicating}>
+          Duplicate
+        </Button>
+        <Button variant="secondary" data-testid="new-loadout" onClick={onNew}>New loadout</Button>
+      </div>
+      {newLoadoutError && (
+        <p role="alert" data-testid="new-loadout-error" className="text-sm text-ink">{newLoadoutError}</p>
+      )}
     </div>
   )
 }
 
-function TopBar({ loadouts, currentLoadoutId, onSelect, onNew, onDuplicate, duplicating, newLoadoutError }) {
+// Save feedback: a status line for a save that landed, an alert with a
+// Dismiss button for one that did not.
+function SaveMessage({ flash, onDismiss }) {
+  if (!flash) return null
+  if (flash.type === 'ok') {
+    return (
+      <p role="status" data-testid="save-flash" className="rounded-lg border border-line bg-surface-card px-4 py-3 text-base text-ink">
+        {flash.msg}
+      </p>
+    )
+  }
   return (
-    <div className="flex items-center gap-3 flex-wrap" style={{ padding: '4px 8px 12px', borderBottom: `1px solid ${LINE}` }}>
-      <div className="font-bold uppercase" style={{ letterSpacing: 3, color: '#fff', fontSize: 14 }}>
-        FPS Loadout <small style={{ color: CYAN }}>// SC BRIDGE</small>
-      </div>
-      {loadouts.map((l) => {
-        const active = l.id === currentLoadoutId
-        return (
-          <button
-            key={l.id}
-            type="button"
-            data-testid={`loadout-tab-${l.id}`}
-            aria-pressed={active}
-            onClick={() => onSelect(l.id)}
-            className="rounded"
-            style={{
-              border: `1px solid ${active ? CYAN : LINE2}`,
-              background: active ? 'rgba(0,232,255,0.12)' : 'rgba(0,232,255,0.05)',
-              color: active ? CYAN : '#c0f6fe',
-              padding: '5px 11px',
-              fontSize: 12,
-            }}
-          >
-            {l.name}
-          </button>
-        )
-      })}
-      <button
-        type="button"
-        data-testid="duplicate-loadout"
-        onClick={onDuplicate}
-        disabled={!currentLoadoutId || duplicating}
-        className="rounded disabled:opacity-40"
-        title="Duplicate the active loadout"
-        style={{ border: `1px solid ${LINE2}`, color: ICE_DIM, padding: '5px 11px', fontSize: 12 }}
-      >
-        &#10697; Duplicate
-      </button>
-      <button
-        type="button"
-        data-testid="new-loadout"
-        onClick={onNew}
-        className="rounded"
-        style={{ border: `1px solid ${LINE2}`, color: ICE_DIM, padding: '5px 11px', fontSize: 12 }}
-      >
-        + New
-      </button>
-      {newLoadoutError && (
-        <span data-testid="new-loadout-error" style={{ color: WANT, fontSize: 11 }}>
-          {newLoadoutError}
-        </span>
-      )}
-      <div className="flex-1" />
-      <div className="flex items-center gap-4" style={{ fontSize: 11, color: ICE_DIM }}>
-        <span><b style={{ color: OWN, fontSize: 13 }}>&#10003;</b> Owned</span>
-        <span><b style={{ color: WANT, fontSize: 13 }}>&#9671;</b> Aspirational</span>
-      </div>
+    <div role="alert" data-testid="save-flash" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ink bg-surface-card px-4 py-3">
+      <p className="text-base text-ink">{flash.msg}</p>
+      <Button variant="quiet" onClick={onDismiss}>Dismiss</Button>
     </div>
+  )
+}
+
+function Panel({ id, title, note, children, className = '', panelRef, ...rest }) {
+  return (
+    <section ref={panelRef} aria-labelledby={id} className={`min-w-0 space-y-4 rounded-xl border border-line bg-surface-card p-4 ${className}`} {...rest}>
+      <div>
+        <h2 id={id} className="text-lg font-semibold text-ink">{title}</h2>
+        {note && <p className="text-sm text-ink-muted">{note}</p>}
+      </div>
+      {children}
+    </section>
   )
 }
 
@@ -421,7 +404,7 @@ export default function LoadoutContainer() {
       await loadoutsQ.refetch()
       setCurrentLoadoutId(created.id)
     } catch (err) {
-      setNewLoadoutError(err?.message || 'Could not create loadout.')
+      setNewLoadoutError("The new loadout wasn't created. Try again.")
     }
   }
 
@@ -433,7 +416,7 @@ export default function LoadoutContainer() {
       await loadoutsQ.refetch()
       setCurrentLoadoutId(result.id)
     } catch (err) {
-      flash('err', `Duplicate failed: ${err?.message || 'unknown error'}`)
+      flash('err', "The loadout wasn't duplicated. Try again.")
     } finally {
       setDuplicating(false)
     }
@@ -453,10 +436,10 @@ export default function LoadoutContainer() {
       }
       await putLoadoutSlot(loadoutId, slotKey, payload)
       await loadoutsQ.refetch()
-      flash('ok', `Saved ${payload.itemName || 'item'} → ${slotKey}`)
+      flash('ok', `Saved ${payload.itemName || 'the item'} to ${labelForSlotKey(slotKey)}.`)
       return true
     } catch (err) {
-      flash('err', `Save failed: ${err?.message || 'unknown error'}`)
+      flash('err', "The loadout didn't save. Try again.")
       return false
     } finally {
       setSaving(false)
@@ -684,7 +667,7 @@ export default function LoadoutContainer() {
     return { pieces, backpack: backpackBp ? { name: backpackBp.base_stats?.item_name || backpackBp.name, capacity: backpackBp.base_stats?.storage_capacity ?? null } : null }
   }, [currentLoadout, armours])
 
-  const slotLabel = WEAPON_SLOT_LABEL[selectedSlot] || labelForSlotKey(selectedSlot)
+  const slotLabel = labelForSlotKey(selectedSlot)
   const blueprintOwned = Boolean(blueprint && ownership.owned.has(blueprint.uuid))
 
   // Ghost label for the DragOverlay — the name of whatever is being dragged.
@@ -698,121 +681,88 @@ export default function LoadoutContainer() {
       ? `${blueprint.base_stats?.item_name || blueprint.name} (custom build)`
     : null
 
+  const pageLoading = (!loadoutsQ.data && loadoutsQ.loading) || (!craftingQ.data && craftingQ.loading)
+  const pageError = (!loadoutsQ.data && loadoutsQ.error) || (!craftingQ.data && craftingQ.error)
+  if (pageError) {
+    return (
+      <ErrorState
+        title="The loadout page didn't load"
+        description="Your loadouts or the item list could not be fetched."
+        onRetry={() => { loadoutsQ.refetch?.(); craftingQ.refetch?.() }}
+      />
+    )
+  }
+  if (pageLoading) return <LoadingState shape="grid" label="Loading your loadouts" />
+
   return (
     <DndContext sensors={sensors} collisionDetection={forgivingCollision}
       onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
-    <div className="flex flex-col h-full overflow-hidden" style={{ padding: '4px 10px 14px' }}>
-      <TopBar loadouts={loadouts} currentLoadoutId={currentLoadoutId} onSelect={setCurrentLoadoutId}
-        onNew={handleNewLoadout} onDuplicate={handleDuplicate} duplicating={duplicating} newLoadoutError={newLoadoutError} />
-      {saveFlash && (
-        <div
-          data-testid="save-flash"
-          className="rounded"
-          style={{
-            position: 'absolute', top: 10, right: 16, zIndex: 30, padding: '6px 14px', fontSize: 12,
-            border: `1px solid ${saveFlash.type === 'ok' ? OWN : '#e0564f'}`,
-            color: saveFlash.type === 'ok' ? OWN : '#ff8a80',
-            background: 'rgba(7,16,22,0.95)',
-          }}
-        >
-          {saveFlash.type === 'ok' ? '✓ ' : '⚠ '}{saveFlash.msg}
-        </div>
-      )}
+      <div className="space-y-6">
+        <LoadoutBar loadouts={loadouts} currentLoadoutId={currentLoadoutId} onSelect={setCurrentLoadoutId}
+          onNew={handleNewLoadout} onDuplicate={handleDuplicate} duplicating={duplicating} newLoadoutError={newLoadoutError} />
+        <SaveMessage flash={saveFlash} onDismiss={() => setSaveFlash(null)} />
 
-      <div className="grid gap-3 mt-3 flex-1 min-h-0" style={{ gridTemplateColumns: '360px 1fr 320px' }}>
-        <div className="rounded flex flex-col min-h-0" style={{ border: `1px solid ${LINE}`, background: PANEL }}>
-          <ColHeader><b style={{ color: '#fff' }}>My Loadout</b> &mdash; {currentLoadout.name}</ColHeader>
-          <div className="flex-1 overflow-y-auto min-h-0" style={{ padding: '11px 12px' }}>
+        <div className="grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]">
+          <Panel id="fps-kit" title="Your kit" note={currentLoadout.name}>
             <MyLoadout loadout={currentLoadout} selectedSlot={selectedSlot} onSelectSlot={setSelectedSlot}
               activeDrag={activeDrag} dropCtx={dropCtx} capacity={capacity} />
-          </div>
-        </div>
+          </Panel>
 
-        <div
-          ref={benchDrop.setNodeRef}
-          data-testid="bench-droppable"
-          className="rounded flex flex-col min-h-0"
-          style={{
-            border: `1px solid ${benchIsValidTarget ? (benchDrop.isOver ? CYAN : 'rgba(0,232,255,0.45)') : LINE}`,
-            boxShadow: benchIsValidTarget && benchDrop.isOver ? '0 0 0 1px rgba(0,232,255,0.35), 0 0 18px rgba(0,232,255,0.2)' : 'none',
-            background: PANEL,
-          }}
-        >
-          <ColHeader>
-            <b style={{ color: '#fff' }}>Craft Bench</b> &mdash; {slotLabel} slot
-            <span className="flex-1" />
-            {benchIsValidTarget && <span style={{ color: CYAN, fontSize: 10 }}>drop to load</span>}
-            {blueprintOwned && <span style={{ color: OWN, fontSize: 11 }}>&#10003; OWNED</span>}
-          </ColHeader>
-          <div className="flex-1 overflow-y-auto min-h-0" style={{ padding: '11px 12px' }}>
+          <Panel
+            id="fps-bench"
+            title="Craft bench"
+            note={`${slotLabel} slot`}
+            panelRef={benchDrop.setNodeRef}
+            data-testid="bench-droppable"
+            data-drop={benchIsValidTarget ? 'valid' : undefined}
+            className={benchIsValidTarget ? (benchDrop.isOver ? '!border-2 !border-accent bg-surface-raised' : '!border-2 border-dashed !border-accent') : ''}
+          >
+            {benchIsValidTarget && <p className="text-sm font-semibold text-accent">Drop here to load it on the bench</p>}
+            {blueprintOwned && <p className="text-sm text-accent">You own this item</p>}
             {!(isWeaponSlot || isArmourSlot) ? (
-              <div className="text-center py-12 text-sm italic" style={{ color: ICE_DIM }} data-testid="slot-placeholder">
-                {slotLabel} &mdash; equip-only, no bench tuning
-              </div>
+              <p className="py-8 text-center text-base text-ink-muted" data-testid="slot-placeholder">
+                {slotLabel} is equipped as it is. There is nothing to tune on the bench.
+              </p>
             ) : blueprint ? (
               <>
                 <ItemBench kind={benchKind} blueprint={blueprint} attachments={attachments}
                   initialConfig={initialConfig} onConfigChange={onConfigChange}
                   equipRequest={equipRequest} activeDrag={activeDrag} />
-                <button
-                  type="button"
-                  data-testid="set-to-loadout"
-                  onClick={handleSetToLoadout}
-                  disabled={saving}
-                  className="w-full uppercase rounded disabled:opacity-50"
-                  style={{ marginTop: 12, padding: 11, border: `1px solid ${CYAN}`, background: 'rgba(0,232,255,0.12)', color: CYAN, fontSize: 12, letterSpacing: 2, fontWeight: 600 }}
-                >
-                  &#10230; Set to loadout ({slotLabel})
-                </button>
-                <div className="mt-3">
-                  <SavedBuilds items={buildsForBench} canSave={!!blueprint}
-                    onSave={handleSaveBuild} onDelete={handleDeleteBuild} onLoad={handleLoadBuild} />
-                </div>
+                <Button data-testid="set-to-loadout" onClick={handleSetToLoadout} disabled={saving} className="w-full">
+                  Set to loadout, {slotLabel}
+                </Button>
+                <SavedBuilds items={buildsForBench} canSave={!!blueprint}
+                  onSave={handleSaveBuild} onDelete={handleDeleteBuild} onLoad={handleLoadBuild} />
               </>
             ) : (
-              <div className="text-center py-12 text-sm" style={{ color: ICE_DIM }}>
+              <p className="py-8 text-center text-base text-ink-muted">
                 {benchKind === 'armour' ? 'Select an armour piece from Item Source.' : 'No craftable weapons available.'}
-              </div>
+              </p>
             )}
-          </div>
-        </div>
+          </Panel>
 
-        <div className="rounded flex flex-col min-h-0" style={{ border: `1px solid ${LINE}`, background: PANEL }}>
-          <ColHeader>
-            <b style={{ color: '#fff' }}>Item Source</b>
-            <span className="flex-1" />
-            <span style={{ color: ICE_DIM, fontSize: 10 }}>for {slotLabel}</span>
-          </ColHeader>
-          <div className="flex-1 overflow-y-auto min-h-0" style={{ padding: '11px 12px' }}>
+          <Panel id="fps-source" title="Item source" note={`Items for ${slotLabel}`} className="lg:col-span-2 lg:max-h-[48rem] lg:overflow-y-auto xl:col-span-1">
             <ItemSource slotKey={selectedSlot} weapon={blueprint} weapons={weapons} attachments={attachments}
               builds={buildsForSource} utility={nonKnifeUtility} knives={knives} magazines={magazines}
               armours={armours} armourBuilds={armourBuildsForSource}
               ownership={ownership} onPick={handlePick} />
-          </div>
+          </Panel>
         </div>
-      </div>
 
-      <div className="flex-shrink-0 mt-3">
-        <LoadoutStats weaponStats={weaponStats} armourStats={armourStats} />
+        <section aria-labelledby="fps-totals" className="space-y-4">
+          <h2 id="fps-totals" className="text-lg font-semibold text-ink">Totals</h2>
+          <LoadoutStats weaponStats={weaponStats} armourStats={armourStats} />
+        </section>
       </div>
-    </div>
-    {/* width/height max-content: the overlay wrapper otherwise inherits the
-        measured size of the dragged element (the bench header spans its whole
-        column → a screen-wide ghost). */}
-    <DragOverlay dropAnimation={null} style={{ width: 'max-content', height: 'max-content' }}>
-      {dragLabel ? (
-        <div
-          className="rounded pointer-events-none flex items-center gap-2"
-          style={{
-            padding: '6px 12px', fontSize: 12, color: CYAN, background: 'rgba(7,16,22,0.92)',
-            border: `1px solid ${CYAN}`, boxShadow: '0 4px 18px rgba(0,0,0,0.5), 0 0 12px rgba(0,232,255,0.25)',
-            maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          }}
-        >
-          {dragLabel}
-        </div>
-      ) : null}
-    </DragOverlay>
+      {/* width/height max-content: the overlay wrapper otherwise takes the
+          measured size of the dragged element (a screen-wide ghost). */}
+      <DragOverlay dropAnimation={null} style={{ width: 'max-content', height: 'max-content' }}>
+        {dragLabel ? (
+          <div className="pointer-events-none max-w-72 truncate rounded-lg border-2 border-accent bg-surface-raised px-3 py-2 text-sm font-semibold text-ink">
+            {dragLabel}
+          </div>
+        ) : null}
+      </DragOverlay>
     </DndContext>
   )
 }

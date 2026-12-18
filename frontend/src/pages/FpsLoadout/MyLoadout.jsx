@@ -1,24 +1,16 @@
-import React from 'react'
 import ItemImage from '../../components/ItemImage'
+import MaskIcon from '../../ui/MaskIcon'
+import { focusRing } from '../../ui/focusRing'
 import { useDroppable } from '@dnd-kit/core'
 import { isValidTarget } from './dnd'
 import { SLOT_FAMILY, labelForSlotKey as sharedLabelForSlotKey } from './portCapacity'
 
-const ICON = (name) => `/inventory-assets/${name}`
+// The player's kit: one tile per slot, grouped Weapons, Armour, then the
+// utility groups the equipped armour opens up. Each tile says what is in the
+// slot and whether the player owns it, in words; clicking it puts the slot on
+// the craft bench, and items dragged from Item Source drop onto it.
 
-// Palette lifted from the FPS loadout visual system (see index.jsx / mock v5).
-const CYAN = '#00e8ff'
-const CYAN_DIM = '#5fbecb'
-const ICE_DIM = 'rgba(192,246,254,0.45)'
-const OWN = '#36e08a'
-const WANT = '#f3b03a'
-const LINE = 'rgba(120,200,220,0.14)'
-const LINE2 = 'rgba(120,200,220,0.30)'
-const PANEL2 = '#0e1822'
-
-// CSS filters to tint dark SVG icons — matches Ico() in index.jsx.
-const ICO_FILTER_ACTIVE = 'brightness(0) saturate(100%) invert(85%) sepia(30%) saturate(1000%) hue-rotate(155deg) brightness(1.1) drop-shadow(0 0 3px rgba(0,232,255,0.6))'
-const ICO_FILTER_DIM = 'brightness(0) saturate(100%) invert(60%) sepia(20%) saturate(500%) hue-rotate(155deg) brightness(0.7)'
+const ICON = (name) => `/inventory-assets/${name}.svg`
 
 const FIXED_SLOT_GROUPS = [
   { label: 'Weapons', slots: ['primary', 'secondary', 'sidearm'] },
@@ -42,7 +34,7 @@ const SLOT_ICON = {
   util_knife: 'icon_common_knife',
 }
 
-const SLOT_LABEL = {
+export const SLOT_LABEL = {
   primary: 'Primary',
   secondary: 'Secondary',
   sidearm: 'Sidearm',
@@ -56,9 +48,8 @@ const SLOT_LABEL = {
   util_knife: 'Knife',
 }
 
-// Ordinal utility families (grenade_N/mag_N/pen_N) share one icon per
-// family — the tile name (label) comes from portCapacity.js, which owns the
-// family-prefix vocabulary shared with LoadoutContainer's bench header.
+// Ordinal utility families (grenade_N/mag_N/pen_N) share one icon per family;
+// their names come from portCapacity.js.
 const FAMILY_ICON = {
   grenades: 'icon_common_grenade',
   mags: 'Inv_filter_Icons_ammo',
@@ -71,16 +62,15 @@ function iconForSlotKey(slotKey) {
   return FAMILY_ICON[family] || 'icon_common_gadgets'
 }
 
-function labelForSlotKey(slotKey) {
+export function labelForSlotKey(slotKey) {
   return SLOT_LABEL[slotKey] || sharedLabelForSlotKey(slotKey)
 }
 
 const range = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => i + 1)
 
 // Ordinal family slots (grenade_1.., mag_1.., pen_1..): rendered count is
-// max(capacity, highest already-filled index) — a capacity shrink
-// (e.g. swapping to a lighter core) never deletes a filled tile; the tile
-// past capacity just renders as overflow (see SlotTile).
+// max(capacity, highest already-filled index). A capacity shrink (a lighter
+// core) never deletes a filled tile; the tile past capacity shows as over.
 function familySlots(prefix, family, capacityN, bySlot) {
   let maxIndex = capacityN || 0
   for (const key of Object.keys(bySlot)) {
@@ -91,15 +81,13 @@ function familySlots(prefix, family, capacityN, bySlot) {
 }
 
 // Singleton slots (util_gadget/util_knife): shown whenever capacity allows
-// one, or a tile is already filled there (same never-delete-a-filled-row policy).
+// one, or a tile is already filled there.
 function singletonSlot(slotKey, familyCapacity, bySlot) {
   return familyCapacity > 0 || bySlot[slotKey] ? [slotKey] : []
 }
 
-// Builds the four dynamic utility groups from the armour-derived capacity —
-// Grenades/Pens/Utility(gadget+knife)/Mags, in that display order. A group
-// with no slots to show (capacity 0 and nothing filled) renders as a greyed
-// hint strip instead ("needs core armour" / "needs leg armour").
+// The four utility groups from the armour-derived capacity. A group with no
+// slots to show says which armour piece opens it.
 function buildDynamicGroups(capacity, bySlot) {
   const cap = {
     grenades: capacity.grenades || 0,
@@ -125,97 +113,55 @@ function buildDynamicGroups(capacity, bySlot) {
 }
 
 const ATTACHMENT_PIPS = [
-  { key: 'barrel', icon: 'icon_common_weapon_attachment_barrel' },
-  { key: 'optic', icon: 'icon_common_weapon_attachment_scope' },
-  { key: 'underbarrel', icon: 'icon_common_weapon_attachment_underbarrel' },
+  { key: 'barrel', label: 'Barrel', icon: 'icon_common_weapon_attachment_barrel' },
+  { key: 'optic', label: 'Optic', icon: 'icon_common_weapon_attachment_scope' },
+  { key: 'underbarrel', label: 'Underbarrel', icon: 'icon_common_weapon_attachment_underbarrel' },
 ]
 
-function GroupLabel({ children }) {
-  return (
-    <div
-      className="flex items-center gap-2 uppercase mb-1.5 mt-2.5 first:mt-0.5"
-      style={{ fontSize: 10, letterSpacing: '2px', color: CYAN_DIM }}
-    >
-      {children}
-      <span className="flex-1 h-px" style={{ background: `repeating-linear-gradient(90deg, ${LINE2} 0 4px, transparent 4px 8px)` }} />
-    </div>
-  )
-}
-
+// Which attachment slots hold something: lit pips in the accent, empty ones
+// muted. The tile's own name already says how many are fitted.
 function AttachmentPips({ slotKey, attachments }) {
   const atts = attachments || {}
   return (
-    <div className="flex gap-1 mt-0.5" data-testid={`atts-${slotKey}`}>
-      {ATTACHMENT_PIPS.map(({ key, icon }) => {
+    <span className="flex gap-1" data-testid={`atts-${slotKey}`}>
+      {ATTACHMENT_PIPS.map(({ key, label, icon }) => {
         const lit = Boolean(atts[key])
         return (
           <span
             key={key}
             data-testid={`pip-${slotKey}-${key}`}
             data-lit={lit ? 'true' : 'false'}
-            className="flex items-center justify-center rounded-sm"
-            style={{
-              width: 15,
-              height: 15,
-              border: `1px solid ${lit ? CYAN : LINE2}`,
-              background: lit ? 'rgba(0,232,255,0.12)' : 'transparent',
-            }}
-            title={key}
+            className={`flex h-6 w-6 items-center justify-center rounded border ${lit ? 'border-accent text-accent' : 'border-line text-ink-muted opacity-60'}`}
           >
-            <img
-              src={ICON(`${icon}.svg`)}
-              alt=""
-              style={{ width: 10, height: 10, filter: lit ? ICO_FILTER_ACTIVE : ICO_FILTER_DIM, opacity: lit ? 1 : 0.5 }}
-            />
+            <MaskIcon src={ICON(icon)} className="h-4 w-4" />
+            <span className="sr-only">{label}{lit ? ' fitted' : ' empty'}</span>
           </span>
         )
       })}
-    </div>
+    </span>
   )
 }
 
-function SlotBadge({ owned, wishlisted }) {
-  if (owned) {
-    return (
-      <span
-        className="absolute top-1 right-1.5 font-bold"
-        style={{ fontSize: 12, color: OWN }}
-        aria-label="owned"
-        title="Owned"
-      >
-        &#10003;
-      </span>
-    )
-  }
-  if (wishlisted) {
-    return (
-      <span
-        className="absolute top-1 right-1.5 font-bold"
-        style={{ fontSize: 12, color: WANT }}
-        aria-label="aspirational"
-        title="Aspirational"
-      >
-        &#9671;
-      </span>
-    )
-  }
+function ownershipWords(owned, wishlisted) {
+  if (owned) return 'Owned'
+  if (wishlisted) return 'On your wishlist'
   return null
 }
 
-function SlotTile({ slotKey, entry, selected, inert, onSelectSlot, activeDrag, dropCtx, capacity }) {
+function SlotTile({ slotKey, entry, selected, onSelectSlot, activeDrag, dropCtx, capacity }) {
   const isWeapon = WEAPON_SLOTS.has(slotKey)
   const filled = Boolean(entry && entry.item_name)
   const owned = filled && Boolean(entry.owned)
   const wishlisted = filled && !owned && Boolean(entry.wishlisted)
+  const label = labelForSlotKey(slotKey)
 
   const { family, index } = SLOT_FAMILY(slotKey)
-  // A filled dynamic-family tile whose ordinal index outgrew a shrunk
-  // capacity (e.g. swapping to a lighter core) — kept visible, still
-  // clickable, just flagged so the player knows to resolve it.
+  // A filled family tile past a shrunk capacity: kept, still clickable,
+  // flagged so the player knows to sort it out.
   const overflow = filled && family != null && index > (capacity?.[family] || 0)
 
-  // Weapon, armour, and utility (dynamic-family) tiles all double as dnd-kit
-  // drop targets for items dragged from Item Source (drop = equip + save immediately).
+  // Weapon, armour and utility tiles are all drop targets for items dragged
+  // from Item Source (a drop equips and saves at once).
   const isArmour = ARMOUR_SLOTS.has(slotKey)
   const isUtility = family != null
   const { setNodeRef, isOver } = useDroppable({
@@ -224,8 +170,25 @@ function SlotTile({ slotKey, entry, selected, inert, onSelectSlot, activeDrag, d
     disabled: !isWeapon && !isArmour && !isUtility,
   })
   const validTarget = isValidTarget(activeDrag, { kind: 'loadout-slot', slotKey }, dropCtx)
+  const status = ownershipWords(owned, wishlisted)
 
-  const nameColor = filled ? (owned ? OWN : wishlisted ? WANT : '#eafcff') : ICE_DIM
+  const accessibleName = [
+    `${label}: ${filled ? entry.item_name : 'empty'}`,
+    status && status.toLowerCase(),
+    overflow && 'over this armour\'s capacity',
+  ].filter(Boolean).join(', ')
+
+  const border = isOver && validTarget
+    ? 'border-2 border-accent bg-surface-raised'
+    : validTarget
+      ? 'border-2 border-dashed border-accent'
+      : selected
+        ? 'border-2 border-accent bg-surface-raised'
+        : overflow
+          ? 'border-2 border-dashed border-ink'
+          : filled
+            ? 'border border-line'
+            : 'border border-dashed border-line'
 
   return (
     <button
@@ -234,52 +197,31 @@ function SlotTile({ slotKey, entry, selected, inert, onSelectSlot, activeDrag, d
       data-testid={`slot-${slotKey}`}
       data-selected={selected ? 'true' : 'false'}
       data-overflow={overflow ? 'true' : 'false'}
+      data-drop={validTarget ? 'valid' : undefined}
       onClick={() => onSelectSlot(slotKey)}
       aria-pressed={selected}
-      className="relative flex flex-col items-center justify-center gap-1 rounded cursor-pointer text-left"
-      style={{
-        height: 112,
-        padding: '6px 6px',
-        background: isOver && validTarget ? 'rgba(0,232,255,0.10)' : PANEL2,
-        border: `1px solid ${isOver && validTarget ? CYAN : validTarget ? 'rgba(0,232,255,0.55)' : overflow ? WANT : selected ? CYAN : filled ? LINE2 : LINE}`,
-        borderStyle: filled && !validTarget ? 'solid' : 'dashed',
-        boxShadow: isOver && validTarget ? '0 0 0 1px rgba(0,232,255,0.45), 0 0 20px rgba(0,232,255,0.28)'
-          : selected ? '0 0 0 1px rgba(0,232,255,0.25), 0 0 16px rgba(0,232,255,0.14)'
-          : overflow ? '0 0 0 1px rgba(243,176,58,0.35)' : 'none',
-        opacity: inert && !selected && !validTarget ? 0.55 : 1,
-      }}
+      aria-label={accessibleName}
+      className={`flex min-h-28 min-w-0 flex-col items-start gap-1 rounded-lg bg-surface-card p-2 text-left transition-colors hover:bg-surface-raised ${border} ${focusRing}`}
     >
-      <SlotBadge owned={owned} wishlisted={wishlisted} />
-      {filled && entry.render ? (
-        // The equipped item's render; not clickable, as the whole tile is a button.
-        // A soft light glow behind it, so dark armour stays visible on the dark tile.
-        <div className="rounded" style={{ background: 'radial-gradient(closest-side, rgba(192,246,254,0.16), transparent)' }}>
-          <ItemImage render={entry.render} alt={entry.item_name} aspectRatio="thumbnail" className="!bg-transparent" />
-        </div>
-      ) : (
-        <img
-          src={ICON(`${iconForSlotKey(slotKey)}.svg`)}
-          alt=""
-          style={{
-            width: 30,
-            height: 30,
-            filter: selected || owned ? ICO_FILTER_ACTIVE : ICO_FILTER_DIM,
-            opacity: filled ? 1 : 0.5,
-          }}
-        />
-      )}
-      <div
-        className="text-center leading-tight"
-        style={{ fontSize: 11, color: overflow ? WANT : nameColor }}
-      >
-        {filled ? entry.item_name : labelForSlotKey(slotKey)}
-      </div>
-      <div
-        className="uppercase text-center"
-        style={{ fontSize: 8.5, letterSpacing: '1px', color: ICE_DIM }}
-      >
-        {slotKey}
-      </div>
+      <span className="flex w-full items-start gap-2">
+        {filled && entry.render ? (
+          // The equipped item's render; the whole tile is the button.
+          <span className="block w-16 shrink-0">
+            <ItemImage render={entry.render} alt={entry.item_name} aspectRatio="thumbnail" className="!bg-transparent" />
+          </span>
+        ) : (
+          <MaskIcon
+            src={ICON(iconForSlotKey(slotKey))}
+            className={`h-8 w-8 ${selected || filled ? 'text-accent' : 'text-ink-muted'}`}
+          />
+        )}
+      </span>
+      <span className={`break-words text-sm ${filled ? 'font-semibold text-ink' : 'text-ink-muted'}`}>
+        {filled ? entry.item_name : label}
+      </span>
+      {filled && <span className="text-sm text-ink-muted">{label}</span>}
+      {status && <span className={`text-sm ${owned ? 'text-accent' : 'text-ink'}`}>{status}</span>}
+      {overflow && <span className="text-sm text-ink">Over capacity</span>}
       {isWeapon && <AttachmentPips slotKey={slotKey} attachments={entry?.config?.attachments} />}
     </button>
   )
@@ -287,13 +229,12 @@ function SlotTile({ slotKey, entry, selected, inert, onSelectSlot, activeDrag, d
 
 function GroupHint({ family, needsHint }) {
   return (
-    <div
+    <p
       data-testid={`group-hint-${family}`}
-      className="rounded text-center italic"
-      style={{ padding: '10px 6px', fontSize: 10.5, color: ICE_DIM, border: `1px dashed ${LINE}`, opacity: 0.6 }}
+      className="rounded-lg border border-dashed border-line px-3 py-3 text-sm text-ink-muted"
     >
-      needs {needsHint === 'core' ? 'core' : 'leg'} armour
-    </div>
+      This group needs {needsHint === 'core' ? 'core' : 'leg'} armour. Equip it to open these slots.
+    </p>
   )
 }
 
@@ -306,28 +247,27 @@ export default function MyLoadout({ loadout, selectedSlot, onSelectSlot, activeD
   const groups = [...FIXED_SLOT_GROUPS, ...buildDynamicGroups(capacity, bySlot)]
 
   return (
-    <div>
-      {groups.map((group, i) => (
-        <div key={group.label}>
-          <GroupLabel>{group.label}</GroupLabel>
+    <div className="space-y-5">
+      {groups.map((group) => (
+        <div key={group.label} className="space-y-2">
+          <h3 className="text-base font-semibold text-ink">{group.label}</h3>
           {group.slots.length === 0 && group.needsHint ? (
             <GroupHint family={group.family} needsHint={group.needsHint} />
           ) : (
-          <div className="grid grid-cols-3 gap-2">
-            {group.slots.map((slotKey) => (
-              <SlotTile
-                key={slotKey}
-                slotKey={slotKey}
-                entry={bySlot[slotKey]}
-                selected={selectedSlot === slotKey}
-                capacity={capacity}
-                inert={i !== 0}
-                onSelectSlot={onSelectSlot}
-                activeDrag={activeDrag}
-                dropCtx={dropCtx}
-              />
-            ))}
-          </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
+              {group.slots.map((slotKey) => (
+                <SlotTile
+                  key={slotKey}
+                  slotKey={slotKey}
+                  entry={bySlot[slotKey]}
+                  selected={selectedSlot === slotKey}
+                  capacity={capacity}
+                  onSelectSlot={onSelectSlot}
+                  activeDrag={activeDrag}
+                  dropCtx={dropCtx}
+                />
+              ))}
+            </div>
           )}
         </div>
       ))}

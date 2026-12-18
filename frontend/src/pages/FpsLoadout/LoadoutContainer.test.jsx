@@ -147,7 +147,7 @@ describe('LoadoutContainer', () => {
   it('shows an equip-only placeholder for a utility slot instead of the bench', () => {
     render(<LoadoutContainer />)
     fireEvent.click(screen.getByTestId('slot-pen_1'))
-    expect(screen.getByTestId('slot-placeholder')).toHaveTextContent(/equip-only, no bench tuning/i)
+    expect(screen.getByTestId('slot-placeholder')).toHaveTextContent(/nothing to tune on the bench/i)
   })
 
   // FIX 1 (final review): the bench header and placeholder must show the
@@ -159,7 +159,7 @@ describe('LoadoutContainer', () => {
     fireEvent.click(screen.getByTestId('slot-pen_2'))
     expect(screen.getByTestId('bench-droppable')).toHaveTextContent('Pen 2')
     expect(screen.getByTestId('bench-droppable')).not.toHaveTextContent('pen_2 slot')
-    expect(screen.getByTestId('slot-placeholder')).toHaveTextContent('Pen 2 — equip-only, no bench tuning')
+    expect(screen.getByTestId('slot-placeholder')).toHaveTextContent('Pen 2 is equipped as it is. There is nothing to tune on the bench.')
   })
 
   it('renders the bench (not the slice-3 placeholder) for an armour slot', () => {
@@ -273,7 +273,7 @@ describe('LoadoutContainer', () => {
     fireEvent.click(screen.getByTestId('cat-all'))
     fireEvent.click(screen.getByTestId('item-armour-a-arms'))
 
-    expect(screen.getByTestId('set-to-loadout')).toHaveTextContent('arms')
+    expect(screen.getByTestId('set-to-loadout')).toHaveTextContent('Arms')
 
     fireEvent.click(screen.getByTestId('set-to-loadout'))
     expect(putLoadoutSlot).toHaveBeenCalledWith(
@@ -374,7 +374,7 @@ describe('LoadoutContainer', () => {
     duplicateFpsLoadout.mockImplementationOnce(() => Promise.reject(new Error('name taken')))
     render(<LoadoutContainer />)
     fireEvent.click(screen.getByTestId('duplicate-loadout'))
-    await vi.waitFor(() => expect(screen.getByTestId('save-flash')).toHaveTextContent(/name taken/))
+    await vi.waitFor(() => expect(screen.getByTestId('save-flash')).toHaveTextContent("The loadout wasn't duplicated. Try again."))
   })
 
   // FIX 4 (final review): a slow duplicate request must not let the user

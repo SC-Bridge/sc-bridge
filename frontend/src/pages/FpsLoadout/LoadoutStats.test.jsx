@@ -9,7 +9,7 @@ const WEAPON_STATS = [
 ]
 
 const RESIST_ROWS = ['physical', 'energy', 'distortion', 'thermal', 'biochem', 'stun']
-const ARMOUR_COLS = ['Helmet', 'Core', 'Arms', 'Legs', 'Suit']
+const ARMOUR_COLS = ['Helmet', 'Core', 'Arms', 'Legs', 'Undersuit']
 
 describe('LoadoutStats', () => {
   it('renders a weapon row per equipped weapon', () => {
@@ -22,7 +22,7 @@ describe('LoadoutStats', () => {
     render(<LoadoutStats weaponStats={WEAPON_STATS} />)
     const row = screen.getByTestId('weapon-stat-row-primary')
     expect(row).toHaveTextContent('190')
-    expect(within(row).getByTestId('design-tag')).toHaveTextContent('DESIGN')
+    expect(within(row).getByTestId('design-tag')).toHaveTextContent('Saved build')
     expect(within(row).getByTestId('attmini-barrel')).toBeInTheDocument()
   })
 
@@ -52,7 +52,7 @@ describe('LoadoutStats', () => {
     ARMOUR_COLS.forEach((c) => {
       expect(within(table).getByText(c)).toBeInTheDocument()
     })
-    expect(within(table).getByText('Σ Total')).toBeInTheDocument()
+    expect(within(table).getByText('Total')).toBeInTheDocument()
   })
 
   it('renders per-piece resistances and Σ total', () => {

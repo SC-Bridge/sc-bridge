@@ -107,6 +107,15 @@ All filter/sort/pagination state uses URL query strings (`useSearchParams`) for 
 - `SavedBlueprints.jsx` — `/crafting/saved` (public route: signed out it explains itself and offers sign in): owned, wishlist, made count, builds, filter `?show` (owned, wishlist, sim)
 - `simFacts.js` — Pure rules for the simulator rows and My blueprints
 
+`FpsLoadout/` (`/fps-loadout`, behind `RequireAuth` and the `fpsLoadout` flag) is rebuilt on the Showroom kit in UX overhaul plan 26; Item Source (`ItemSource.jsx`) is still the old look until plan 27:
+- `index.jsx` — PageHeader and the "still being built" note around `LoadoutContainer`
+- `LoadoutContainer.jsx` — All state, drag and drop (one DndContext) and saving; renders the loadout bar (Select "Loadout", Duplicate, New loadout), save messages (status when saved, alert with Dismiss when not), then Your kit, Craft bench and Item source panels (two columns from lg, three from xl) and Totals. Loading and error states (with retry) cover the loadouts and crafting requests
+- `MyLoadout.jsx` — Slot tiles grouped Weapons, Armour, Grenades, Pens, Utility, Mags; each tile names its item, slot and "Owned" / "On your wishlist" in words. Exports `labelForSlotKey` (fixed and family slot names)
+- `ItemBench.jsx` — Craft bench: draggable header, a `QualitySlider` per material, attachment drop zones, `StatsGrid` or `ArmourStatsGrid` (cells from `statCells.jsx`)
+- `SavedBuilds.jsx` — Saved bench builds; delete asks first in a Dialog
+- `LoadoutStats.jsx` — Totals tables (weapons; armour resistances per piece and a sum)
+- Slot and attachment icons are the game's one-colour SVGs in `/inventory-assets/`, drawn with `ui/MaskIcon` so they take the text colour
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |

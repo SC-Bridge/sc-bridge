@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { useDroppable } from '@dnd-kit/core'
 import MyLoadout from './MyLoadout'
 
@@ -46,7 +46,7 @@ describe('MyLoadout', () => {
     render(<MyLoadout loadout={makeLoadout()} selectedSlot={null} onSelectSlot={() => {}} />)
     const primaryTile = screen.getByTestId('slot-primary')
     expect(screen.getByText('P4-AR Rifle')).toBeInTheDocument()
-    expect(screen.getByLabelText('owned')).toBeInTheDocument()
+    expect(within(primaryTile).getByText('Owned')).toBeInTheDocument()
 
     const barrelPip = screen.getByTestId('pip-primary-barrel')
     expect(barrelPip).toHaveAttribute('data-lit', 'true')
@@ -85,8 +85,8 @@ describe('MyLoadout', () => {
   it('highlights an armour tile as a valid target when a matching armour item is being dragged', () => {
     const activeDrag = { kind: 'armour', armour: { base_stats: { armour_slot: 'core' } } }
     render(<MyLoadout loadout={makeLoadout()} selectedSlot={null} onSelectSlot={() => {}} activeDrag={activeDrag} dropCtx={{}} />)
-    expect(screen.getByTestId('slot-core')).toHaveStyle({ border: '1px solid rgba(0,232,255,0.55)' })
-    expect(screen.getByTestId('slot-legs')).not.toHaveStyle({ border: '1px solid rgba(0,232,255,0.55)' })
+    expect(screen.getByTestId('slot-core')).toHaveAttribute('data-drop', 'valid')
+    expect(screen.getByTestId('slot-legs')).not.toHaveAttribute('data-drop', 'valid')
   })
 
   it('marks the currently selected slot with selected styling', () => {

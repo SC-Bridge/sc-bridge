@@ -48,7 +48,7 @@ describe('FPS Loadout renders', () => {
     const primary = screen.getByTestId('slot-primary')
     expect(within(primary).getByAltText('P4-AR Rifle').getAttribute('src')).toBe('https://renders.scbridge.app/beefbeefbeefbeef/512.webp')
     const helmet = screen.getByTestId('slot-helmet')
-    expect(helmet.querySelector('img').getAttribute('src')).toBe('/inventory-assets/icon_common_helmet.svg')
+    expect(helmet.querySelector('[data-icon]').getAttribute('data-icon')).toBe('/inventory-assets/icon_common_helmet.svg')
     // The tile itself is the button; the render inside it must not be one.
     expect(within(primary).queryByRole('button')).toBeNull()
   })
