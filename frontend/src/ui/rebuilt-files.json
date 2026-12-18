@@ -98,5 +98,7 @@
   "src/pages/LootDB/ItemDetail.jsx",
   "src/pages/LootDB/detailFacts.js",
   "src/pages/LootDB/ReportPriceDialog.jsx",
-  "src/pages/LootDB/LootItemRedirect.jsx"
+  "src/pages/LootDB/LootItemRedirect.jsx",
+  "src/pages/ArmorSetDetail.jsx",
+  "src/pages/LootDB/setFacts.js"
 ]

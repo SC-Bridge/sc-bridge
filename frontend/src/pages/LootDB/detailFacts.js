@@ -29,7 +29,7 @@ function resistance(v) {
 
 const text = (v) => (v === null || v === undefined || v === '' ? null : String(v))
 
-const RESIST_NAMES = {
+export const RESIST_NAMES = {
   resist_physical: 'Physical', resist_energy: 'Energy', resist_distortion: 'Distortion',
   resist_thermal: 'Thermal', resist_biochemical: 'Biochemical', resist_stun: 'Stun',
 }
@@ -256,12 +256,20 @@ export function placeRows(containers) {
     }))
 }
 
+const FACTION_CODE = /^[a-z0-9]+(_[a-z0-9]+)*$/
+const sentenceCase = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : null)
+
 export function npcRows(npcs) {
   const seen = new Set()
   const rows = []
   for (const n of npcs || []) {
-    const code = n.faction_code
-    const faction = friendlyFaction(n.faction || n.location_key)
+    // Raw drop rows can carry the faction "unknown" and an id for a place;
+    // neither names anything a player knows, so the row goes without them.
+    // Their faction is otherwise the faction's code ("criminal_gang").
+    const known = n.faction && n.faction.toLowerCase() !== 'unknown'
+    const code = n.faction_code || (known && FACTION_CODE.test(n.faction) ? n.faction : null)
+    const faction = sentenceCase(known ? friendlyFaction(n.faction) : code ? friendlyFaction(code) : null)
+    if (!n.actor && !faction) continue
     const key = n.actor || `faction:${code || faction}`
     if (seen.has(key)) continue
     seen.add(key)

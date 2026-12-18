@@ -1,280 +1,171 @@
 import { useState } from 'react'
-import { useParams, Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Shield, FileText } from 'lucide-react'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useLootSet, useLootCollection, setLootCollectionQuantity } from '../hooks/useAPI'
 import { useSession } from '../lib/auth-client'
-import PageHeader from '../components/PageHeader'
-import LoadingState from '../components/LoadingState'
-import ErrorState from '../components/ErrorState'
-import ItemImage from '../components/ItemImage'
+import { renderUrl } from '../lib/renders'
 import RenderViewer from '../components/RenderViewer'
-import CollectionStepper from './LootDB/CollectionStepper'
-import LocationSection from './LootDB/LocationSection'
-import SourceIcons from './LootDB/SourceIcons'
-import { SOURCE_DEFS } from './LootDB/lootHelpers'
+import Breadcrumb from '../ui/Breadcrumb'
+import DetailLayout from '../ui/DetailLayout'
+import LinkList from '../ui/LinkList'
+import LinkButton from '../ui/LinkButton'
+import Button from '../ui/Button'
+import Stepper from '../ui/Stepper'
+import EmptyState from '../ui/EmptyState'
+import ErrorState from '../ui/ErrorState'
+import LoadingState from '../ui/LoadingState'
 import {
-  RARITY_STYLES, CATEGORY_LABELS, CATEGORY_BADGE_STYLES,
-  RESISTANCE_KEYS, RESISTANCE_LABELS,
-} from '../lib/lootDisplay'
+  orderPieces, pieceKind, setNumbers, pieceRows, setPlaceRows, setNpcRows, setShopRows, setMissionRows,
+} from './LootDB/setFacts'
 
-function PieceCard({ piece, collectionQty, onSetQty }) {
-  const det = piece.item_details
-  const catStyle = CATEGORY_BADGE_STYLES[piece.category] || CATEGORY_BADGE_STYLES.unknown || ''
-  const catLabel = CATEGORY_LABELS[piece.category] || piece.category
-  const rs = piece.rarity ? RARITY_STYLES[piece.rarity] : null
+// An armour set as a Showroom page (UX overhaul plan 23): the whole set worn
+// on one stage, the resistance each piece gives, and every piece one click
+// from its own detail page. Where the set can be found is merged across its
+// pieces, so the places that drop the most of it come first.
 
+const FIRST_ROWS = 5
+
+function Section({ id, title, children }) {
   return (
-    <div className="bg-sc-dark/60 rounded-lg border border-sc-border p-4 space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <div className="space-y-1 min-w-0">
-          <Link
-            to={`/loot/${piece.uuid}`}
-            className="text-sm font-semibold text-white hover:text-sc-accent transition-colors block truncate"
-          >
-            {piece.name}
-          </Link>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className={`text-[10px] font-display uppercase tracking-wide px-1.5 py-0.5 rounded ${catStyle}`}>
-              {catLabel}
-            </span>
-            {piece.sub_type && (
-              <span className="text-[10px] font-mono text-gray-400 bg-gray-800/60 px-1.5 py-0.5 rounded">
-                {piece.sub_type}
-              </span>
-            )}
-            {piece.rarity && rs && (
-              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${rs.badge}`}>
-                {piece.rarity}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <SourceIcons item={piece} />
-          {onSetQty && (
-            <CollectionStepper qty={collectionQty} onSetQty={(q) => onSetQty(piece.uuid, q)} />
-          )}
-        </div>
-      </div>
-
-      {/* Key stats */}
-      {det?.stats_json && det.stats_json !== 'null' && (() => {
-        try {
-          const stats = JSON.parse(det.stats_json)
-          const resistances = RESISTANCE_KEYS
-            .filter(k => stats[k] != null)
-            .map(k => ({ label: RESISTANCE_LABELS[k], value: Math.round((1 - stats[k]) * 100) }))
-          const hasAtmo = stats.atmosphere_capacity != null
-
-          if (resistances.length === 0 && !hasAtmo) return null
-          return (
-            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-mono">
-              {resistances.map(r => (
-                <span key={r.label} className="text-gray-400">
-                  {r.label} <span className="text-gray-300">{r.value}%</span>
-                </span>
-              ))}
-              {hasAtmo && (
-                <span className="text-gray-400">
-                  EVA <span className="text-gray-300">{stats.atmosphere_capacity > 0 ? 'Yes' : 'No'}</span>
-                </span>
-              )}
-            </div>
-          )
-        } catch { return null }
-      })()}
-    </div>
+    <section aria-labelledby={id} className="space-y-4">
+      <h2 id={id} className="font-wide text-lg font-semibold text-ink">{title}</h2>
+      {children}
+    </section>
   )
 }
 
-function AggregateStats({ pieces }) {
-  const totals = {}
-  let count = 0
-
-  for (const piece of pieces) {
-    const det = piece.item_details
-    if (!det?.stats_json || det.stats_json === 'null') continue
-    try {
-      const stats = JSON.parse(det.stats_json)
-      let contributed = false
-      for (const k of RESISTANCE_KEYS) {
-        if (stats[k] != null) {
-          if (!totals[k]) totals[k] = { sum: 0, n: 0 }
-          totals[k].sum += (1 - stats[k]) * 100
-          totals[k].n++
-          contributed = true
-        }
-      }
-      if (contributed) count++
-    } catch { /* skip */ }
-  }
-
-  if (count === 0) return null
-
+function SubList({ title, label, items }) {
+  if (items.length === 0) return null
   return (
-    <div className="bg-sc-dark/60 rounded-lg border border-sc-border p-4">
-      <p className="text-[10px] font-display uppercase tracking-wider text-gray-500 mb-3">
-        Combined Resistances ({count} piece{count !== 1 ? 's' : ''})
-      </p>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-        {RESISTANCE_KEYS.map(k => {
-          const t = totals[k]
-          if (!t) return null
-          return (
-            <div key={k} className="text-center">
-              <p className="text-lg font-mono text-white">{Math.round(t.sum)}%</p>
-              <p className="text-[10px] font-display uppercase tracking-wider text-gray-500">
-                {RESISTANCE_LABELS[k]}
-              </p>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-function PieceLocations({ pieces }) {
-  // Group pieces by their source signature so identical-source pieces are shown together
-  const piecesBySource = []
-  for (const piece of pieces) {
-    const sources = {}
-    for (const { key } of SOURCE_DEFS) {
-      const entries = piece.locations?.[key] || []
-      if (entries.length > 0) sources[key] = entries
-    }
-    if (Object.keys(sources).length === 0) continue
-    piecesBySource.push({ piece, sources })
-  }
-
-  if (piecesBySource.length === 0) return null
-
-  return (
-    <div className="bg-sc-dark/60 rounded-lg border border-sc-border p-4 space-y-5">
-      <p className="text-[10px] font-display uppercase tracking-wider text-gray-500">Where to Find</p>
-      {piecesBySource.map(({ piece, sources }) => (
-        <div key={piece.uuid} className="space-y-3">
-          <p className="text-xs font-mono text-gray-300 border-b border-sc-border/30 pb-1">{piece.name}</p>
-          {SOURCE_DEFS.map(({ key, label, icon }) => {
-            const data = sources[key]
-            if (!data) return null
-            return <LocationSection key={key} label={label} icon={icon} data={data} type={key} />
-          })}
-        </div>
-      ))}
+    <div className="space-y-3">
+      <h3 className="text-base font-semibold text-ink">{title}</h3>
+      <LinkList label={label} items={items} initial={FIRST_ROWS} />
     </div>
   )
 }
 
 export default function ArmorSetDetail() {
   const { setSlug } = useParams()
-  const { data: session } = useSession()
-  const isAuthed = !!session?.user
   const [searchParams] = useSearchParams()
+  const { data: session } = useSession()
+  const signedIn = !!session?.user
+
+  const set = useLootSet(setSlug)
+  const collection = useLootCollection(signedIn)
+
   // A link with ?render=<variant> opens the large view with that variant selected.
   const [viewerOpen, setViewerOpen] = useState(() => searchParams.has('render'))
+  const [actionError, setActionError] = useState(null)
 
-  const { data: set, loading, error, refetch } = useLootSet(setSlug)
-  const { data: collection, refetch: refetchCollection } = useLootCollection(isAuthed)
-
-  const collectionMap = {}
-  if (collection) {
-    for (const c of collection) collectionMap[c.loot_uuid] = c.quantity
+  if (set.loading) return <LoadingState shape="detail" label="Loading armour set" />
+  if ((set.error && set.errorStatus === 404) || (!set.error && !set.data)) {
+    return (
+      <EmptyState
+        title="Set not found"
+        description="There is no armour set at this address. It may have been renamed or removed from the game."
+        action={<LinkButton to="/loot?category=armour">All armour</LinkButton>}
+      />
+    )
+  }
+  if (set.error) {
+    return <ErrorState title="Couldn't load this set" description="Check your connection, then try again." onRetry={set.refetch} />
   }
 
-  const handleSetQty = async (uuid, qty) => {
+  const { setName, manufacturer, render: setRender, render_item_key: renderItemKey } = set.data
+  const pieces = orderPieces(set.data.pieces)
+  const count = pieces.length
+
+  const places = setPlaceRows(pieces)
+  const npcs = setNpcRows(pieces)
+  const shops = setShopRows(pieces)
+  const missions = setMissionRows(set.data.awardingContracts, pieces)
+
+  const collected = new Map((collection.data || []).map((c) => [c.loot_uuid, c.quantity]))
+  const owned = pieces.filter((p) => (collected.get(p.uuid) ?? 0) > 0).length
+
+  async function setQuantity(uuid, quantity) {
+    setActionError(null)
     try {
-      await setLootCollectionQuantity(uuid, qty)
-      refetchCollection()
-    } catch { /* ignore */ }
+      await setLootCollectionQuantity(uuid, Math.max(0, quantity))
+      collection.refetch()
+    } catch {
+      setActionError("Your collection didn't update. Try again.")
+    }
   }
 
-  if (loading) return <LoadingState fullScreen message="Loading armor set..." />
-  if (error) return <ErrorState message={error} onRetry={refetch} />
-  if (!set) return <ErrorState message="Set not found" />
-
-  const { setName, manufacturer, pieces, awardingContracts = [] } = set
+  const crumbs = [
+    { label: 'Item Finder', to: '/loot' },
+    { label: 'Armour', to: '/loot?category=armour' },
+    { label: setName },
+  ]
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={setName}
-        subtitle={manufacturer || undefined}
-        actions={
-          <Link
-            to="/loot"
-            className="flex items-center gap-1.5 text-xs font-mono text-gray-400 hover:text-white transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Loot DB
-          </Link>
-        }
-      />
+    <div className="space-y-10">
+      <Breadcrumb items={crumbs} />
 
-      {/* Set info bar */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <Shield className="w-5 h-5 text-sc-accent" />
-        <span className="text-sm font-mono text-gray-300">
-          {pieces.length} piece{pieces.length !== 1 ? 's' : ''}
-        </span>
-        {awardingContracts.length > 0 && (
-          <>
-            <span className="text-gray-600">|</span>
-            <FileText className="w-4 h-4 text-gray-400" />
-            {awardingContracts.map((c) => (
-              <Link
-                key={c.id}
-                to={`/missions?view=all&highlight=${c.id}`}
-                className="text-sm font-mono text-sc-accent2 hover:text-sc-accent transition-colors underline underline-offset-2 decoration-sc-accent2/30 hover:decoration-sc-accent/60"
-              >
-                {c.title}
-              </Link>
-            ))}
-          </>
+      <section aria-label="Set summary">
+        <DetailLayout
+          src={renderUrl(setRender, 2048)}
+          name={setName}
+          maker={manufacturer}
+          numbers={setNumbers(pieces)}
+          fit="contain"
+          onOpen={setRender && renderItemKey ? () => setViewerOpen(true) : undefined}
+          openLabel="Open large view"
+        >
+          <p className="text-base text-ink-muted">
+            {`Armour set, ${count} ${count === 1 ? 'piece' : 'pieces'}.`}
+            {setNumbers(pieces).length > 0 ? ' Resistances are for each piece.' : ''}
+          </p>
+          {signedIn && <p className="text-base text-ink">{`You have ${owned} of ${count} ${count === 1 ? 'piece' : 'pieces'}.`}</p>}
+        </DetailLayout>
+      </section>
+
+      <div className="grid gap-10 lg:grid-cols-2 lg:items-start">
+        <Section id="set-pieces" title="Pieces">
+          <LinkList label="Pieces" items={pieceRows(pieces)} />
+          {signedIn && (
+            <div className="space-y-3">
+              <h3 className="text-base font-semibold text-ink">Your collection</h3>
+              <ul className="divide-y divide-line rounded-xl border border-line bg-surface-card">
+                {pieces.map((p) => (
+                  <li key={p.uuid} className="flex items-center justify-between gap-4 px-4 py-2">
+                    <span aria-hidden="true" className="text-base text-ink">{pieceKind(p)}</span>
+                    <Stepper
+                      label={`Collected, ${p.name}`}
+                      value={collected.get(p.uuid) ?? 0}
+                      onChange={(q) => setQuantity(p.uuid, q)}
+                    />
+                  </li>
+                ))}
+              </ul>
+              {actionError && (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-card p-4">
+                  <p className="text-base text-ink">{actionError}</p>
+                  <Button variant="quiet" onClick={() => setActionError(null)}>Dismiss</Button>
+                </div>
+              )}
+            </div>
+          )}
+        </Section>
+
+        {(places.length > 0 || npcs.length > 0 || shops.length > 0 || missions.length > 0) && (
+          <Section id="set-find" title="Where to find it">
+            <SubList title="Places" label="Places" items={places} />
+            <SubList title="NPCs who carry it" label="NPCs" items={npcs} />
+            <SubList title="Sold in shops" label="Shops" items={shops} />
+            <SubList title="Mission rewards" label="Missions" items={missions} />
+          </Section>
         )}
       </div>
 
-      {/* Set render */}
-      {set.render && (
-        <div className="max-w-md rounded-lg overflow-hidden border border-sc-border">
-          <ItemImage
-            render={set.render}
-            size={2048}
-            alt={setName}
-            aspectRatio="square"
-            onOpen={set.render_item_key ? () => setViewerOpen(true) : undefined}
-          />
-        </div>
-      )}
-      {viewerOpen && set.render_item_key && (
+      {viewerOpen && renderItemKey && (
         <RenderViewer
           kind="armour_set"
-          itemKey={set.render_item_key}
+          itemKey={renderItemKey}
           title={setName}
           onClose={() => setViewerOpen(false)}
         />
       )}
-
-      {/* Aggregate stats */}
-      <AggregateStats pieces={pieces} />
-
-      {/* Pieces grid */}
-      <div>
-        <p className="text-[10px] font-display uppercase tracking-wider text-gray-500 mb-3">Set Pieces</p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {pieces.map(piece => (
-            <PieceCard
-              key={piece.uuid}
-              piece={piece}
-              collectionQty={collectionMap[piece.uuid] || 0}
-              onSetQty={isAuthed ? handleSetQty : null}
-            />
-          ))}
-        </div>
-      </div>
-
-      {/* Per-piece locations */}
-      <PieceLocations pieces={pieces} />
     </div>
   )
 }
