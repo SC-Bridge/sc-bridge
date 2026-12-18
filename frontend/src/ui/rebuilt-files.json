@@ -106,5 +106,11 @@
   "src/pages/Crafting/BlueprintCompare.jsx",
   "src/pages/Crafting/BlueprintDetail.jsx",
   "src/pages/Crafting/CraftingTabs.jsx",
-  "src/pages/Crafting/blueprintFacts.js"
+  "src/pages/Crafting/blueprintFacts.js",
+  "src/ui/Slider.jsx",
+  "src/pages/Crafting/QualitySim.jsx",
+  "src/pages/Crafting/QualitySimPage.jsx",
+  "src/pages/Crafting/QualitySlider.jsx",
+  "src/pages/Crafting/SavedBlueprints.jsx",
+  "src/pages/Crafting/simFacts.js"
 ]

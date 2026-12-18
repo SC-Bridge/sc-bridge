@@ -1,14 +1,5 @@
 // Shared helpers for crafting pages
 
-export const TYPE_LABELS = {
-  armour: 'Armour',
-  weapons: 'Weapons',
-  ammo: 'Ammo',
-}
-
-// Display order for type filter pills — ammo last since players care about it least
-export const TYPE_ORDER = ['armour', 'weapons', 'ammo']
-
 export const SUBTYPE_LABELS = {
   combat: 'Combat',
   engineer: 'Engineer',
@@ -34,20 +25,6 @@ export const SUBTYPE_LABELS = {
   laser: 'Laser',
   electron: 'Electron',
   plasma: 'Plasma',
-}
-
-export const TYPE_COLORS = {
-  armour: { bg: 'bg-sky-500/15', text: 'text-sky-400', border: 'border-sky-500/30' },
-  weapons: { bg: 'bg-red-500/15', text: 'text-red-400', border: 'border-red-500/30' },
-  ammo: { bg: 'bg-amber-500/15', text: 'text-amber-400', border: 'border-amber-500/30' },
-}
-
-export function formatTime(seconds) {
-  if (!seconds) return '—'
-  if (seconds < 60) return `${seconds}s`
-  const m = Math.floor(seconds / 60)
-  const s = seconds % 60
-  return s > 0 ? `${m}m ${s}s` : `${m}m`
 }
 
 // Deterministic color from resource name → HSL hue
@@ -180,15 +157,6 @@ export const STAT_INFO = {
   },
 }
 
-// Get the user-facing label for a stat
-export function getStatLabel(key, fallbackName) {
-  return STAT_INFO[key]?.label || fallbackName || key
-}
-
-export function getStatDescription(key) {
-  return STAT_INFO[key]?.description || null
-}
-
 // Convert a raw multiplier into a user-facing improvement percentage.
 // For inverted stats (recoil): multiplier 0.8 → +20% improvement (less recoil)
 // For normal stats (damage):   multiplier 1.1 → +10% improvement (more damage)
@@ -200,78 +168,11 @@ export function multiplierToImprovement(key, multiplier) {
   return change                             // 1.1 (+10% raw) → +10% improvement
 }
 
-// Format an improvement value as a bare number (no sign, no word)
-export function formatImprovementPct(improvement) {
-  return `${Math.abs(improvement).toFixed(0)}%`
-}
-
-// Format an improvement with a word describing the effect
-// e.g. "36% less" for recoil kick, "12% faster" for fire rate
-export function formatImprovementWithWord(key, improvement) {
-  const info = STAT_INFO[key]
-  const pct = Math.abs(improvement).toFixed(0)
-  if (Math.abs(improvement) < 0.05) return 'no change'
-  const word = improvement > 0
-    ? (info?.goodWord || 'better')
-    : (info?.badWord || 'worse')
-  return `${pct}% ${word}`
-}
-
-// What's the maximum possible improvement at Q1000?
-export function maxImprovement(key, bestMultiplier) {
-  return multiplierToImprovement(key, bestMultiplier)
-}
-
-// Quality progress: 0 = Q0 (worst), 1 = Q1000 (best)
-export function qualityProgress(mod, currentMultiplier) {
-  const range = mod.modifier_at_end - mod.modifier_at_start
-  if (Math.abs(range) < 0.0001) return 0.5
-  return (currentMultiplier - mod.modifier_at_start) / range
-}
-
-// Map modifier keys → base_stats field + display unit
-// Used to show actual values (e.g. "650 RPM → 728 RPM") alongside percentages
-export const STAT_BASE_FIELD = {
-  weapon_firerate: { field: 'rounds_per_minute', unit: 'RPM', decimals: 0 },
-  weapon_damage: { field: 'damage', unit: 'dmg', decimals: 1 },
-}
-
-// Compute the actual value from base stat × multiplier
-export function computeActualValue(key, baseStats, multiplier) {
-  const mapping = STAT_BASE_FIELD[key]
-  if (!mapping || !baseStats) return null
-  const baseVal = baseStats[mapping.field]
-  if (baseVal == null) return null
-  return {
-    base: baseVal,
-    crafted: baseVal * multiplier,
-    unit: mapping.unit,
-    decimals: mapping.decimals,
-  }
-}
-
-export function formatActualValue(value, decimals = 0) {
-  if (value == null) return null
-  return Number(value).toFixed(decimals)
-}
-
 // Compute DPS from damage and RPM
 export function computeDPS(damage, rpm) {
   if (!damage || !rpm) return null
   return damage * rpm / 60
 }
-
-// Base weapon stats to display as a reference panel
-// Only stats that exist on fps_weapons and are useful context
-export const BASE_STAT_DISPLAY = [
-  { field: 'damage', label: 'Damage', unit: 'dmg', decimals: 1 },
-  { field: 'rounds_per_minute', label: 'RPM', unit: '', decimals: 0 },
-  { field: 'dps', label: 'DPS', unit: '', decimals: 1 },
-  { field: 'spread_min', label: 'Spread', unit: '', decimals: 1, paired: 'spread_max' },
-  { field: 'effective_range', label: 'Range', unit: 'm', decimals: 0 },
-  { field: 'projectile_speed', label: 'Proj Speed', unit: 'm/s', decimals: 0 },
-  { field: 'ammo_capacity', label: 'Ammo', unit: 'rds', decimals: 0 },
-]
 
 // --- Mining location helpers ---
 

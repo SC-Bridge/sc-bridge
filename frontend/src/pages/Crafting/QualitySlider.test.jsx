@@ -17,21 +17,17 @@ describe('QualitySlider', () => {
     expect(onChange).toHaveBeenCalledWith(800)
   })
 
-  // Tabbing from one material's number entry to the next must not wade through
-  // the invisible range input, the snap-point markers, or the 0/1000 shortcuts —
-  // those stay mouse-operable but skip out of the tab order.
-  it('keeps only the number entry in the tab order', () => {
+  // One tab stop per material, and that stop is the slider itself: arrow
+  // keys move it by one, so a near miss of a snap point is not pulled onto it.
+  it('is one tab stop, the slider, and moves by keyboard without snapping', () => {
+    const onChange = vi.fn()
     const { container } = render(
-      <QualitySlider slot={{ name: 'Barrel', resource_name: 'Iron', slot_type: 'resource' }} value={500} onChange={() => {}} />,
+      <QualitySlider slot={{ name: 'Barrel', resource_name: 'Iron', slot_type: 'resource' }} value={249} onChange={onChange} />,
     )
-    const numberInput = screen.getByRole('textbox')
-    expect(numberInput).not.toHaveAttribute('tabIndex', '-1')
-
-    const rangeInput = container.querySelector('input[type="range"]')
-    expect(rangeInput).toHaveAttribute('tabIndex', '-1')
-
-    const buttons = screen.getAllByRole('button')
-    expect(buttons.length).toBeGreaterThan(0)
-    buttons.forEach((button) => expect(button).toHaveAttribute('tabIndex', '-1'))
+    expect(container.querySelectorAll('input, button, [tabindex]:not([tabindex="-1"])')).toHaveLength(1)
+    const slider = screen.getByRole('slider', { name: 'Quality, Barrel' })
+    expect(slider).toHaveAttribute('aria-valuetext', '249')
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' })
+    expect(onChange).toHaveBeenCalledWith(248)
   })
 })
