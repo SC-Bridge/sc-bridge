@@ -9,11 +9,13 @@ import { focusRing } from './focusRing'
 // onOpen makes the stage a button (openLabel names it) that opens a larger view.
 // fit="contain" shows the whole render: item renders are square, so filling
 // the width would cut off the top and bottom of a tall one.
-export default function DetailLayout({ src, name, maker, numbers = [], onOpen, openLabel, fit = 'width', children, className = '' }) {
-  const stage = <Stage src={src} name={name} priority fit={fit} className="aspect-[4/3] max-h-[60vh] w-full" />
+// stage={false} leaves the stage out for things that have no render at all
+// (a place); the facts then take the full width.
+export default function DetailLayout({ src, name, maker, numbers = [], onOpen, openLabel, fit = 'width', stage: showStage = true, children, className = '' }) {
+  const stage = showStage && <Stage src={src} name={name} priority fit={fit} className="aspect-[4/3] max-h-[60vh] w-full" />
   return (
-    <div className={`grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start ${className}`}>
-      {onOpen ? (
+    <div className={`grid gap-8 ${showStage ? 'md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start' : ''} ${className}`}>
+      {!showStage ? null : onOpen ? (
         <button type="button" aria-label={openLabel} onClick={onOpen} className={`block w-full cursor-zoom-in rounded-2xl ${focusRing}`}>
           {stage}
         </button>

@@ -128,7 +128,7 @@ describe('tabs', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'NPC factions' }))
     expect(where()).toBe('/poi?section=npcs')
     const list = screen.getByRole('list', { name: 'NPC factions' })
-    expect(within(list).getByRole('link', { name: /Nine Tails/ })).toHaveAttribute('href', '/poi/npc/ninetails')
+    expect(within(list).getByRole('link', { name: /Nine Tails/ })).toHaveAttribute('href', '/npc-loadouts?faction=ninetails')
   })
 
   it('keeps the old faction search address working', () => {

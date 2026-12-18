@@ -52,8 +52,8 @@ const LootDB = lazy(() => import('./pages/LootDB'))
 const ItemDetail = lazy(() => import('./pages/LootDB/ItemDetail'))
 const LootItemRedirect = lazy(() => import('./pages/LootDB/LootItemRedirect'))
 const POI = lazy(() => import('./pages/POI'))
-const POIDetail = lazy(() => import('./pages/POIDetail'))
-const POIChildren = lazy(() => import('./pages/POIChildren'))
+const LocationDetail = lazy(() => import('./pages/POI/LocationDetail'))
+const LocationChildren = lazy(() => import('./pages/POI/LocationChildren'))
 const PaintBrowser = lazy(() => import('./pages/PaintBrowser'))
 const PaintDetail = lazy(() => import('./pages/PaintDetail'))
 const ArmorSetDetail = lazy(() => import('./pages/ArmorSetDetail'))
@@ -172,9 +172,9 @@ export default function App() {
                       <Route path="/loot/:uuid/detail" element={<ItemDetail />} />
                       <Route path="/loot/:uuid" element={<LootItemRedirect />} />
                       <Route path="/poi" element={<POI />} />
-                      <Route path="/poi/at/:parentSlug" element={<POIChildren />} />
-                      <Route path="/poi/:slug" element={<POIDetail />} />
-                      <Route path="/poi/:type/:slug" element={<POIDetail />} />
+                      <Route path="/poi/at/:parentSlug" element={<LocationChildren />} />
+                      <Route path="/poi/:slug" element={<LocationDetail />} />
+                      <Route path="/poi/:type/:slug" element={<LocationDetail />} />
                       <Route path="/missions" element={<Missions />} />
                       <Route path="/contracts" element={<Navigate to="/missions" replace />} />
                       <Route path="/shops" element={<Shops />} />

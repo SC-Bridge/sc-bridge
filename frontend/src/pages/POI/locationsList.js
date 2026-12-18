@@ -88,7 +88,8 @@ export function findsNote(best) {
   return best ? `Finds up to ${best.toLowerCase()}` : null
 }
 
-// NPC factions that drop loot: [{ key, name, items, best, to }].
+// NPC factions that drop loot: [{ key, name, items, best, to }]. Each links to
+// its NPC loadouts: the loot data keys NPC drops by loadout, not faction.
 export function lootFactions(npcs, q = '') {
   const needle = q.trim().toLowerCase()
   return (npcs || [])
@@ -98,7 +99,7 @@ export function lootFactions(npcs, q = '') {
       name: n.name || capitalise(friendlyFaction(n.key)),
       items: n.itemCount ?? 0,
       best: bestRarity(n.rarities),
-      to: `/poi/npc/${encodeURIComponent(n.key)}`,
+      to: `/npc-loadouts?faction=${encodeURIComponent(n.key)}`,
     }))
     .filter((n) => !needle || n.name.toLowerCase().includes(needle))
     .sort((a, b) => a.name.localeCompare(b.name))

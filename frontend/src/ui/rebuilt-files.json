@@ -130,5 +130,12 @@
   "src/pages/NPCLoadouts/npcFacts.js",
   "src/pages/POI/index.jsx",
   "src/pages/POI/locationsList.js",
-  "src/pages/POI/ShopStockDialog.jsx"
+  "src/pages/POI/ShopStockDialog.jsx",
+  "src/pages/POI/LocationDetail.jsx",
+  "src/pages/POI/LocationLoot.jsx",
+  "src/pages/POI/LocationChildren.jsx",
+  "src/pages/POI/ShopDetail.jsx",
+  "src/pages/POI/ItemRows.jsx",
+  "src/pages/POI/locationFacts.js",
+  "src/pages/POI/useAddressFilters.js"
 ]
