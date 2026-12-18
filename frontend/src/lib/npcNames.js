@@ -121,7 +121,7 @@ export function formatLoadoutName(raw) {
 }
 
 /**
- * Format an NPC actor name for display in the item detail panel.
+ * Format an NPC actor name for display on the item detail page.
  * Handles both loadout names (e.g. "Horizon_Grunt_04") and raw
  * EntityClassDefinition actor names from loot extraction data.
  */

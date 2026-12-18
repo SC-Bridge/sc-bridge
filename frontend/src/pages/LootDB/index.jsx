@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import {
   useLoot, useLootCollection, toggleLootWishlist, useLootWishlist, useLootCrafted, useLootSavedBuilds,
   setLootCollectionQuantity, updateBlueprintBuild,
@@ -27,7 +27,6 @@ import ItemEntry from './ItemEntry'
 import FeaturedItem from './FeaturedItem'
 import YourCollection from './YourCollection'
 import CompareBar from './CompareBar'
-import DetailPanel from './DetailPanel'
 
 const VIEWS = [
   { value: 'tiles', label: 'Tiles' },
@@ -67,9 +66,6 @@ function ChoiceSelect({ label, values = [], excluded = [], options, all, onChang
 }
 
 export default function LootDB() {
-  const { uuid: routeUuid } = useParams()
-  const navigate = useNavigate()
-  const { pathname } = useLocation()
   const [params, setParams] = useSearchParams()
   const { data: session } = useSession()
   const signedIn = !!session?.user
@@ -163,20 +159,11 @@ export default function LootDB() {
     return { checked, disabled: !checked && (full || otherCategory) }
   }
 
-  // The build panel opens from ?build=, and /loot/:uuid still opens the item
-  // panel until the detail page replaces it (plan 22).
+  // A saved build opens on its item's detail page. An older ?build= link is
+  // sent there once the player's builds have loaded.
+  const buildHref = (b) => `/loot/${b.baseUuid}/detail?build=${b.id}`
   const buildParam = params.get('build')
-  const openBuild = buildParam ? buildItems.find((b) => String(b._build.id) === buildParam) : null
-  const panel = openBuild ? { uuid: openBuild.uuid, build: openBuild._build } : routeUuid ? { uuid: routeUuid, build: null } : null
-  const buildHref = (id) => {
-    const next = new URLSearchParams(params)
-    next.set('build', id)
-    return `${pathname}?${next}`
-  }
-  const closePanel = () => {
-    if (openBuild) update({ build: null }, { keepPage: true })
-    else navigate('/loot', { replace: true })
-  }
+  const oldBuild = buildParam ? buildItems.find((b) => String(b._build.id) === buildParam) : null
 
   async function act(run, refetch, message) {
     setActionError(null)
@@ -191,6 +178,7 @@ export default function LootDB() {
   const onSetCollected = (uuid, qty) => act(() => setLootCollectionQuantity(uuid, Math.max(0, qty)), collection.refetch, "Your collection didn't update. Try again.")
   const onSetMade = (id, qty) => act(() => updateBlueprintBuild(id, { craftedQuantity: Math.max(0, qty) }), savedBuilds.refetch, "Your build count didn't update. Try again.")
 
+  if (oldBuild) return <Navigate to={buildHref(oldBuild._build)} replace />
   if (loot.loading) return <LoadingState shape="grid" label="Loading items" />
   if (loot.error) {
     return <ErrorState title="The item list didn't load" description="Check your connection, then try again." onRetry={loot.refetch} />
@@ -296,7 +284,7 @@ export default function LootDB() {
               key={item._build ? `build-${item._build.id}` : item.uuid}
               item={item}
               view={f.view}
-              to={item._build ? buildHref(item._build.id) : `/loot/${item.uuid}/detail`}
+              to={item._build ? buildHref(item._build) : `/loot/${item.uuid}/detail`}
               withCategory={f.category === 'all'}
               crafted={signedIn ? craftedMap?.[item.uuid] ?? 0 : 0}
               signedIn={signedIn}
@@ -322,21 +310,6 @@ export default function LootDB() {
         onClear={() => setCompare([])}
       />
 
-      {panel && (
-        <DetailPanel
-          uuid={panel.uuid}
-          build={panel.build}
-          manufacturerName={all?.find((i) => i.uuid === panel.uuid)?.manufacturer_name ?? null}
-          collectionQty={collected.get(panel.uuid) ?? 0}
-          craftedQty={craftedMap?.[panel.uuid] ?? 0}
-          onSetCollectionQty={onSetCollected}
-          onSetBuildQty={onSetMade}
-          wishlisted={wishlistIds.has(panel.uuid)}
-          onToggleWishlist={onToggleWishlist}
-          isAuthed={signedIn}
-          onClose={closePanel}
-        />
-      )}
     </div>
   )
 }

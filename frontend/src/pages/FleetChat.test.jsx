@@ -16,7 +16,6 @@ vi.mock('../hooks/useAPI', () => ({
   deleteChat: vi.fn(),
   renameChat: vi.fn(),
 }))
-vi.mock('../hooks/useLootDetailPane', () => ({ useLootDetailPane: () => ({ openDetail: vi.fn(), detailNode: null }) }))
 
 const ACCOUNTS = [
   { id: 1, label: 'Main', color: '#22d3ee', is_primary: 1 },

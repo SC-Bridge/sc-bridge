@@ -63,7 +63,6 @@ vi.mock('../hooks/useAPI', () => ({
   useLootWishlist: (on) => ready(on ? state.wishlist : null),
   useLootCrafted: (on) => ready(on ? state.crafted : null),
   useLootSavedBuilds: (on) => ready(on ? state.builds : null),
-  useLootItem: () => ({ data: null, loading: false, error: null }),
   ...api,
 }))
 
@@ -71,15 +70,6 @@ vi.mock('../lib/auth-client', () => ({ useSession: () => ({ data: state.session 
 
 vi.mock('../hooks/useRenderVariants', () => ({
   useRenderVariants: () => ({ variants: [], loading: false, error: null }),
-}))
-
-vi.mock('./LootDB/DetailPanel', () => ({
-  default: ({ uuid, build, onClose }) => (
-    <div role="dialog" aria-label="Item detail">
-      <span>panel {uuid} {build ? `build ${build.name}` : 'base'}</span>
-      <button type="button" onClick={onClose}>Close panel</button>
-    </div>
-  ),
 }))
 
 function Where() {
@@ -92,7 +82,6 @@ function page(path = '/loot') {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/loot" element={<><LootDB /><Where /></>} />
-        <Route path="/loot/:uuid" element={<><LootDB /><Where /></>} />
         <Route path="/loot/:uuid/detail" element={<Where />} />
       </Routes>
     </MemoryRouter>,
@@ -412,17 +401,21 @@ describe('Item Finder: signed in', () => {
 describe('Item Finder: saved builds', () => {
   const builds = { w1: [{ id: 9, name: 'Full Send', crafted: 1, blueprintId: 4, multipliers: {} }] }
 
-  it('lists a saved build and opens it in the build panel', async () => {
+  it('lists a saved build and opens it on the item’s detail page', async () => {
     signIn()
     state.builds = builds
     page('/loot?category=weapon')
     const tile = within(list()).getByRole('link', { name: /Full Send/ })
     expect(tile).toHaveTextContent('Your build of Arrowhead')
     await userEvent.click(tile)
-    expect(search().get('build')).toBe('9')
-    expect(screen.getByRole('dialog', { name: 'Item detail' })).toHaveTextContent('panel w1 build Full Send')
-    await userEvent.click(screen.getByRole('button', { name: 'Close panel' }))
-    expect(search().get('build')).toBeNull()
+    expect(where()).toBe('/loot/w1/detail?build=9')
+  })
+
+  it('sends the older ?build= address to the build’s detail page', () => {
+    signIn()
+    state.builds = builds
+    page('/loot?build=9')
+    expect(where()).toBe('/loot/w1/detail?build=9')
   })
 
   it('counts builds made', async () => {
@@ -431,15 +424,6 @@ describe('Item Finder: saved builds', () => {
     page('/loot?category=weapon')
     await userEvent.click(screen.getByRole('button', { name: 'One more, Made, Full Send' }))
     expect(api.updateBlueprintBuild).toHaveBeenCalledWith(9, { craftedQuantity: 2 })
-  })
-})
-
-describe('Item Finder: older addresses', () => {
-  it('still opens /loot/:uuid in the panel until the detail page replaces it', async () => {
-    page('/loot/a1')
-    expect(screen.getByRole('dialog', { name: 'Item detail' })).toHaveTextContent('panel a1 base')
-    await userEvent.click(screen.getByRole('button', { name: 'Close panel' }))
-    expect(where()).toBe('/loot')
   })
 })
 

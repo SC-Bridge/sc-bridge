@@ -1,7 +1,7 @@
 /**
  * Extract the loot uuid from a /loot/<uuid> (or /loot/<uuid>/detail) href.
- * Returns null for any other href. Used to intercept component links in chat
- * and open the item detail pane in place instead of navigating.
+ * Returns null for any other href. Used to point component links in chat at
+ * the item's detail page.
  */
 export function parseLootUuid(href) {
   if (typeof href !== 'string') return null

@@ -1949,7 +1949,17 @@ export async function getLootByUuid(db: D1Database, uuid: string, isPTU = false)
     }
   }
 
-  return { ...item, locations: locationsByType, item_details: details };
+  // The blueprints that make this item, so the detail page can link to them.
+  // Matched like the crafted counter: output_item against class_name, any case.
+  const blueprints = className
+    ? (await db.prepare(`
+        SELECT id, craft_time_seconds FROM ${t("crafting_blueprints")}
+        WHERE output_item IS NOT NULL AND LOWER(output_item) = LOWER(?)
+        ORDER BY id
+      `).bind(className).all<{ id: number; craft_time_seconds: number }>()).results
+    : [];
+
+  return { ...item, locations: locationsByType, item_details: details, blueprints };
 }
 
 export async function getUserLootCollection(db: D1Database, userId: string): Promise<CollectionEntry[]> {

@@ -79,13 +79,14 @@ All filter/sort/pagination state uses URL query strings (`useSearchParams`) for 
 
 `LootDB/` is the first directory-based page decomposition:
 - `index.jsx` — Main component (ambient collection/wishlist, category strip, stat cards, filters)
-- `DetailPanel.jsx` — Item detail slide-over + stat helpers/constants + resistance bars
-- `FullItemDetail.jsx` — Full page detail view for ship components (at `/loot/:uuid/detail`)
+- `ItemDetail.jsx` — The one item detail page for every category (at `/loot/:uuid/detail`; `?build=ID` shows a saved build). `/loot/:uuid` and the old `/loot?build=ID` redirect here. NPC loadouts and Fleet Chat link to it; there is no slide-over any more
+- `detailFacts.js` — Pure helpers for the detail page: key numbers (armour = six resistances), stat groups, and place/shop/NPC/mission/blueprint rows
+- `ReportPriceDialog.jsx` — Report a player price (kit Dialog, sheet on phones)
+- `LootItemRedirect.jsx` — `/loot/:uuid` → `/loot/:uuid/detail`
 - `CategoryStrip.jsx` — Horizontal icon+label category pills with counts
 - `CategoryStatConfig.js` — Per-category stat display configurations
 - `ItemCard.jsx` — Category-aware cards with stats, manufacturer, collected overlay
 - `ItemCardStats.jsx` — Category-specific stat zone renderer (DPS, resistance bars, size/grade)
-- `ResistanceBar.jsx` — Color-coded horizontal resistance visualization
 - `CompareDrawer.jsx` — Bottom-anchored compare drawer (max 3 same-category items)
 - `CompareTable.jsx` — Side-by-side stat comparison with winner highlighting
 - `InlineExpand.jsx` — Lightweight inline detail for simple items

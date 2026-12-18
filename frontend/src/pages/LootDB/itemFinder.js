@@ -26,7 +26,7 @@ export const CATEGORY_NAMES = {
 }
 
 // One item's category in the singular, for a tile's summary line.
-const CATEGORY_ONE = {
+export const CATEGORY_ONE = {
   weapon: 'Weapon', melee: 'Melee', armour: 'Armour', clothing: 'Clothing', attachment: 'Attachment',
   consumable: 'Consumable', harvestable: 'Harvestable', carryable: 'Carryable', prop: 'Prop',
   utility: 'Utility', ship_weapon: 'Ship weapon', ship_component: 'Ship component', missile: 'Missile', unknown: 'Other',

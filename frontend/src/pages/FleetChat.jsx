@@ -3,7 +3,6 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeSanitize from 'rehype-sanitize'
 import { useChats, useChat, sendChatMessage, deleteChat, renameChat } from '../hooks/useAPI'
-import { useLootDetailPane } from '../hooks/useLootDetailPane'
 import { parseLootUuid } from '../lib/lootLinks'
 import AccountFilter from '../components/AccountFilter'
 import { accountName, analysisAccountsValue } from '../lib/accounts'
@@ -19,20 +18,15 @@ import { Loader, Send, Plus, Trash2, MessageSquare, AlertCircle, Pencil } from '
 export default function FleetChat({ provider, model, accounts, accountFilter }) {
   const { data: chatsData, refetch: refetchChats } = useChats()
   const chats = chatsData?.chats || []
-  const { openDetail, detailNode } = useLootDetailPane()
 
-  // Component links (/loot/<uuid>) open the item-detail pane in place instead
-  // of navigating away; all other links open normally in a new tab.
+  // Component links (/loot/<uuid>) open the item's detail page in a new tab,
+  // like every other link, so the conversation stays where it is.
   const mdComponents = {
     a: ({ href, children, ...props }) => {
       const uuid = parseLootUuid(href)
       if (uuid) {
         return (
-          <a
-            href={href}
-            onClick={(e) => { e.preventDefault(); openDetail(uuid) }}
-            className="text-sc-accent underline decoration-dotted cursor-pointer"
-          >
+          <a href={`/loot/${uuid}/detail`} target="_blank" rel="noopener noreferrer" className="text-sc-accent underline decoration-dotted">
             {children}
           </a>
         )
@@ -307,9 +301,6 @@ export default function FleetChat({ provider, model, accounts, accountFilter }) 
           </button>
         </div>
       </div>
-
-      {/* Item-detail slide-over — opens in place when a component link is clicked */}
-      {detailNode}
     </div>
   )
 }

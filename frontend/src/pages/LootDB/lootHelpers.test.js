@@ -192,7 +192,7 @@ describe('buildSyntheticItem (#90 — builds as Item-Finder items)', () => {
   })
 })
 
-describe('applyBuildMultipliers (shared by card + detail panel)', () => {
+describe('applyBuildMultipliers (shared by card + detail page)', () => {
   it('scales mapped fields and recomputes dps without mutating the input', () => {
     const det = { damage: 40, rounds_per_minute: 650, dps: 157.1, effective_range: 50 }
     const out = applyBuildMultipliers(det, { weapon_damage: 1.2, weapon_firerate: 1.1 })
