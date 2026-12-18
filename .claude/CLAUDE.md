@@ -93,6 +93,15 @@ All filter/sort/pagination state uses URL query strings (`useSearchParams`) for 
 - `setFacts.js` — Pure helpers for the armour set page (`pages/ArmorSetDetail.jsx`, `/loot/sets/:setSlug`): pieces head to toe, per-piece resistances, where-to-find merged across pieces
 - `lootHelpers.js` — `extractSetName`, `buildShoppingList`, build multipliers, staleness
 
+`Crafting/` is rebuilt on the Showroom kit in UX overhaul plan 24 (Quality sim and My blueprints content follow in plan 25):
+- `CraftingTabs.jsx` — Crafting's header and tab row (Blueprints `/crafting`, Quality sim `/crafting/sim`, My blueprints `/crafting/saved`); every Crafting page renders inside it
+- `Blueprints.jsx` — Blueprint list: category strip (`?type`, remembered in localStorage `blueprintType`), search `?q`, sub-filters `?f_<axis>`, signed-in Show `?state` (owned, wishlist, sim = saved builds), tiles/rows (`blueprintView`), compare
+- `BlueprintEntry.jsx` — One blueprint or saved build as a tile or row; Compare, Owned, wishlist and Quality sim sit beside the tile link
+- `BlueprintCompare.jsx` — Compare bar and side-by-side table (max 3, one category)
+- `BlueprintDetail.jsx` — `/crafting/:id` on DetailLayout: materials linked to `/mining/element/:id`, places to mine linked to `/mining/location/:id` (needs `useMining`; rows show unlinked if it fails), how to get it, tabs Materials / Quality sim (`?tab=quality`, `?build=ID`)
+- `blueprintFacts.js` — Pure list and detail rules. Armour resistance shows `(1−v)%` like the item page (the stored value is a damage multiplier); ammo blueprints are titled by `bp.name` (their `base_stats.item_name` is the gun)
+- `v2/` keeps only `statConfig`, `computeMaxStats` and `blueprintCategory`, which the new pages use
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |

@@ -5,6 +5,7 @@ import { useCrafting } from '../../hooks/useAPI'
 import LoadingState from '../../components/LoadingState'
 import ErrorState from '../../components/ErrorState'
 import PageHeader from '../../components/PageHeader'
+import CraftingTabs from './CraftingTabs'
 import QualitySim from './QualitySim'
 import { TYPE_LABELS, SUBTYPE_LABELS, TYPE_COLORS, TYPE_ORDER, formatTime, resourceColor } from './craftingUtils'
 
@@ -158,10 +159,11 @@ export default function QualitySimPage() {
       .map(([key, count]) => ({ key, label: SUBTYPE_LABELS[key] || key, count }))
   }, [filtered, selectedType])
 
-  if (loading) return <LoadingState fullScreen message="Loading crafting data..." />
-  if (error) return <ErrorState message={error} onRetry={refetch} />
+  if (loading) return <CraftingTabs current="sim"><LoadingState message="Loading crafting data..." /></CraftingTabs>
+  if (error) return <CraftingTabs current="sim"><ErrorState message={error} onRetry={refetch} /></CraftingTabs>
 
   return (
+    <CraftingTabs current="sim">
     <div className="space-y-4">
       <PageHeader
         title="Quality Simulator"
@@ -335,5 +337,6 @@ export default function QualitySimPage() {
         </div>
       )}
     </div>
+    </CraftingTabs>
   )
 }

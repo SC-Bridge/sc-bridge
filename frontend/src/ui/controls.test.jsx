@@ -107,6 +107,15 @@ describe('Tabs (WAI-ARIA tabs pattern)', () => {
     expect(tab.className).toMatch(TOUCH)
   })
 
+  it('scrolls the tab row sideways only, never up and down', () => {
+    // Overflow-x auto makes overflow-y auto too, and the tabs overlap the
+    // row's bottom line by a pixel, which drew a scrollbar beside the tabs.
+    render(<TabsDemo />)
+    const list = screen.getByRole('tablist', { name: 'Ship view' })
+    expect(list.className).toContain('overflow-x-auto')
+    expect(list.className).toContain('overflow-y-hidden')
+  })
+
   it('keeps only the selected tab in the Tab order', () => {
     render(<TabsDemo />)
     expect(screen.getByRole('tab', { name: 'Stats' })).toHaveAttribute('tabindex', '0')
