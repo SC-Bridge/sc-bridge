@@ -90,7 +90,7 @@ export const SOURCES = {
   dynamic: 'Missions',
 }
 const SOURCE_ONE = { contract: 'Contract', mission_board: 'Mission board', service_beacon: 'Service beacon', dynamic: 'Mission' }
-const CONTRACT_GIVERS = { wikelo: 'Wikelo', gfs: "Gilly's Flight School", ruto: 'Ruto' }
+export const CONTRACT_GIVERS = { wikelo: 'Wikelo', gfs: "Gilly's Flight School", ruto: 'Ruto' }
 
 // Missions and contracts in one shape. missionData is /gamedata/missions.
 export function missionEntries(contracts, missionData) {
@@ -107,6 +107,7 @@ export function missionEntries(contracts, missionData) {
       category: c.category,
       giver: CONTRACT_GIVERS[c.giver_slug] || c.giver_slug || null,
       giver_slug: c.giver_slug || null,
+      giver_key: c.giver_slug || null,
       reward_amount: c.reward_amount || 0,
       reward_text: c.reward_text || null,
       reward_vehicle_slug: c.reward_vehicle_slug || null,
@@ -131,6 +132,7 @@ export function missionEntries(contracts, missionData) {
       category: m.category,
       giver: humanizeMissionGiverSlug(m.giver_name),
       giver_slug: m.giver_slug || null,
+      giver_key: m.giver_name || null,
       min_reputation: m.min_reputation ?? null,
       reward_amount: m.reward_amount || 0,
       reward_max: m.reward_max || 0,
@@ -164,7 +166,8 @@ export function missionEntries(contracts, missionData) {
 
 // The game repeats a mission once per planet or moon. Rows with the same
 // title, pay, kind and rank fold into one, which takes the first giver any
-// of them has.
+// of them has. ids keeps every folded row's id, so a link to any of them
+// (?highlight=m-id) finds the row.
 export function foldVariants(rows) {
   const byKey = new Map()
   for (const r of rows) {
@@ -172,10 +175,12 @@ export function foldVariants(rows) {
     const seen = byKey.get(key)
     if (seen) {
       seen.variants++
+      seen.ids.push(r.id)
       if (!seen.giver && r.giver) seen.giver = r.giver
       if (!seen.giver_slug && r.giver_slug) seen.giver_slug = r.giver_slug
+      if (!seen.giver_key && r.giver_key) seen.giver_key = r.giver_key
     } else {
-      byKey.set(key, { ...r, variants: 1 })
+      byKey.set(key, { ...r, variants: 1, ids: [r.id] })
     }
   }
   return [...byKey.values()]
@@ -249,15 +254,21 @@ export function filterMissions(rows, f) {
   return rows.filter((r) => matches(r, f)).sort((a, b) => by(a, b) * sign)
 }
 
-// The page to show. A highlighted contract (?highlight=id, from an armour
-// set's page) opens on its own page unless the address names one.
+// The row a link opens: ?highlight=<contract id> (an armour set's page) or
+// ?highlight=m-<mission id> (a faction's page), folded or not. null if none.
+export function highlightedRow(rows, highlight) {
+  if (!highlight) return null
+  const id = /^\d+$/.test(highlight) ? `c-${highlight}` : highlight
+  return rows.find((r) => r.id === id || r.ids?.includes(id)) || null
+}
+
+// The page to show. A highlighted row opens on its own page unless the
+// address names one.
 export function pageOf(rows, f, highlight) {
   const count = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   let page = parseInt(f.page, 10)
-  if (!page && highlight) {
-    const i = rows.findIndex((r) => r.contract_id === Number(highlight))
-    if (i >= 0) page = Math.floor(i / PAGE_SIZE) + 1
-  }
+  const target = page ? null : highlightedRow(rows, highlight)
+  if (target) page = Math.floor(rows.indexOf(target) / PAGE_SIZE) + 1
   page = Math.min(Math.max(page || 1, 1), count)
   return { page, count, rows: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) }
 }

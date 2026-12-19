@@ -22,7 +22,7 @@ export default function DetailLayout({ src, name, maker, numbers = [], onOpen, o
       ) : stage}
       <div className="space-y-6">
         <div className="space-y-2">
-          <h1 className="font-wide text-3xl font-semibold text-ink">{name}</h1>
+          <h1 className="break-words font-wide text-2xl font-semibold text-ink sm:text-3xl">{name}</h1>
           {maker && <p className="text-base text-ink-muted">{maker}</p>}
         </div>
         {numbers.length > 0 && <KeyNumbers items={numbers} size="lg" />}

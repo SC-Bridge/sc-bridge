@@ -9,13 +9,21 @@ import FactList from '../../ui/FactList'
 import LinkButton from '../../ui/LinkButton'
 import { focusRing } from '../../ui/focusRing'
 import { missionDetail, missionKind, payText, repFocus } from './missionsList'
+import { factionSlugFor } from './missionPages'
 
 const link = `rounded text-accent underline-offset-4 hover:underline ${focusRing}`
 
-function Detail({ row, ctx }) {
+// The faction's own page when it has one (plan 32), else the list filtered
+// by it.
+function factionTo(row, factions) {
+  const slug = factionSlugFor(row.giver_key, factions)
+  return slug ? `/missions/faction/${encodeURIComponent(slug)}` : `/missions?giver=${encodeURIComponent(row.giver)}`
+}
+
+function Detail({ row, ctx, factions }) {
   const d = missionDetail(row, ctx)
   const facts = [
-    row.giver ? { label: 'Faction', value: <Link to={`/missions?giver=${encodeURIComponent(row.giver)}`} className={link}>{row.giver}</Link> } : null,
+    row.giver ? { label: 'Faction', value: <Link to={factionTo(row, factions)} className={link}>{row.giver}</Link> } : null,
     ...d.facts,
   ].filter(Boolean)
   return (
@@ -67,7 +75,8 @@ function Detail({ row, ctx }) {
 
 // ctx: { prerequisites, rep_requirements, rep_changes }. rep: the reputation
 // the list is filtered by; the row then shows its change to that one.
-export default function MissionRow({ row, ctx, rep, open = false, hideGiver = false }) {
+// factions: the faction slugs that have a page.
+export default function MissionRow({ row, ctx, rep, factions, open = false, hideGiver = false }) {
   const focus = rep ? repFocus(row, ctx?.rep_changes?.[row.mission_id], rep) : null
   const sub = [hideGiver ? null : row.giver, missionKind(row.category), row.is_unlawful ? 'Unlawful' : null].filter(Boolean).join(', ')
   return (
@@ -82,7 +91,7 @@ export default function MissionRow({ row, ctx, rep, open = false, hideGiver = fa
       }
       detail={focus || payText(row)}
     >
-      <Detail row={row} ctx={ctx} />
+      <Detail row={row} ctx={ctx} factions={factions} />
     </Disclosure>
   )
 }

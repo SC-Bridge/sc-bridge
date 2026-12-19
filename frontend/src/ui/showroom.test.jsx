@@ -123,6 +123,16 @@ describe('Stage', () => {
     expect(cls).not.toMatch(/object-(cover|contain)/)
   })
 
+  // A long one-word name ("Headhunters") in the wide face is wider than a
+  // 360 px phone at the desktop size: it steps down there and may wrap.
+  it('keeps a long detail title inside a phone screen', () => {
+    render(<DetailLayout src={IMG} name="Investigation" />)
+    const cls = screen.getByRole('heading', { level: 1 }).className
+    expect(cls).toMatch(/(^|\s)text-2xl(\s|$)/)
+    expect(cls).toMatch(/(^|\s)sm:text-3xl(\s|$)/)
+    expect(cls).toMatch(/(^|\s)break-words(\s|$)/)
+  })
+
   it('fits the detail stage to its width', () => {
     render(<DetailLayout src={IMG} name="Carrack" />)
     expect(screen.getByRole('img', { name: 'Carrack' }).className).toMatch(/(^|\s)h-auto(\s|$)/)
