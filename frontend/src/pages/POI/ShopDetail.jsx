@@ -14,7 +14,7 @@ import ErrorState from '../../ui/ErrorState'
 import EmptyState from '../../ui/EmptyState'
 import LinkButton from '../../ui/LinkButton'
 import ItemRows from './ItemRows'
-import useAddressFilters from './useAddressFilters'
+import useAddressFilters from '../../hooks/useAddressFilters'
 import { shopPageStock } from './locationFacts'
 import { shopTypeLabel, plural } from './locationsList'
 

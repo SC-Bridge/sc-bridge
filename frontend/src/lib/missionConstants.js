@@ -181,7 +181,7 @@ export function cleanDesc(text) {
 }
 
 // ── Slug humanization ──────────────────────────────────────────────────────
-// These are shared between Missions.jsx and FactionDetail.jsx.
+// These are shared between the missions list (pages/Missions) and FactionDetail.jsx.
 // FactionDetail.jsx still has its own copies (separate cleanup pass).
 
 /** Known faction slug → display name */

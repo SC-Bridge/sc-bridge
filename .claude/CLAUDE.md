@@ -65,7 +65,7 @@ data, and item stats. Deployed as a Cloudflare Worker with a D1 database and Rea
 ### Frontend (`/frontend/src/pages/`)
 React SPA. 41 page components including: `Dashboard`, `FleetTable`, `ShipDB`, `ShipDetail`,
 `Insurance`, `Analysis`, `AnalysisHistory`, `Insights`, `Import`, `Account/`, `LootDB/`, `POI`, `POIDetail`,
-`Contracts`, `Orgs`, `OrgProfile`, `OrgSettings`, `Settings`, `Admin`, `UserManagement`,
+`Missions/`, `Orgs`, `OrgProfile`, `OrgSettings`, `Settings`, `Admin`, `UserManagement`,
 `Login`, `Register`, `ForgotPassword`, `ResetPassword`, `TwoFactorVerify`, `VerifyEmail`,
 `AcceptInvitation`, `Shops`, `TradeCommodities`, `LawSystem`, `Careers`,
 `MiningGuide`, `PaintBrowser`, `NPCLoadouts`, `ArmorSetDetail`, `Crafting/`, `About`,
@@ -134,7 +134,14 @@ The location detail pages are rebuilt in UX overhaul plan 30 (`POI/`):
 - `ShopDetail.jsx` — one shop's priced stock (`/loot/locations/shop/:slug`, which matches slug or name); `?q`, `?cat` in the address; items with a loot entry link to `/loot/:uuid/detail`
 - `LocationChildren.jsx` — `/poi/at/:parentSlug`: every place inside a location; `?q`, `?active=1`
 - `ItemRows.jsx` — item rows (thumbnail, linked name, labelled values) shared by the shop page, loot and `ShopStockDialog`
-- `locationFacts.js` — pure rules for these pages (named apart from `LocationDetail.jsx`: on Windows the two names would be the same import); `useAddressFilters.js` — filters kept in the address
+- `locationFacts.js` — pure rules for these pages (named apart from `LocationDetail.jsx`: on Windows the two names would be the same import). Mission titles and kinds come from `pages/Missions/missionsList.js`; a mission whose title has a placeholder links with `&templates=1`
+- Filters kept in the address use `hooks/useAddressFilters.js` (shared with `/missions`)
+
+`Missions/` is `/missions`, rebuilt on the Showroom kit in UX overhaul plan 31 (`/contracts` redirects here; `Contracts.jsx` and `Missions.jsx` are gone):
+- `index.jsx` — Missions and NPC contracts in one list: kit `Tabs` in `?view` (all, factions, reputation), `KeyNumbers`, search `?q`, `FilterBar` with Faction `?giver`, Type `?cat`, "Pays at least" `?pay` (10k/25k/50k/100k; pay-varies missions show only under Any), Source `?source`, Sort `?sort`/`?dir`. Flat list by name, 50 a page (`?page`); "Group by faction" `?group=1` (old default was grouped; `?group=0` still opens flat). Templates hidden unless `?templates=1` (their placeholders in [brackets]). Filters a link set without a control (`?type`, `?rep`, `?guild`) are named with a "Show all missions" button. `?highlight=<contract id>` opens that contract on its page and scrolls to it
+- `MissionRow.jsx` — one row, a kit `Disclosure`: closed shows title, faction, type and pay (or the change to `?rep`); open shows the briefing, CrimeStat warnings, the reward link, a `FactList`, what to deliver, missions to do first and reputation links
+- `MissionFactions.jsx`, `MissionReputation.jsx` — the Factions (Tiles, blueprint givers first) and Reputation (LinkLists) tabs; their givers request has its own retry
+- `missionsList.js` — pure rules: rows from missions + contracts, folding per-planet repeats, filters, sort, pages, facts; `missionKind` and `tidyMissionTitle` are shared with the location pages
 
 ## Cron Jobs (wrangler.toml)
 

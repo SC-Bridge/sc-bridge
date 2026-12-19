@@ -92,7 +92,7 @@ describe('missions', () => {
       data: titles.map((title, id) => ({ id, title, category: 'hauling', reward_amount: 1000 + id, is_dynamic_reward: 0 })),
     })
     expect(rows.map((r) => r.label)).toEqual(['Direct cargo haul', 'Cargo haul', 'Bounty assignment (HRT)', 'Bounty issued (ERT)'])
-    expect(rows[0].to).toBe(`/missions?q=${encodeURIComponent(titles[0])}`)
+    expect(rows[0].to).toBe(`/missions?q=${encodeURIComponent(titles[0])}&templates=1`)
     expect(unnamed).toBe(1)
   })
 
