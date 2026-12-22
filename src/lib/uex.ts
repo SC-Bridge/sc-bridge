@@ -399,11 +399,12 @@ export async function syncUexPrices(
   if (kv && (result.commodities > 0 || result.items > 0)) {
     try {
       const { purgeByPrefix } = await import("./cache");
-      await purgeByPrefix(kv, "loot:");
-      await purgeByPrefix(kv, "gd:shops");
-      await purgeByPrefix(kv, "gd:shop-inv:");
-      await purgeByPrefix(kv, "gd:trade");
-      console.log("[uex] KV cache purged for loot/shop/trade prefixes");
+      const prefixes = ["loot:", "gd:shops", "gd:shop-inv:", "gd:trade"];
+      // Ship component, module and gadget lists carry item buy prices, never
+      // commodity prices, so the 2-hourly commodity sync leaves them cached.
+      if (result.items > 0) prefixes.push("loadout:");
+      for (const prefix of prefixes) await purgeByPrefix(kv, prefix);
+      console.log(`[uex] KV cache purged for prefixes: ${prefixes.join(", ")}`);
     } catch (e) {
       result.errors.push(`KV purge failed: ${e instanceof Error ? e.message : String(e)}`);
     }
