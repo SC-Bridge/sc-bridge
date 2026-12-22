@@ -20,7 +20,8 @@ import { setupTestDatabase } from "./apply-migrations";
  * list. See memory: betterauth-16-twofactor-verified-column-missing.
  */
 
-// Columns better-auth 1.7.14 + active plugins require on each managed table.
+// Columns better-auth 1.7.16 + active plugins require on each managed table
+// (its field lists are the same as 1.7.14's).
 // Extra columns (SC Bridge app columns, legacy webauthnUserID) are allowed.
 const REQUIRED_BA_COLUMNS: Record<string, string[]> = {
   user: [
