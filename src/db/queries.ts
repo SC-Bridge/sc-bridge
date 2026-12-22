@@ -2400,41 +2400,64 @@ export async function getLootSetBySlug(
   const fpsArmour = isPTU ? "ptu_fps_armour" : "fps_armour";
   const fpsHelmets = isPTU ? "ptu_fps_helmets" : "fps_helmets";
   const lilTable = isPTU ? "ptu_loot_item_locations" : "loot_item_locations";
-  const sql = `SELECT lm.*,
-      ${lootHasFlags(isPTU)}
-    FROM ${lmTable} lm
-    WHERE lm.category IN ('armour', 'helmet', 'undersuit')
-      AND lm.name NOT IN ('<= PLACEHOLDER =>')
-      AND lm.category IS NOT NULL AND lm.category != ''
-    ORDER BY lm.name ASC`;
-  const result = await db.prepare(sql).all();
 
-  // Filter to matching set pieces
-  const matchingItems: Record<string, unknown>[] = [];
+  // Find the set's pieces. The slug is computed from each item's name, not
+  // stored, so every armour row has to be looked at: read only the columns
+  // the slug is built from. Reading every row in full here (2.2 MB a request
+  // on 5.0.0-live) is what overloaded D1 when several set pages were opened
+  // at once.
+  const candidates = await db
+    .prepare(
+      `SELECT lm.id, lm.name, lm.manufacturer_name
+       FROM ${lmTable} lm
+       WHERE lm.category IN ('armour', 'helmet', 'undersuit')
+         AND lm.name NOT IN ('<= PLACEHOLDER =>')
+         AND lm.category IS NOT NULL AND lm.category != ''
+       ORDER BY lm.name ASC`,
+    )
+    .all<{ id: number; name: string; manufacturer_name: string | null }>();
+
+  const pieceIds: number[] = [];
   let setName: string | null = null;
   let manufacturer: string | null = null;
-  const armourIds: number[] = [];
-  const helmetIds: number[] = [];
 
-  for (const row of result.results) {
-    const item = row as Record<string, unknown>;
-    const sn = extractSetName(
-      item.name as string,
-      item.manufacturer_name as string | null
-    );
+  for (const candidate of candidates.results) {
+    const sn = extractSetName(candidate.name, candidate.manufacturer_name);
     if (!sn) continue;
     if (makeSetSlug(sn) !== setSlug) continue;
 
     if (!setName) setName = sn;
-    if (!manufacturer && item.manufacturer_name)
-      manufacturer = item.manufacturer_name as string;
+    if (!manufacturer && candidate.manufacturer_name)
+      manufacturer = candidate.manufacturer_name;
+    pieceIds.push(candidate.id);
+  }
 
+  if (!setName || pieceIds.length === 0) return null;
+
+  // Full rows and has_* flags for the set's own pieces only, kept in the
+  // name order found above.
+  const pieceRows = await db
+    .prepare(
+      `SELECT lm.*,
+        ${lootHasFlags(isPTU)}
+      FROM ${lmTable} lm
+      WHERE lm.id IN (SELECT value FROM json_each(?))`,
+    )
+    .bind(JSON.stringify(pieceIds))
+    .all<Record<string, unknown>>();
+  const pieceRowById = new Map(pieceRows.results.map((row) => [row.id as number, row]));
+
+  const matchingItems: Record<string, unknown>[] = [];
+  const armourIds: number[] = [];
+  const helmetIds: number[] = [];
+
+  for (const id of pieceIds) {
+    const item = pieceRowById.get(id);
+    if (!item) continue;
     matchingItems.push(item);
     if (item.fps_armour_id) armourIds.push(item.fps_armour_id as number);
     if (item.fps_helmet_id) helmetIds.push(item.fps_helmet_id as number);
   }
-
-  if (!setName || matchingItems.length === 0) return null;
 
   // Batch-fetch linked item details (2 queries instead of N)
   const detailMap = new Map<string, Record<string, unknown>>();
@@ -2466,7 +2489,6 @@ export async function getLootSetBySlug(
   }
 
   // Batch-fetch locations for all set pieces
-  const pieceIds = matchingItems.map(i => i.id as number);
   const locMap = new Map<number, Record<string, Record<string, unknown>[]>>();
   if (pieceIds.length > 0) {
     const locPlaceholders = pieceIds.map(() => '?').join(',');
