@@ -10,7 +10,8 @@ import { focusRing } from './focusRing'
 // that is its own link (a shop, then where it is): the row's name is then the
 // row's link, not the whole row. items: [{ key, label, to?, detail?, place?,
 // value? }]. initial shows that many rows and a button for the rest. With no
-// rows, nothing.
+// rows, nothing. `values` ([{ label, value }]) puts labelled figures on the
+// right in place of `value` (a commodity's best buy and best sell).
 export default function LinkList({ label, items, initial, className = '' }) {
   const [all, setAll] = useState(false)
   if (!items || items.length === 0) return null
@@ -34,7 +35,7 @@ export default function LinkList({ label, items, initial, className = '' }) {
   )
 }
 
-function Row({ label, to, detail, place, value }) {
+function Row({ label, to, detail, place, value, values }) {
   if (place) return <PlaceRow label={label} to={to} detail={detail} place={place} value={value} />
   const body = (
     <>
@@ -43,6 +44,16 @@ function Row({ label, to, detail, place, value }) {
         {detail && <span className="block break-words text-sm text-ink-muted">{detail}</span>}
       </span>
       {value && <span className="shrink-0 text-right text-base font-semibold tabular-nums text-ink">{value}</span>}
+      {values && (
+        <dl className="shrink-0 space-y-1 text-right">
+          {values.map((v) => (
+            <div key={v.label} className="flex items-baseline justify-end gap-2">
+              <dt className="text-sm text-ink-muted">{v.label}</dt>
+              <dd className="text-base font-semibold tabular-nums text-ink">{v.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </>
   )
   if (!to) return <div className="flex min-h-11 items-center gap-4 px-4 py-3">{body}</div>

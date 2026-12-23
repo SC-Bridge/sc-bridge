@@ -47,6 +47,22 @@ describe('LinkList', () => {
     expect(screen.getAllByRole('link')).toHaveLength(3)
   })
 
+  // UX overhaul plan 34: a commodity row shows its best buy and best sell.
+  it('shows labelled values on the right of a row', () => {
+    inRouter(
+      <LinkList
+        label="Commodities"
+        items={[{ key: 'a', label: 'Agricium', to: '/trade?commodity=agricium', detail: 'Metals', values: [{ label: 'Buy', value: '25.34 aUEC' }, { label: 'Sell', value: 'No price' }] }]}
+      />,
+    )
+    const link = screen.getByRole('link', { name: /Agricium/ })
+    expect(link).toHaveAttribute('href', '/trade?commodity=agricium')
+    expect(within(link).getByText('Buy')).toBeInTheDocument()
+    expect(within(link).getByText('25.34 aUEC')).toBeInTheDocument()
+    expect(within(link).getByText('Sell')).toBeInTheDocument()
+    expect(within(link).getByText('No price')).toBeInTheDocument()
+  })
+
   it('shows the first rows and a button for the rest', async () => {
     inRouter(<LinkList label="Places" items={ROWS} initial={5} />)
     expect(screen.getAllByRole('listitem')).toHaveLength(5)
