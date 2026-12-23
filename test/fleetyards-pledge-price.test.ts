@@ -138,3 +138,59 @@ describe("POST /api/admin/rsi/ship-status also syncs pledge prices", () => {
     expect(await readRow(id)).toEqual({ pledge_price: 90, on_sale: 1 });
   });
 });
+
+/**
+ * Fleetyards lists a ship RSI has not priced with pledgePrice 0 (the MISC
+ * RAPTOR at 5.0.0: pledgePrice 0, onSale false). No pledge is free, so 0 means
+ * "no price": it is never stored, and a 0 stored by an earlier run is cleared.
+ */
+describe("syncPledgePrices — a Fleetyards price of 0 is not a price", () => {
+  const z = `fyz${crypto.randomUUID().slice(0, 6)}`;
+  let unpriced: number;
+  let priced: number;
+  let storedZero: number;
+  let storedZeroNoFyPrice: number;
+
+  const ships = () => [
+    fyShip(`${z}-raptor`, "RAPTOR", 0, true),
+    fyShip(`${z}-priced`, "Priced", 0, false),
+    fyShip(`${z}-zero`, "Zero", 0, false),
+    fyShip(`${z}-zeronull`, "Zero Null", null, false),
+  ];
+
+  beforeAll(async () => {
+    await setupTestDatabase(env.DB);
+    unpriced = await seed(`${z}-raptor`);
+    priced = await seed(`${z}-priced`, { price: 350 });
+    storedZero = await seed(`${z}-zero`, { price: 0 });
+    storedZeroNoFyPrice = await seed(`${z}-zeronull`, { price: 0 });
+    stubFleetyards(ships());
+    await syncPledgePrices(env.DB);
+  });
+
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("does not store 0 on a ship with no price, and still applies on-sale", async () => {
+    expect(await readRow(unpriced)).toEqual({ pledge_price: null, on_sale: 1 });
+  });
+
+  it("keeps our price when Fleetyards sends 0", async () => {
+    expect(await readRow(priced)).toEqual({ pledge_price: 350, on_sale: 0 });
+  });
+
+  it("clears a stored 0 when Fleetyards still sends 0", async () => {
+    expect(await readRow(storedZero)).toEqual({ pledge_price: null, on_sale: 0 });
+  });
+
+  it("clears a stored 0 when Fleetyards has no price at all", async () => {
+    expect(await readRow(storedZeroNoFyPrice)).toEqual({ pledge_price: null, on_sale: 0 });
+  });
+
+  it("writes nothing on a second run with the same data", async () => {
+    stubFleetyards(ships());
+    const result = await syncPledgePrices(env.DB);
+    expect(result.updated).toBe(0);
+  });
+});
