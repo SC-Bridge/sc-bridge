@@ -161,6 +161,14 @@ The mission and faction pages are rebuilt in UX overhaul plan 32 (`Missions/`; t
 - Elements and places are `LinkList`s linking to `/mining/element/:id` and `/mining/location/:id`; equipment is `Tile`s with the 512 render, linking to `/mining/:type/:id`; rock types are `Disclosure`s with a `DataTable` of their elements; refining is a `DataTable`; the calculator tab renders `RockCalculator` unchanged
 - `miningList.js` — pure rules. Where an element is found goes through each place's own `deposits` JSON (`rock_composition_uuid`) → `compositions.composition_json`: the API's deposit rows (`composition_guid`) join to nothing on staging. Resistance is a signed modifier (+50%, −40%). A rock type's `name` is its family ("Asteroid (C-Type)"); the variant from `class_name` is added only where rocks of one kind share a name. `_TEMPLATE`, test, unknown and salvage rock types are left out. A rock can list one element twice (two parts at different quality scale): both rows stay, with a Quality scale column
 
+The mining detail pages are rebuilt on `DetailLayout` in UX overhaul plan 36 (`Mining/`; the old `QualityChart.jsx` is gone):
+- `ElementDetail.jsx` — `/mining/element/:id`: key numbers (instability, signed resistance, places), facts, Where to find it (`LinkList` to `/mining/location/:id`, the best share first) and Rock types it is in (`DataTable`)
+- `LocationDetail.jsx` — `/mining/location/:id`: elements found there (linked), rocks grouped Ship / Vehicle / Hand mining (salvage and plants left out; Rarity and cluster columns only where a rock has them) and a quality spread per kind of rock with `ui/ShareBars`. The spread is matched by name (`qualityFor`): an override named for the rock (`…_QualityOverride_Torite`), else the Pyro override in Pyro, else the tier's default; creature and `_TEMPLATE` spreads never match. The old "Recommended lasers" is gone (it had no basis); the page links to the Rock calculator instead
+- `EquipmentDetail.jsx` — `/mining/:type/:id` (laser, module, gadget; anything else is "No such equipment"): the 2048 render as the picture, numbers, facts and each modifier with whether it helps or hurts
+- `MiningDetailParts.jsx` — what the three share: `WithMining` (loading and error with retry), `Section`, `NotFound`
+- `miningPages.js` — pure rules for all three (named apart from the page files). Places come from each place's own `deposits` JSON, as in `miningList.js`
+- `ui/ShareBars.jsx` — a kit part: how a whole splits into parts, each row with its percentage in words and a bar (`bg-accent` on `bg-line`) for the eye only
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |

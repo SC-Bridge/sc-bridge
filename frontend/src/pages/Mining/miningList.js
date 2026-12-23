@@ -20,7 +20,7 @@ export const TABS = [
 ]
 
 const PLACE_KIND = { planet: 'planet', belt: 'asteroid belt', surface: 'surface' }
-const placeKind = (t) => PLACE_KIND[t] || (t ? t.replace(/_/g, ' ') : 'place')
+export const placeKind = (t) => PLACE_KIND[t] || (t ? t.replace(/_/g, ' ') : 'place')
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const byName = (a, b) => a.name.localeCompare(b.name)
 
@@ -77,7 +77,7 @@ function placeIndex(data) {
 
 const pct = (v) => `${Math.round(v * 100)}%`
 // Resistance is a modifier on the rock, so it keeps its sign: +50%, −40%, 0%.
-const signedPct = (v) => {
+export const signedPct = (v) => {
   const n = Math.round(v * 100)
   return n > 0 ? `+${n}%` : n < 0 ? `−${-n}%` : '0%'
 }

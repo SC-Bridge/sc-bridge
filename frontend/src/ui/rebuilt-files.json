@@ -152,5 +152,11 @@
   "src/pages/Trade/index.jsx",
   "src/pages/Trade/tradeList.js",
   "src/pages/Mining/index.jsx",
-  "src/pages/Mining/miningList.js"
+  "src/pages/Mining/miningList.js",
+  "src/ui/ShareBars.jsx",
+  "src/pages/Mining/ElementDetail.jsx",
+  "src/pages/Mining/LocationDetail.jsx",
+  "src/pages/Mining/EquipmentDetail.jsx",
+  "src/pages/Mining/MiningDetailParts.jsx",
+  "src/pages/Mining/miningPages.js"
 ]
