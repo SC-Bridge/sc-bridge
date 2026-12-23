@@ -2,6 +2,11 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import DepositPicker from './DepositPicker'
 
+// On kit selects since UX overhaul plan 37: picking is a change on the select.
+const rock = () => screen.getByRole('combobox', { name: 'Rock' })
+const dominant = () => screen.getByRole('combobox', { name: /dominant element/i })
+const optionLabels = (select) => [...select.querySelectorAll('option')].map((o) => o.textContent)
+
 // Note: in real data the `name` column mirrors the LOCALIZED deposit_name
 // across every variant of a deposit — the dominant-element regex must
 // operate on `class_name`, not `name`. See feedback memory:
@@ -17,16 +22,13 @@ describe('DepositPicker', () => {
   it('lists distinct deposit_names alphabetically', () => {
     const onChange = vi.fn()
     render(<DepositPicker compositions={FIXTURE_COMPOSITIONS} value={{}} onChange={onChange} />)
-    fireEvent.click(screen.getByRole('button', { name: /select a rock/i }))
-    expect(screen.getByText('Asteroid (C-Type)')).toBeInTheDocument()
-    expect(screen.getByText('Atacamite Deposit')).toBeInTheDocument()
+    expect(optionLabels(rock())).toEqual(['Choose the rock you scanned', 'Asteroid (C-Type)', 'Atacamite Deposit'])
   })
 
   it('picking a deposit fires onChange with { compositionUuid: null, depositName } in generic mode', () => {
     const onChange = vi.fn()
     render(<DepositPicker compositions={FIXTURE_COMPOSITIONS} value={{}} onChange={onChange} />)
-    fireEvent.click(screen.getByRole('button', { name: /select a rock/i }))
-    fireEvent.click(screen.getByText('Atacamite Deposit'))
+    fireEvent.change(rock(), { target: { value: 'Atacamite Deposit' } })
     expect(onChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ depositName: 'Atacamite Deposit', compositionUuid: null }),
     )
@@ -37,7 +39,7 @@ describe('DepositPicker', () => {
     const { rerender } = render(
       <DepositPicker compositions={FIXTURE_COMPOSITIONS} value={{}} onChange={onChange} />,
     )
-    expect(screen.queryByText(/dominant element/i)).toBeNull()
+    expect(screen.queryByRole('combobox', { name: /dominant element/i })).toBeNull()
 
     rerender(
       <DepositPicker
@@ -46,7 +48,7 @@ describe('DepositPicker', () => {
         onChange={onChange}
       />,
     )
-    expect(screen.getByText(/dominant element/i)).toBeInTheDocument()
+    expect(dominant()).toBeInTheDocument()
   })
 
   it('picking a dominant element fires onChange with the variant compositionUuid', () => {
@@ -58,8 +60,7 @@ describe('DepositPicker', () => {
         onChange={onChange}
       />,
     )
-    fireEvent.click(screen.getByRole('button', { name: /all variants/i }))
-    fireEvent.click(screen.getByText(/iron/i))
+    fireEvent.change(dominant(), { target: { value: 'c-atacamite-iron' } })
     expect(onChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ compositionUuid: 'c-atacamite-iron' }),
     )
@@ -80,8 +81,6 @@ describe('DepositPicker', () => {
         onChange={onChange}
       />,
     )
-    fireEvent.click(screen.getByRole('button', { name: /all variants/i }))
-    expect(screen.getByText('Iron (Asteroid)')).toBeInTheDocument()
-    expect(screen.getByText('Iron (Surface)')).toBeInTheDocument()
+    expect(optionLabels(dominant())).toEqual(['Any variant', 'Iron (Asteroid)', 'Iron (Surface)'])
   })
 })

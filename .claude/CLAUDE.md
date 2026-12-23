@@ -169,6 +169,13 @@ The mining detail pages are rebuilt on `DetailLayout` in UX overhaul plan 36 (`M
 - `miningPages.js` — pure rules for all three (named apart from the page files). Places come from each place's own `deposits` JSON, as in `miningList.js`
 - `ui/ShareBars.jsx` — a kit part: how a whole splits into parts, each row with its percentage in words and a bar (`bg-accent` on `bg-line`) for the eye only
 
+The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in UX overhaul plan 37 (`Mining/`); its maths and address params (`ship`, `l<N>`, `m<i>-<j>`, `gadget`, `rock`, `el` via `loadoutCodec`) are unchanged:
+- `RockCalculator.jsx` — kit Selects for ship, laser per slot (a fieldset per slot), modules (grouped Active / Passive with `<optgroup>`) and gadget; the verdict in words ("Can crack" / "Can't crack", best case and power margin in `KeyNumbers`; under 1% shows one decimal, under 0.1% says "Under +0.1%"; times past an hour read "64h 26m"); stability in words with a `ZoneBar`; what's in the rock as a `DataTable` with difficulty in words; bonuses in a `Disclosure` saying help or hurt (`modifierRows` from `miningPages.js`). Saved loadouts: account (`prefs.miningLoadouts`) when signed in, localStorage otherwise; delete asks first in a Dialog. A rock with no figures says so
+- The charge window ("When to release") is hidden on Gavin's call: on staging data it put 62 of 261 rock variants past 100%, and the old "past 90% is a catastrophic shatter" line had no game-data source. Bring it back only after the window maths is checked against the game files
+- `MassSlider.jsx` — the kit `ui/Slider` (arrows ±100, Page Up/Down ±1,000, value as text) plus an "Exact number" box (commit on Enter or leaving it, kept in range, bad text reverts) and a reset
+- `DepositPicker.jsx` — two kit Selects: Rock, then "Dominant element (optional)"
+- `ui/ZoneBar.jsx` — a kit part: stretches of a 0–1 scale on one bar, for the eye only. `ui/Select` takes `{ label, options }` entries as option groups
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |
