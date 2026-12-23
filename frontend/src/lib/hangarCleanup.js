@@ -91,7 +91,8 @@ export function makeCatalog(ships) {
     role: [s.focus, s.classification].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · '),
     focus: s.focus ?? null,
     classification: s.classification ?? null,
-    pledge_price_cents: s.pledge_price != null ? Math.round(s.pledge_price * 100) : null,
+    // A store price of 0 is a ship RSI has not priced, not a free one.
+    pledge_price_cents: s.pledge_price > 0 ? Math.round(s.pledge_price * 100) : null,
     price_auec: s.price_auec ?? null,
     status: s.production_status ?? null,
     pledgeable: s.is_pledgeable == null ? true : !!s.is_pledgeable,

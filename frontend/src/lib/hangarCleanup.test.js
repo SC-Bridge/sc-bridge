@@ -425,3 +425,24 @@ describe('planAccounts', () => {
     expect(r.plans[0].steps).toEqual(buildSteps({ rows, decisions, buys, credit: 7795 }))
   })
 })
+
+// Fleetyards lists a ship RSI has not priced at 0 (the MISC RAPTOR at 5.0.0).
+// No pledge is free, so 0 is "no price", the same as a missing one.
+describe('makeCatalog: a store price of 0 is no price', () => {
+  const catalog = makeCatalog([
+    { id: 60, slug: 'misc-raptor', name: 'MISC RAPTOR', manufacturer_name: 'MISC', pledge_price: 0, is_pledgeable: 1 },
+    { id: 61, slug: 'misc-hull-d', name: 'MISC Hull D', manufacturer_name: 'MISC', pledge_price: 550, is_pledgeable: 1 },
+    { id: 62, slug: 'misc-odyssey', name: 'MISC Odyssey', manufacturer_name: 'MISC', pledge_price: null, is_pledgeable: 1 },
+  ])
+  it('gives a ship priced 0 no store price', () => {
+    expect(catalog.byId.get(60).pledge_price_cents).toBeNull()
+  })
+  it('keeps a real price and a missing one as they were', () => {
+    expect(catalog.byId.get(61).pledge_price_cents).toBe(55000)
+    expect(catalog.byId.get(62).pledge_price_cents).toBeNull()
+  })
+  it('gives a pledge holding that ship no store rebuy price', () => {
+    const row = { id: 1, ships: [{ pledge_price_cents: catalog.byId.get(60).pledge_price_cents }] }
+    expect(rebuyPrice(row, {})).toEqual({ cents: null, source: 'none' })
+  })
+})
