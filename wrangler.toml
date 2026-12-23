@@ -6,7 +6,12 @@
 
 main = "src/index.ts"
 compatibility_date = "2025-02-18"
-compatibility_flags = ["nodejs_compat"]
+# unhandled_rejection_after_microtask_checkpoint (default from 2026-03-03): the
+# runtime checks for unhandled rejections after the microtask queue drains.
+# Without it, a rejected promise that is handled one microtask later is
+# reported as unhandled (cloudflare/workerd issue 6020). better-call rethrows
+# every APIError that way, which fails test/better-auth-email-sign-in.test.ts.
+compatibility_flags = ["nodejs_compat", "unhandled_rejection_after_microtask_checkpoint"]
 account_id = "92557ddeffaf43d64db74acf783ec49d"
 
 # Workers Assets — shared across environments

@@ -30,7 +30,7 @@ interface FleetyardsShip {
   name: string;
   productionStatus: string;
   loaners?: Array<{ slug: string; name: string }>;
-  /** USD on the RSI pledge store; null when RSI lists no price. */
+  /** USD on the RSI pledge store; null or 0 when RSI lists no price. */
   pledgePrice?: number | null;
   /** On sale on the RSI pledge store right now. */
   onSale?: boolean;
@@ -259,10 +259,19 @@ interface PricedVehicleRow extends VehicleRow {
 }
 
 /**
+ * A pledge price is USD above zero. Fleetyards lists a ship RSI has not priced
+ * as 0 (the MISC RAPTOR at 5.0.0), and no pledge is free, so 0 is not a price.
+ */
+function realPrice(price: number | null | undefined): number | null {
+  return typeof price === "number" && price > 0 ? price : null;
+}
+
+/**
  * Work out which vehicles need a new pledge_price / on_sale from the Fleetyards
  * list. Exact slug matches go first so a looser fallback can't claim a vehicle
- * before its own ship does. A null Fleetyards price leaves ours alone. Only
- * changed rows are returned. Pure — exported for testing.
+ * before its own ship does. A Fleetyards price that is missing or 0 leaves ours
+ * alone, and a 0 of ours is cleared to null. Only changed rows are returned.
+ * Pure — exported for testing.
  */
 export function buildPledgePriceUpdates(
   ships: FleetyardsShip[],
@@ -286,7 +295,7 @@ export function buildPledgePriceUpdates(
     if (id == null || claimed.has(id)) continue;
     claimed.add(id);
     const row = byId.get(id)!;
-    const price = typeof ship.pledgePrice === "number" && ship.pledgePrice >= 0 ? ship.pledgePrice : row.pledge_price;
+    const price = realPrice(ship.pledgePrice) ?? realPrice(row.pledge_price);
     const onSale = ship.onSale ? 1 : 0;
     if (price !== row.pledge_price || onSale !== (row.on_sale ?? 0)) {
       updates.push({ id, price, onSale });
