@@ -147,5 +147,8 @@
   "src/pages/Missions/FactionDetail.jsx",
   "src/pages/Missions/missionPages.js",
   "src/pages/Shops/index.jsx",
-  "src/pages/Shops/shopsList.js"
+  "src/pages/Shops/shopsList.js",
+  "src/ui/DataTable.jsx",
+  "src/pages/Trade/index.jsx",
+  "src/pages/Trade/tradeList.js"
 ]

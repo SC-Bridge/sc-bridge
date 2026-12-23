@@ -58,7 +58,7 @@ const PaintBrowser = lazy(() => import('./pages/PaintBrowser'))
 const PaintDetail = lazy(() => import('./pages/PaintDetail'))
 const ArmorSetDetail = lazy(() => import('./pages/ArmorSetDetail'))
 const Shops = lazy(() => import('./pages/Shops'))
-const TradeCommodities = lazy(() => import('./pages/TradeCommodities'))
+const Trade = lazy(() => import('./pages/Trade'))
 const Mining = lazy(() => import('./pages/Mining'))
 const MiningElementDetail = lazy(() => import('./pages/Mining/ElementDetail'))
 const MiningLocationDetail = lazy(() => import('./pages/Mining/LocationDetail'))
@@ -178,7 +178,7 @@ export default function App() {
                       <Route path="/missions" element={<Missions />} />
                       <Route path="/contracts" element={<Navigate to="/missions" replace />} />
                       <Route path="/shops" element={<Shops />} />
-                      <Route path="/trade" element={<TradeCommodities />} />
+                      <Route path="/trade" element={<Trade />} />
                       <Route path="/mining" element={<Mining />} />
                       <Route path="/mining/element/:id" element={<MiningElementDetail />} />
                       <Route path="/mining/location/:id" element={<MiningLocationDetail />} />

@@ -67,7 +67,7 @@ React SPA. 41 page components including: `Dashboard`, `FleetTable`, `ShipDB`, `S
 `Insurance`, `Analysis`, `AnalysisHistory`, `Insights`, `Import`, `Account/`, `LootDB/`, `POI`, `POIDetail`,
 `Missions/`, `Orgs`, `OrgProfile`, `OrgSettings`, `Settings`, `Admin`, `UserManagement`,
 `Login`, `Register`, `ForgotPassword`, `ResetPassword`, `TwoFactorVerify`, `VerifyEmail`,
-`AcceptInvitation`, `Shops`, `TradeCommodities`, `LawSystem`, `Careers`,
+`AcceptInvitation`, `Shops/`, `Trade/`, `LawSystem`, `Careers`,
 `MiningGuide`, `PaintBrowser`, `NPCLoadouts`, `ArmorSetDetail`, `Crafting/`, `About`,
 `Privacy`, `Terms`, `NotFound`.
 
@@ -151,6 +151,10 @@ The mission and faction pages are rebuilt in UX overhaul plan 32 (`Missions/`; t
 `Shops/` is `/shops`, rebuilt on the Showroom kit in UX overhaul plan 33 (the old `pages/Shops.jsx` slide-over is gone):
 - `index.jsx` — "Looking for an item?" search that opens the Item Finder (`/loot?q=…`; an item's page lists its shops), then every shop that stocks something: search `?q`, Shop type `?type` (a type no shop has, like the old Admin or Event, means any), System `?system`, Place `?loc` (`unlocated` = none listed), 50 a page `?page`. Each row (kit `LinkList` with `place`) links the shop to `/poi/shop/:slug` (the whole row) and its place to the place's page
 - `shopsList.js` — pure rules on top of `POI/locationsList.js` `shopRows`: `placeLink` (a place's name with punctuation turned to hyphens; the location API's fuzzy match drops the punctuation from star map names too, `resolvePOILocationFuzzy` in `src/db/queries.ts`); gateways, Checkmate Station and Green Imperial Housing Exchange map to their star map slug; Port Olisar, "Outposts" and "Rest Stops" have no page and stay plain text
+
+`Trade/` is `/trade`, rebuilt on the Showroom kit in UX overhaul plan 34 (the old `pages/TradeCommodities.jsx` card grid is gone):
+- `index.jsx` — one kit `LinkList` row per commodity with its best buy (lowest) and best sell (highest) (`values`); search `?q`, Category `?cat`, Place `?loc`, Trade `?trade` (buy, sell; the old page's links keep working), commodities with no price hidden unless `?unpriced=1`. A row opens `?commodity=slug`: a kit Dialog (sheet on phones) with best buy and sell and the prices at every place in `ui/DataTable` (a table from sm up, labelled values per place on phones); places link to `/poi/:slug`
+- `tradeList.js` — pure rules: rows from `/api/gamedata/trade` (listings without a price left out), filters, options, the open/close address. The data is thin: the UEX commodity price sync wrote nothing on staging or prod in December 2026, so most commodities show no price
 
 ## Cron Jobs (wrangler.toml)
 
