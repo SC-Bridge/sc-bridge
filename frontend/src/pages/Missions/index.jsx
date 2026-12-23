@@ -2,7 +2,9 @@
 // contracts in one list a player filters by faction, type and pay, with the
 // factions and reputations as tabs. Every filter, the sort, the page and the
 // tab are kept in the address; old links (?cat, ?giver, ?guild, ?rep, ?type,
-// ?source, ?highlight, ?group=0) keep working.
+// ?source, ?highlight, ?group=0) keep working. ?highlight=<contract id> or
+// m-<mission id> (plan 32: a faction page's links) opens that row; when it is
+// a template, templates show.
 import { useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAPI, useContracts, useMissionGivers } from '../../hooks/useAPI'
@@ -24,13 +26,14 @@ import MissionFactions from './MissionFactions'
 import MissionReputation from './MissionReputation'
 import {
   DEFAULTS, PAY_OPTIONS, SORT_OPTIONS, missionEntries, foldVariants, filterMissions, filterOptions, linkedFilters,
-  pageOf, groupByGiver, sortChoice, missionNumbers, plural,
+  pageOf, groupByGiver, sortChoice, missionNumbers, plural, highlightedRow,
 } from './missionsList'
+import { factionSlugsOf } from './missionPages'
 
 const DESCRIPTION = 'Missions from the mission board and service beacons, and contracts from NPCs. Open one to see what it pays, needs and changes.'
 const VIEWS = ['all', 'factions', 'reputation']
 
-function MissionList({ rows, ctx, f, set, activeCount, highlight }) {
+function MissionList({ rows, ctx, f, set, activeCount, highlight, factions }) {
   const options = filterOptions(rows, f)
   const shown = filterMissions(rows, f)
   const templates = rows.filter((r) => r.is_template).length
@@ -43,7 +46,9 @@ function MissionList({ rows, ctx, f, set, activeCount, highlight }) {
 
   useEffect(() => {
     if (!highlight) return
-    document.getElementById(`mission-c-${highlight}`)?.scrollIntoView({ block: 'center' })
+    // The row's top under the sticky header (scroll-mt): an open row can be
+    // taller than the screen, and centring it hid its title.
+    document.getElementById(`mission-${highlight}`)?.scrollIntoView({ block: 'start' })
   }, [highlight])
 
   const filters = (
@@ -67,8 +72,8 @@ function MissionList({ rows, ctx, f, set, activeCount, highlight }) {
   )
 
   const item = (r, hideGiver) => (
-    <li key={r.id} id={r.contract_id != null ? `mission-c-${r.contract_id}` : undefined}>
-      <MissionRow row={r} ctx={ctx} rep={f.rep} hideGiver={hideGiver} open={highlight != null && r.contract_id === Number(highlight)} />
+    <li key={r.id} id={`mission-${r.id}`} className="scroll-mt-32">
+      <MissionRow row={r} ctx={ctx} rep={f.rep} hideGiver={hideGiver} factions={factions} open={r.id === highlight} />
     </li>
   )
 
@@ -134,7 +139,6 @@ export default function Missions() {
   const givers = useMissionGivers()
   const [params] = useSearchParams()
   const { values: f, set } = useAddressFilters(DEFAULTS)
-  const highlight = params.get('highlight')
   const view = VIEWS.includes(f.view) ? f.view : 'all'
 
   const rows = useMemo(
@@ -142,6 +146,10 @@ export default function Missions() {
     [contracts.data, missions.data],
   )
   const ctx = missions.data
+  const factions = useMemo(() => factionSlugsOf(givers.data), [givers.data])
+  // The row a link opens. A template only shows with templates on.
+  const target = highlightedRow(rows, params.get('highlight'))
+  const listFilters = target?.is_template && !f.templates ? { ...f, templates: '1' } : f
   const error = missions.error || contracts.error
   const loading = missions.loading || contracts.loading
 
@@ -171,7 +179,7 @@ export default function Missions() {
           value={view}
           onChange={(v) => set({ view: v, page: '' })}
           tabs={[
-            { id: 'all', label: 'Missions', content: <MissionList rows={rows} ctx={ctx} f={f} set={set} activeCount={filtersSet} highlight={highlight} /> },
+            { id: 'all', label: 'Missions', content: <MissionList rows={rows} ctx={ctx} f={listFilters} set={set} activeCount={filtersSet} highlight={target?.id ?? null} factions={factions} /> },
             { id: 'factions', label: 'Factions', content: <MissionFactions givers={givers} q={f.q} onSearch={(v) => set({ q: v }, { replace: true })} /> },
             { id: 'reputation', label: 'Reputation', content: <MissionReputation givers={givers} rows={rows} /> },
           ]}

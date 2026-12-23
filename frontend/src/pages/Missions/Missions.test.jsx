@@ -113,8 +113,29 @@ describe('missions list', () => {
     expect(within(row).getByText('60 minutes')).toBeInTheDocument()
     expect(within(row).getByText('Affinity −250')).toBeInTheDocument()
     expect(within(row).getByText('Meet Ruto')).toBeInTheDocument()
-    expect(within(row).getByRole('link', { name: 'Ruto' })).toHaveAttribute('href', '/missions?giver=Ruto')
+    expect(within(row).getByRole('link', { name: 'Ruto' })).toHaveAttribute('href', '/missions/faction/ruto')
     expect(within(row).getByRole('link', { name: /Affinity/ })).toHaveAttribute('href', '/missions?rep=affinity')
+  })
+
+  it('filters by a faction that has no page of its own', () => {
+    setup()
+    const row = within(list()).getAllByRole('listitem')[0]
+    openRow(row)
+    expect(within(row).getByRole('link', { name: 'Red Wind Linehaul' })).toHaveAttribute('href', '/missions?giver=Red%20Wind%20Linehaul')
+  })
+
+  it('opens and scrolls to a board mission a faction page links', () => {
+    setup('/missions?highlight=m-2')
+    const row = within(list()).getAllByRole('listitem')[0]
+    expect(row.querySelector('summary').textContent).toMatch(/Cargo run/)
+    expect(row.querySelector('details')).toHaveAttribute('open')
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+  })
+
+  it('shows templates when the mission a link opens is one', () => {
+    setup('/missions?highlight=m-3')
+    const open = within(list()).getAllByRole('listitem').find((li) => li.querySelector('details').open)
+    expect(open.querySelector('summary').textContent).toMatch(/Wildlife Control: \[creature\]/)
   })
 
   it('links a contract’s reward ship', () => {

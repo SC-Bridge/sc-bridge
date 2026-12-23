@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   missionKind, tidyMissionTitle, missionTitleText, missionEntries, foldVariants, filterMissions, pageOf,
   groupByGiver, filterOptions, linkedFilters, payText, rankNeeded, missionDetail, repFocus, sortChoice,
-  factionTiles, factionReputations, careerReputations, missionNumbers, DEFAULTS, PAGE_SIZE,
+  factionTiles, factionReputations, careerReputations, missionNumbers, highlightedRow, DEFAULTS, PAGE_SIZE,
 } from './missionsList'
 
 const f = (over = {}) => ({ ...DEFAULTS, ...over })
@@ -91,6 +91,23 @@ describe('rows', () => {
     expect(pageOf(many, f(), '75').page).toBe(2)
     expect(pageOf(many, f({ page: '3' }), '75').page).toBe(3)
     expect(pageOf(many, f({ page: '99' }), null).rows).toHaveLength(120 - 2 * PAGE_SIZE)
+  })
+
+  it('finds a highlighted mission (?highlight=m-id), even one folded into another row', () => {
+    const all = rows()
+    expect(highlightedRow(all, 'm-3').title).toBe('Cargo run')
+    expect(highlightedRow(all, 'm-2').id).toBe('m-1')
+    expect(highlightedRow(all, '7').id).toBe('c-7')
+    expect(highlightedRow(all, 'm-999')).toBeNull()
+    expect(highlightedRow(all, null)).toBeNull()
+    const many = Array.from({ length: 120 }, (_, i) => ({ id: `m-${i}`, ids: [`m-${i}`], mission_id: i, title: `T${i}`, reward_amount: 0 }))
+    expect(pageOf(many, f(), 'm-75').page).toBe(2)
+  })
+
+  it('keeps the game’s giver key on each row, for its faction page', () => {
+    const all = rows()
+    expect(all.find((r) => r.id === 'm-3').giver_key).toBe('missiongiver_redwindlinehaul')
+    expect(all.find((r) => r.id === 'c-7').giver_key).toBe('wikelo')
   })
 
   it('groups by faction, the biggest first and the rows with no giver last', () => {

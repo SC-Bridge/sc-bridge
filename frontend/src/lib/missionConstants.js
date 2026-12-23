@@ -57,7 +57,7 @@ export const FACTION_LOGOS = {
   "Assassination": "https://imagedelivery.net/_nHFky6xiv-JbnhLN5CCrQ/faction-logo-vaughn/thumb",
   "Security": "https://imagedelivery.net/_nHFky6xiv-JbnhLN5CCrQ/faction-logo-cdf/thumb",
   "Mercenary": "https://imagedelivery.net/_nHFky6xiv-JbnhLN5CCrQ/faction-logo-intersec/thumb",
-  // Slug-based keys (from FactionDetail — slugs used in URL routing)
+  // Slug keys: the faction page's address (/missions/faction/:slug)
   "bitzeros": "https://imagedelivery.net/_nHFky6xiv-JbnhLN5CCrQ/faction-logo-bitzeros/thumb",
   "headhunters": "https://imagedelivery.net/_nHFky6xiv-JbnhLN5CCrQ/faction-logo-headhunters/thumb",
   "citizensforprosperity": "https://imagedelivery.net/_nHFky6xiv-JbnhLN5CCrQ/faction-logo-cfp/thumb",
@@ -83,7 +83,7 @@ export const FACTION_LOGOS = {
   "wildstarracing": "https://imagedelivery.net/_nHFky6xiv-JbnhLN5CCrQ/faction-logo-wildstar/thumb",
   "klescher": "https://imagedelivery.net/_nHFky6xiv-JbnhLN5CCrQ/faction-logo-klescher/thumb",
   "ftlcourier": "https://imagedelivery.net/_nHFky6xiv-JbnhLN5CCrQ/faction-logo-ftlcourier/thumb",
-  // MissionDetail.jsx had these by display name (merged above)
+  // More display names
   "Dead Saints": "https://imagedelivery.net/_nHFky6xiv-JbnhLN5CCrQ/faction-logo-headhunters/thumb",
   "Hockrow Agency": "https://imagedelivery.net/_nHFky6xiv-JbnhLN5CCrQ/faction-logo-intersec/thumb",
   // Planetary bounty departments → their planet's corp logo. (microTech already
@@ -135,54 +135,8 @@ export const SYSTEM_COLORS = {
   Pyro: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
 }
 
-export const DIFF_COLORS = {
-  Intro: 'text-gray-400',
-  VeryEasy: 'text-emerald-400',
-  Easy: 'text-green-400',
-  Medium: 'text-amber-400',
-  Hard: 'text-orange-400',
-  VeryHard: 'text-red-400',
-  Super: 'text-purple-400',
-}
-
-export const DIFF_BAR_COLORS = {
-  Intro: 'bg-gray-500/50',
-  VeryEasy: 'bg-emerald-500/60',
-  Easy: 'bg-green-500/60',
-  Medium: 'bg-amber-500/60',
-  Hard: 'bg-orange-500/60',
-  VeryHard: 'bg-red-500/60',
-  Super: 'bg-purple-500/60',
-}
-
-export const DIFF_BAR_GLOW = {
-  Intro: '',
-  VeryEasy: 'shadow-[inset_0_0_8px_rgba(16,185,129,0.3)]',
-  Easy: 'shadow-[inset_0_0_8px_rgba(34,197,94,0.3)]',
-  Medium: 'shadow-[inset_0_0_8px_rgba(245,158,11,0.3)]',
-  Hard: 'shadow-[inset_0_0_8px_rgba(249,115,22,0.3)]',
-  VeryHard: 'shadow-[inset_0_0_8px_rgba(239,68,68,0.3)]',
-  Super: 'shadow-[inset_0_0_8px_rgba(168,85,247,0.3)]',
-}
-
-export const DIFF_LABELS = { VeryEasy: 'Very Easy', VeryHard: 'Very Hard' }
-
-export const TYPE_COLORS = {
-  armour: { bg: 'bg-sky-500/15', text: 'text-sky-400', border: 'border-sky-500/30' },
-  weapons: { bg: 'bg-red-500/15', text: 'text-red-400', border: 'border-red-500/30' },
-  ammo: { bg: 'bg-amber-500/15', text: 'text-amber-400', border: 'border-amber-500/30' },
-}
-
-export const TYPE_LABELS = { armour: 'Armour', weapons: 'Weapons', ammo: 'Ammo' }
-
-export function cleanDesc(text) {
-  if (!text) return ''
-  return text.replace(/<[^>]+>/g, '').replace(/^-+$/gm, '').replace(/\n{3,}/g, '\n\n').trim()
-}
-
 // ── Slug humanization ──────────────────────────────────────────────────────
-// These are shared between the missions list (pages/Missions) and FactionDetail.jsx.
-// FactionDetail.jsx still has its own copies (separate cleanup pass).
+// Shared by the missions list and the mission and faction pages (pages/Missions).
 
 /** Known faction slug → display name */
 export const FACTION_SLUG_NAMES = {
