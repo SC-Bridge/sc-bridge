@@ -72,10 +72,10 @@ export function makeSetSlug(setName: string): string {
 
 /**
  * item_renders key for an armour set render: the pieces' class_names,
- * lower-cased, undersuits left out, sorted and joined with ",". The render
- * publisher builds the same key from the pieces the exporter dressed the
- * body in, minus the undersuit it adds itself, so the two must match byte
- * for byte.
+ * lower-cased, undersuits left out, sorted and joined with ",". A set made of
+ * undersuits only would be left with nothing, so it keeps every piece. The
+ * render publisher (scripts/renders/link.py armour_set_key) builds the key by
+ * the same rule, so the two must match byte for byte.
  *
  * `undersuitClassNames` are the class_names that are undersuits (fps_armour
  * rows with sub_type 'UNDEFINED', the rule the publisher uses); the caller
@@ -86,8 +86,9 @@ export function armourSetRenderKey(
   undersuitClassNames: Iterable<string> = [],
 ): string {
   const undersuits = new Set([...undersuitClassNames].map((c) => c.toLowerCase()));
-  const pieces = new Set(pieceClassNames.map((c) => c.toLowerCase()));
-  return [...pieces].filter((c) => !undersuits.has(c)).sort().join(",");
+  const pieces = [...new Set(pieceClassNames.map((c) => c.toLowerCase()))];
+  const worn = pieces.filter((c) => !undersuits.has(c));
+  return (worn.length > 0 ? worn : pieces).sort().join(",");
 }
 
 /** Leading stack quantity on a reward entry, e.g. "20x " in "20x Rifle Battery". */
