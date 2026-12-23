@@ -145,5 +145,7 @@
   "src/pages/Missions/missionsList.js",
   "src/pages/Missions/MissionDetail.jsx",
   "src/pages/Missions/FactionDetail.jsx",
-  "src/pages/Missions/missionPages.js"
+  "src/pages/Missions/missionPages.js",
+  "src/pages/Shops/index.jsx",
+  "src/pages/Shops/shopsList.js"
 ]

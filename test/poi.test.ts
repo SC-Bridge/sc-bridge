@@ -191,6 +191,35 @@ describe("POI detail — /api/gamedata/poi/:slug", () => {
     });
   });
 
+  // A shop's place is linked by its name (UX overhaul plan 33). Star map names
+  // with apostrophes, hyphens or ampersands must still resolve.
+  describe("place name with punctuation", () => {
+    beforeAll(async () => {
+      const db = env.DB;
+      const add = (uuid: string, name: string, slug: string) =>
+        db.prepare(
+          `INSERT INTO star_map_locations (uuid, name, slug, location_type, parent_uuid, game_version_id)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        ).bind(uuid, name, slug, "unknown", "sml-crusader", TEST_GAME_VERSION_ID);
+      await db.batch([
+        add("sml-bullock", "Bullock's Reach", "pyro6-outpost-col-s-frm-indy-001"),
+        add("sml-arcl1", "ARC-L1 Wide Forest Station", "rr-arc-l1"),
+        add("sml-dudley", "Dudley & Daughters", "rr-p6-l4"),
+      ]);
+    });
+
+    it.each([
+      ["bullock-s-reach", "pyro6-outpost-col-s-frm-indy-001"],
+      ["arc-l1-wide-forest-station", "rr-arc-l1"],
+      ["dudley-daughters", "rr-p6-l4"],
+    ])("resolves %s by the star map name", async (input, slug) => {
+      const res = await SELF.fetch(`http://localhost/api/gamedata/poi/${input}`);
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as any;
+      expect(data.location.canonical_slug).toBe(slug);
+    });
+  });
+
   describe("empty-state POI", () => {
     it("renders location + zero-count sections rather than 404ing", async () => {
       const res = await SELF.fetch("http://localhost/api/gamedata/poi/ghost-station");

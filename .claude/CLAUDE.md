@@ -148,6 +148,10 @@ The mission and faction pages are rebuilt in UX overhaul plan 32 (`Missions/`; t
 - `FactionDetail.jsx` — `/missions/faction/:slug`: logo, facts, reputation ranks in a `Disclosure` (ranks named by UUID are skipped), Type `?type=` (raw category, any case), Mission types (links to `/missions/:key`; same-named types told apart by their key) and Missions and contracts (links to `/missions?highlight=…`, per-planet repeats folded; a reward in words goes on the second line). Old `?mission=gen-…/pu-…/contract-…` links redirect. 404 → "No such faction"
 - `missionPages.js` — pure rules for both pages (type names, tiers, blueprint groups, places, faction facts with "N/A" left out, faction rows, the giver → faction slug map)
 
+`Shops/` is `/shops`, rebuilt on the Showroom kit in UX overhaul plan 33 (the old `pages/Shops.jsx` slide-over is gone):
+- `index.jsx` — "Looking for an item?" search that opens the Item Finder (`/loot?q=…`; an item's page lists its shops), then every shop that stocks something: search `?q`, Shop type `?type` (a type no shop has, like the old Admin or Event, means any), System `?system`, Place `?loc` (`unlocated` = none listed), 50 a page `?page`. Each row (kit `LinkList` with `place`) links the shop to `/poi/shop/:slug` (the whole row) and its place to the place's page
+- `shopsList.js` — pure rules on top of `POI/locationsList.js` `shopRows`: `placeLink` (a place's name with punctuation turned to hyphens; the location API's fuzzy match drops the punctuation from star map names too, `resolvePOILocationFuzzy` in `src/db/queries.ts`); gateways, Checkmate Station and Green Imperial Housing Exchange map to their star map slug; Port Olisar, "Outposts" and "Rest Stops" have no page and stay plain text
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |

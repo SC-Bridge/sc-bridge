@@ -3310,7 +3310,9 @@ async function resolvePOILocationFuzzy(
   // 3. normalized match — strip non-alphanumeric, lowercase. Compares
   //    against both the stripped slug and the stripped name, so
   //    "rock-cracker" matches the location whose name is "Rock Cracker"
-  //    or whose slug is "asteroidclusterbase-nyx-rockcracker".
+  //    or whose slug is "asteroidclusterbase-nyx-rockcracker". The name
+  //    loses its punctuation too, so "bullock-s-reach" matches "Bullock's
+  //    Reach" and "arc-l1-wide-forest-station" "ARC-L1 Wide Forest Station".
   const normalized = inputSlug.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (!normalized) return null;
 
@@ -3319,7 +3321,8 @@ async function resolvePOILocationFuzzy(
       `SELECT id, uuid, slug, name, location_type, parent_uuid, description
        FROM ${sml}
        WHERE LOWER(REPLACE(REPLACE(slug, '-', ''), '_', '')) = ?
-          OR LOWER(REPLACE(name, ' ', '')) = ?
+          OR LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+               name, ' ', ''), '''', ''), '-', ''), '&', ''), '(', ''), ')', ''), '.', ''), '"', '')) = ?
        ORDER BY LENGTH(slug) ASC
        LIMIT 1`,
     )

@@ -26,6 +26,27 @@ describe('LinkList', () => {
     expect(screen.getByText('Kiosk')).toBeInTheDocument()
   })
 
+  // UX overhaul plan 33: a shop row leads to the shop, and its place to the place.
+  it('links a row and the place on its second line apart', () => {
+    inRouter(
+      <LinkList
+        label="Shops"
+        items={[
+          { key: 'a', label: 'Tammany and Sons', to: '/poi/shop/tammany', detail: 'Clothing', place: { label: 'Stanton, Hurston, Lorville', to: '/poi/lorville' }, value: '40 items' },
+          { key: 'b', label: 'Old kiosk', to: '/poi/shop/old', place: { label: 'Port Olisar' } },
+        ]}
+      />,
+    )
+    const shop = screen.getByRole('link', { name: 'Tammany and Sons' })
+    expect(shop).toHaveAttribute('href', '/poi/shop/tammany')
+    expect(screen.getByRole('link', { name: 'Stanton, Hurston, Lorville' })).toHaveAttribute('href', '/poi/lorville')
+    expect(within(shop).queryByText('Stanton, Hurston, Lorville')).toBeNull()
+    expect(screen.getByText('Clothing')).toBeInTheDocument()
+    expect(screen.getByText('40 items')).toBeInTheDocument()
+    expect(screen.getByText('Port Olisar').closest('a')).toBeNull()
+    expect(screen.getAllByRole('link')).toHaveLength(3)
+  })
+
   it('shows the first rows and a button for the rest', async () => {
     inRouter(<LinkList label="Places" items={ROWS} initial={5} />)
     expect(screen.getAllByRole('listitem')).toHaveLength(5)
