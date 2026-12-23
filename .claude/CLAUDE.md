@@ -176,6 +176,10 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `DepositPicker.jsx` — two kit Selects: Rock, then "Dominant element (optional)"
 - `ui/ZoneBar.jsx` — a kit part: stretches of a 0–1 scale on one bar, for the eye only. `ui/Select` takes `{ label, options }` entries as option groups
 
+`Careers/` is `/careers`, rebuilt on the Showroom kit in UX overhaul plan 38 (the old `pages/Careers.jsx` expandable cards are gone):
+- `index.jsx` — kit `Tabs` in `?tab` (careers default, roles; a tab switch keeps only `?search`). Each career or role is a `LinkList` row to `?career=slug` or `?tab=roles&role=slug`, which shows its ships as `Tile`s linking to `/ships/:slug`, 48 a page (`?page`), with a `Breadcrumb` back. `?search` finds careers or roles by name or by a ship in them ("Has the Anvil Carrack"; that row's link keeps the search), and on a chosen one searches its ships. An unknown or hidden slug says "No such career/role"
+- `careersList.js` — pure rules. Careers and roles with no ships, and the game's "Placeholder" entries, are left out (Gavin's call); a ship with no slug is left out and logged. The old "Missions" links are gone (Gavin's call): ship careers are not mission types, and on staging most of them opened an empty missions list
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |
