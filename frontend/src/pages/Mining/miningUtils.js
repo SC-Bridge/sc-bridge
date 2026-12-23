@@ -127,10 +127,13 @@ const ASTEROID_TYPE_LABEL = {
 }
 const ROCK_TYPE_LABEL = {
   asteroid: 'Asteroid',
-  asteroid_ship: 'Ship Salvage',
-  ground_vehicle: 'Vehicle Salvage',
+  // The game's ShipMineablesAsteroid / ShipMineables families: ores a ship
+  // mines in an asteroid field or on a surface (not salvage).
+  asteroid_ship: 'Asteroid, ship mining',
+  surface_ship: 'Surface, ship mining',
+  ground_vehicle: 'Vehicle mining',
   surface: 'Surface',
-  fps: 'Hand Mining',
+  fps: 'Hand mining',
 }
 export function friendlyRockType(rockType) {
   if (!rockType) return '—'
@@ -156,7 +159,8 @@ export function friendlyCompositionName(raw) {
   // Drop trailing _test
   s = s.replace(/_test$/i, '')
   // Expand CType → C-Type before CamelCase split so it doesn't become "C Type"
-  s = s.replace(/\b([CEIMPQSX])Type\b/g, '$1-Type')
+  // (an underscore counts as a word character, so \b would miss "_MType_")
+  s = s.replace(/(^|[^A-Za-z])([CEIMPQSX])Type(?![a-z])/g, '$1$2-Type')
   // Insert spaces on CamelCase boundaries (AtacamiteDeposit → Atacamite Deposit)
   s = s.replace(/([a-z])([A-Z])/g, '$1 $2')
   s = s.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
