@@ -2345,6 +2345,14 @@ export interface LootSetDetail {
   render_item_key: string | null;
 }
 
+/**
+ * The names the game gives unfinished items, as a SQL list: "<= PLACEHOLDER =>"
+ * up to 4.x, plain "PLACEHOLDER" from 5.0.0. They are not pieces of any armour
+ * set a player can find, so the set list, the set page and the set links all
+ * leave them out.
+ */
+const SET_PLACEHOLDER_NAMES = `'<= PLACEHOLDER =>', 'PLACEHOLDER'`;
+
 export async function getLootSets(
   db: D1Database,
   isPTU = false,
@@ -2353,7 +2361,7 @@ export async function getLootSets(
   const sql = `SELECT lm.id, lm.uuid, lm.name, lm.category, lm.manufacturer_name
     FROM ${lm} lm
     WHERE lm.category IN ('armour', 'helmet', 'undersuit')
-      AND lm.name NOT IN ('<= PLACEHOLDER =>')
+      AND lm.name NOT IN (${SET_PLACEHOLDER_NAMES})
       AND lm.category IS NOT NULL AND lm.category != ''
     ORDER BY lm.name ASC`;
   const result = await db.prepare(sql).all();
@@ -2411,7 +2419,7 @@ export async function getLootSetBySlug(
       `SELECT lm.id, lm.name, lm.manufacturer_name
        FROM ${lmTable} lm
        WHERE lm.category IN ('armour', 'helmet', 'undersuit')
-         AND lm.name NOT IN ('<= PLACEHOLDER =>')
+         AND lm.name NOT IN (${SET_PLACEHOLDER_NAMES})
          AND lm.category IS NOT NULL AND lm.category != ''
        ORDER BY lm.name ASC`,
     )
@@ -2530,8 +2538,8 @@ export async function getLootSetBySlug(
 /**
  * The render of an armour set, keyed by `armourSetRenderKey` of its pieces.
  * Undersuits (fps_armour sub_type 'UNDEFINED') are looked up in `fpsArmour`
- * (fps_armour or its PTU shadow) and left out of the key. item_renders has
- * no PTU shadow.
+ * (fps_armour or its PTU shadow) and left out of the key, unless the set is
+ * undersuits only. item_renders has no PTU shadow.
  */
 async function getArmourSetRender(
   db: D1Database,
@@ -2582,6 +2590,7 @@ export async function getArmourSetSlugsByItemName(
       `SELECT lm.name, lm.manufacturer_name
        FROM ${lm} lm
        WHERE lm.name IN (SELECT value FROM json_each(?))
+         AND lm.name NOT IN (${SET_PLACEHOLDER_NAMES})
          AND lm.category IN ('armour', 'helmet', 'undersuit')`,
     )
     .bind(JSON.stringify(itemNames))
