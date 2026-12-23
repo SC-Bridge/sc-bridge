@@ -158,5 +158,9 @@
   "src/pages/Mining/LocationDetail.jsx",
   "src/pages/Mining/EquipmentDetail.jsx",
   "src/pages/Mining/MiningDetailParts.jsx",
-  "src/pages/Mining/miningPages.js"
+  "src/pages/Mining/miningPages.js",
+  "src/ui/ZoneBar.jsx",
+  "src/pages/Mining/MassSlider.jsx",
+  "src/pages/Mining/DepositPicker.jsx",
+  "src/pages/Mining/RockCalculator.jsx"
 ]

@@ -1,9 +1,12 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react'
+// The rock calculator, /mining?tab=calculator (UX overhaul plan 37): set a
+// loadout and the rock you scanned, and see whether it cracks. Built from the
+// Showroom kit. The maths is unchanged from before the rebuild; the verdict and
+// the rock's stability are said in words, not in red and green.
+import { useState, useMemo, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, Activity, Save, Trash2 } from 'lucide-react'
 import {
-  SHIP_PRESETS, MOD_KEYS, MOD_LABELS, MOD_POSITIVE_IS_GOOD,
-  computeEffectiveModifiers, formatModPct,
+  SHIP_PRESETS, MOD_KEYS,
+  computeEffectiveModifiers,
   friendlyElementName, instabilityBand,
 } from './miningUtils'
 import { computeQualityBand } from './computeEffectiveRockStats'
@@ -19,169 +22,31 @@ import {
 import { useSession } from '../../lib/auth-client'
 import { usePreferences, setPreferences } from '../../hooks/useAPI'
 import DepositPicker from './DepositPicker'
+import { modifierRows } from './miningPages'
+import { signedPct } from './miningList'
+import Select from '../../ui/Select'
+import TextField from '../../ui/TextField'
+import Button from '../../ui/Button'
+import Dialog from '../../ui/Dialog'
+import KeyNumbers from '../../ui/KeyNumbers'
+import DataTable from '../../ui/DataTable'
+import Disclosure from '../../ui/Disclosure'
+import LinkList from '../../ui/LinkList'
+import ZoneBar from '../../ui/ZoneBar'
 
-// Custom styled select replacing native <select>
-function CustomSelect({ label, value, onChange, options, placeholder = 'Select...' }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-
-  useEffect(() => {
-    if (!open) return
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [open])
-
-  const selected = options.find(o => o.value === value)
-
-  return (
-    <div ref={ref} className="relative">
-      {label && <label className="text-[10px] uppercase tracking-wider text-gray-500 block mb-1">{label}</label>}
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm text-left transition-all duration-200 cursor-pointer ${
-          open
-            ? 'bg-white/[0.06] border border-sc-accent/40 shadow-[0_0_12px_rgba(34,211,238,0.15)]'
-            : 'bg-white/[0.03] border border-white/[0.08] hover:border-white/[0.15]'
-        }`}
-      >
-        <span className={selected ? 'text-gray-200' : 'text-gray-500'}>{selected?.label || placeholder}</span>
-        <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="absolute z-50 mt-1 w-full max-h-60 overflow-y-auto rounded-lg bg-gray-800/95 backdrop-blur-md border border-white/[0.1] shadow-xl shadow-black/40 scrollbar-thin">
-          {options.map((opt, i) => (
-            opt.header ? (
-              <div
-                key={`hdr-${i}`}
-                className="px-3 pt-2 pb-1 text-[9px] uppercase tracking-wider text-gray-500 border-t border-white/[0.04] first:border-t-0"
-              >
-                {opt.label}
-              </div>
-            ) : (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => { onChange(opt.value); setOpen(false) }}
-                className={`w-full text-left px-3 py-2 text-xs transition-colors cursor-pointer ${
-                  opt.value === value
-                    ? 'bg-sc-accent/10 text-sc-accent'
-                    : 'text-gray-300 hover:bg-white/[0.06] hover:text-white'
-                }`}
-              >
-                {opt.label}
-                {opt.subtitle && <span className="text-gray-500 ml-2">{opt.subtitle}</span>}
-              </button>
-            )
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function ShipButton({ preset, active, onClick }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`px-4 py-2.5 rounded-lg text-xs font-medium border transition-all duration-200 cursor-pointer ${
-        active
-          ? 'bg-sc-accent/15 text-sc-accent border-sc-accent/30 shadow-[0_0_12px_rgba(34,211,238,0.15)]'
-          : 'bg-white/[0.03] text-gray-400 border-white/[0.06] hover:border-white/[0.12] hover:text-gray-300'
-      }`}
-    >
-      {preset.name}
-    </button>
-  )
-}
-
-function ChargeBar({ windowStart, windowEnd }) {
-  const startPct = windowStart * 100
-  const endPct = windowEnd * 100
-  const widthPct = endPct - startPct
-  const catStart = 90
-
-  return (
-    <div className="bg-white/[0.03] backdrop-blur-md border border-white/[0.06] rounded-lg p-4">
-      <div className="flex items-baseline justify-between mb-3">
-        <div className="text-[10px] uppercase tracking-wider text-gray-500">Optimal Charge Zone — release here</div>
-        <div className="text-sm font-mono font-semibold text-emerald-400">{startPct.toFixed(0)}–{endPct.toFixed(0)}%</div>
-      </div>
-      <div className="relative h-8 bg-white/[0.04] rounded-full overflow-hidden">
-        {/* Background gradient */}
-        <div className="absolute inset-0" style={{
-          background: 'linear-gradient(to right, rgba(34,211,238,0.05), rgba(34,211,238,0.05) 89%, rgba(239,68,68,0.15) 90%)'
-        }} />
-        {/* Catastrophic zone */}
-        <div className="absolute top-0 bottom-0 bg-red-500/20 border-l border-red-500/30"
-          style={{ left: `${catStart}%`, right: 0 }}
-        />
-        {/* Optimal window */}
-        <div
-          className="absolute top-0 bottom-0 bg-emerald-500/30 border-l-2 border-r-2 border-emerald-400/60"
-          style={{ left: `${startPct}%`, width: `${Math.max(widthPct, 0.5)}%` }}
-        />
-        <div className="absolute inset-0 flex items-center px-3 justify-between text-[10px] font-mono">
-          <span className="text-gray-500">0%</span>
-          <span className="text-gray-500">100%</span>
-        </div>
-      </div>
-      <p className="text-[11px] text-gray-500 mt-2 leading-relaxed">
-        Hold the beam between <span className="text-gray-300">{startPct.toFixed(0)}%</span> and <span className="text-gray-300">{endPct.toFixed(0)}%</span> charge
-        {widthPct < 8 ? ' — a narrow window, easy to overshoot.' : ', then ease off — past the red zone is a catastrophic shatter.'}
-      </p>
-    </div>
-  )
-}
-
-// Player-facing stability readout: named band + dot + risk phrase + 0–1000
-// gauge, with the raw weighted instability and quality spread as a footnote.
-function StabilityCard({ band, leanInstability, richInstability }) {
-  const showSpread = leanInstability != null && richInstability != null
-    && Math.abs(leanInstability - richInstability) > 1e-6
-  return (
-    <div className="bg-white/[0.03] backdrop-blur-md border border-white/[0.06] rounded-lg p-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <span className={`w-2.5 h-2.5 rounded-full ${band.dot}`} />
-          <span className={`text-lg font-bold ${band.text}`}>{band.label}</span>
-        </div>
-        <span className={`text-sm font-mono ${band.text}`}>{band.risk}</span>
-      </div>
-      <div className="h-1.5 rounded-full bg-white/[0.06] mt-3 overflow-hidden">
-        <div className={`h-full rounded-full ${band.bar}`} style={{ width: `${band.barPct}%` }} />
-      </div>
-      <p className="text-[11px] text-gray-500 mt-2.5 leading-relaxed">
-        {band.label === 'Stable'   && 'Forgiving — little danger of a catastrophic shatter.'}
-        {band.label === 'Twitchy'  && 'Stay attentive — overcharging will shatter it.'}
-        {band.label === 'Volatile' && 'Dangerous — overcharge even slightly and it shatters.'}
-        {band.label === 'Extreme'  && 'Brutal — the shatter window is unforgiving.'}
-        {' '}Higher-quality (richer) rolls of this rock get more unstable.
-      </p>
-      <p className="text-[10px] text-gray-600 mt-1.5 font-mono">
-        instability {Math.round(band.value)} / 1000
-        {showSpread && <> · lean {Math.round(leanInstability)} → rich {Math.round(richInstability)}</>}
-      </p>
-    </div>
-  )
-}
-
-/** Plain-language difficulty tag for a composition element, from its signed
- *  resistance modifier + raw instability. Lets a player read "easy" / "brutal"
- *  instead of "R:-0.400 I:50.000". */
-function elementDifficultyTag(stats) {
+/** Plain-language difficulty of a composition element, from its signed
+ *  resistance modifier and raw instability, so a player reads "Easy" or
+ *  "Brutal" rather than two numbers. */
+function elementDifficulty(stats) {
   const r = stats?.element_resistance
   const i = stats?.element_instability
   if (r == null && i == null) return null
-  if ((r ?? 0) >= 0.6 || (i ?? 0) >= 700) return { label: 'brutal', tone: 'text-red-400' }
-  if ((r ?? 0) >= 0.3 || (i ?? 0) >= 400) return { label: 'tough', tone: 'text-orange-400' }
-  if ((r ?? 0) <= -0.3 && (i ?? 0) < 100) return { label: 'easy', tone: 'text-emerald-400' }
-  return { label: 'moderate', tone: 'text-gray-400' }
+  if ((r ?? 0) >= 0.6 || (i ?? 0) >= 700) return 'Brutal'
+  if ((r ?? 0) >= 0.3 || (i ?? 0) >= 400) return 'Tough'
+  if ((r ?? 0) <= -0.3 && (i ?? 0) < 100) return 'Easy'
+  return 'Moderate'
 }
 
-// Module-scope pure helpers — no implicit closure over component state
-//
 // computeEffectiveRockStats reads element stats under `element_`-prefixed keys
 // (element_resistance, element_instability, …) but the mineable_elements rows
 // from /api/gamedata/mining carry UNPREFIXED columns (resistance, instability,
@@ -217,10 +82,8 @@ export function buildElements(compositionUuid, compositions, elements) {
 // rows are kept ready so threading the real equipment scope through later is
 // a config lookup, not a rewrite.
 //
-// No `unit`: the mass a player reads off the scan HUD is a bare number, and
-// the scan number is what this slider takes. Calling it kg would invent a
-// unit the game never states, so the card's label carries the provenance
-// ("Rock Mass (scan HUD)") and nothing trails the value.
+// No unit: the mass a player reads off the scan HUD is a bare number, and
+// calling it kg would invent a unit the game never states.
 const MASS_SCOPE_CONFIG = {
   ship: { min: 0, max: 40000, default: 8000, step: 100 },
   fps: { min: 0, max: 10, default: 1, step: 0.1 },
@@ -243,49 +106,89 @@ export function formatDuration(seconds) {
   if (typeof seconds !== 'number' || !(seconds > 0)) return '--'
   if (seconds < 10) return `${seconds.toFixed(1)}s`
   if (seconds < 60) return `${Math.round(seconds)}s`
+  if (seconds >= 3600) {
+    const h = Math.floor(seconds / 3600)
+    const hm = Math.round((seconds % 3600) / 60)
+    return hm > 0 ? `${h}h ${hm}m` : `${h}h`
+  }
   const m = Math.floor(seconds / 60)
   const s = Math.round(seconds % 60)
   return s > 0 ? `${m}m ${s}s` : `${m}m`
 }
 
-// The page's crack verdict: can this loadout's resistance-adjusted DPS
-// out-fill the mass-scaled decay drain fast enough to ever finish the power
-// pool (computeCrackFeasibility)? Both axes are in play — the rock's
-// element-composed resistance eats a fraction of your DPS, and its mass sets
-// how big a pool that reduced DPS has to fill against a proportional drain.
-// Styled like the page's other result cards (ChargeBar/StabilityCard).
-//
-// `feasibility` may be null (mass=0, or the scope's global params haven't
-// loaded) — only the OUTPUT row is gated on that. The slider itself always
-// renders: it's the only control that can set mass back to something
-// feasibility-computable, so hiding it alongside the row would strand the
-// player at mass=0 with no way back short of a page reload.
-function MassCrackCard({ mass, massConfig, onMassChange, feasibility }) {
+// A power margin as a signed percentage, with a true minus sign: whole
+// numbers, or one decimal under 1% so a thin margin never reads as 0%.
+function marginText(pct) {
+  if (pct === 0) return '0%'
+  const r = Math.abs(pct) < 1 ? Math.round(pct * 10) / 10 : Math.round(pct)
+  if (r === 0) return pct > 0 ? 'Under +0.1%' : 'Under −0.1%'
+  return `${r > 0 ? '+' : '−'}${Math.abs(r)}%`
+}
+
+const shareText = (min, max) => {
+  const lo = Math.round(min ?? 0)
+  const hi = Math.round(max)
+  return lo === hi ? `${hi}%` : `${lo}–${hi}%`
+}
+
+// What each stability band means for the player.
+const BAND_ADVICE = {
+  Stable: 'Forgiving: little danger of a catastrophic shatter.',
+  Twitchy: 'Stay attentive: overcharging will shatter it.',
+  Volatile: 'Dangerous: overcharge even slightly and it shatters.',
+  Extreme: 'Brutal: the shatter window is unforgiving.',
+}
+
+// Modules excluded from ship-context picker — these are vehicle-only mining
+// attachments (ATLS exosuit and ROC ground vehicle) per CIG's
+// RequiredPortTags=ATLSModifier/ROCdsModifier on their host entities. They
+// share `miningConsumable` with ship modules so they leak into ship pickers
+// unless explicitly filtered.
+const VEHICLE_ONLY_MODULE_NAMES = new Set(['ATLS GEO Module', 'ROC Module'])
+
+const ELEMENT_COLUMNS = [
+  { key: 'element', label: 'Element' },
+  { key: 'share', label: 'Share', align: 'right' },
+  { key: 'difficulty', label: 'How hard' },
+  { key: 'resistance', label: 'Resistance', align: 'right' },
+  { key: 'instability', label: 'Instability', align: 'right' },
+]
+
+function Section({ id, title, children }) {
   return (
-    <div className="bg-white/[0.03] backdrop-blur-md border border-white/[0.06] rounded-lg p-4 space-y-3">
-      <MassSlider
-        value={mass}
-        min={massConfig.min}
-        max={massConfig.max}
-        step={massConfig.step}
-        defaultValue={massConfig.default}
-        label="Rock Mass (scan HUD)"
-        onChange={onMassChange}
-      />
-      {feasibility && (
-        <div className="flex items-center justify-between text-xs font-mono">
-          <span className={`font-semibold ${feasibility.canCrack ? 'text-emerald-400' : 'text-red-400'}`}>
-            {feasibility.canCrack ? 'CAN CRACK' : 'CANNOT CRACK'}
-          </span>
-          {feasibility.canCrack && (
-            <span className="text-gray-400">~{formatDuration(feasibility.timeToCrack)} best case</span>
-          )}
-          <span className={feasibility.marginPct > 0 ? 'text-emerald-400' : 'text-red-400'}>
-            {feasibility.marginPct > 0 ? '+' : ''}{feasibility.marginPct.toFixed(0)}% power margin
-          </span>
+    <section aria-labelledby={id} className="space-y-4">
+      <h2 id={id} className="font-wide text-xl font-semibold text-ink">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function SavedLoadout({ entry, onApply, onDelete }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <li className="flex items-center gap-2">
+      <Button variant="secondary" onClick={() => onApply(entry)} className="min-w-0 flex-1 justify-start">
+        <span className="truncate">{entry.name}</span>
+        <span className="text-ink-muted">{SHIP_PRESETS[entry.ship]?.name ?? 'Ship'}</span>
+      </Button>
+      <Dialog
+        title={`Delete ${entry.name}?`}
+        description="The saved loadout goes for good."
+        open={open}
+        onOpenChange={setOpen}
+        trigger={(
+          <Button variant="quiet">
+            <span aria-hidden="true">Delete</span>
+            <span className="sr-only">Delete {entry.name}</span>
+          </Button>
+        )}
+      >
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button variant="secondary" onClick={() => setOpen(false)}>Keep it</Button>
+          <Button onClick={() => { setOpen(false); onDelete(entry.name) }}>Delete loadout</Button>
         </div>
-      )}
-    </div>
+      </Dialog>
+    </li>
   )
 }
 
@@ -371,12 +274,14 @@ export default function RockCalculator({ data }) {
     }
   }, [isLoggedIn])
 
+  const hasLoadout = Object.values(laserIds).some(Boolean)
+
   const saveCurrentLoadout = useCallback(() => {
     const name = loadoutName.trim()
-    if (!name) return
+    if (!name || !hasLoadout) return
     persistLoadouts(upsertLoadout(loadouts, serializeLoadout(name, { shipIndex, laserIds, moduleIds, gadget })))
     setLoadoutName('')
-  }, [loadoutName, loadouts, shipIndex, laserIds, moduleIds, gadget, persistLoadouts])
+  }, [loadoutName, hasLoadout, loadouts, shipIndex, laserIds, moduleIds, gadget, persistLoadouts])
 
   const applyLoadout = useCallback((entry) => {
     const r = resolveLoadout(entry, data)
@@ -434,7 +339,7 @@ export default function RockCalculator({ data }) {
 
   const result = useMemo(() => {
     let totalDps = 0
-    let allMods = {}
+    const allMods = {}
     for (const key of MOD_KEYS) allMods[key] = 0
 
     for (let i = 0; i < ship.slots.length; i++) {
@@ -463,16 +368,11 @@ export default function RockCalculator({ data }) {
   // Per-stat quality band. For each target composition we sample the quality
   // roll (lean/avg/rich); across variants (generic deposit mode) we average
   // each quality point. `band[key] = { lean, avg, rich }`. The `avg` point is
-  // the expected rock and drives the can-break / charge math; lean→rich shows
+  // the expected rock and drives the crack verdict; lean→rich shows
   // how difficulty (esp. instability) climbs with quality.
-  const BAND_KEYS = [
-    'rock_resistance',
-    'effective_instability_delta',
-    'effective_window_midpoint_delta',
-    'effective_window_thinness_delta',
-  ]
   const aggregatedStats = useMemo(() => {
     if (!pick.depositName) return null
+    const BAND_KEYS = ['rock_resistance', 'effective_instability_delta']
 
     const targets = pick.compositionUuid
       ? [pick.compositionUuid]
@@ -515,16 +415,6 @@ export default function RockCalculator({ data }) {
     const get = (key) => aggregatedStats.band?.[key]?.avg ?? null
 
     const instabilityDelta = get('effective_instability_delta') ?? 0
-    const windowMidpointDelta = get('effective_window_midpoint_delta') ?? 0
-    const windowThinnessDelta = get('effective_window_thinness_delta') ?? 0
-
-    // Compute window from global params + deltas
-    const globalWindowSize = shipScopeParams?.optimal_window_size ?? 0.1
-    const baseMidpoint = 0.5 + windowMidpointDelta
-    const baseThinness = Math.max(0.01, (1 / globalWindowSize) + windowThinnessDelta)
-    const windowSize = (1 / baseThinness) * (1 + (result.mods.mod_optimal_window_size || 0))
-    const windowStart = Math.max(0, baseMidpoint - windowSize / 2)
-    const windowEnd = Math.min(1, baseMidpoint + windowSize / 2)
 
     // The rock's real (element-composed) resistance eats a fraction of the
     // beam: effectiveDPS = totalDps × damageFactor. This is the number the
@@ -536,16 +426,8 @@ export default function RockCalculator({ data }) {
     const leanInstability = aggregatedStats.band?.effective_instability_delta?.lean
     const richInstability = aggregatedStats.band?.effective_instability_delta?.rich
 
-    return {
-      damageFactor,
-      instabilityDelta,
-      windowStart,
-      windowEnd,
-      band,
-      leanInstability,
-      richInstability,
-    }
-  }, [aggregatedStats, result.mods, shipScopeParams])
+    return { damageFactor, band, leanInstability, richInstability }
+  }, [aggregatedStats, result.mods])
 
   // Crack feasibility runs on resistance-adjusted DPS, from the same avg
   // quality point the rest of the results panel displays.
@@ -580,312 +462,230 @@ export default function RockCalculator({ data }) {
     return [...merged.values()]
   }, [pick.compositionUuid, compositions, elements])
 
-  const hasLoadout = Object.values(laserIds).some(Boolean)
   const hasResults = pick.depositName && hasLoadout && displayStats
 
-  const buildLaserOptions = (slotSize) => {
-    const filtered = lasers.filter(l => l.size === slotSize)
-    return [
-      { value: '', label: 'None' },
-      ...filtered.map(l => ({
-        value: String(l.id),
-        label: `${l.name} (S${l.size})`,
-        subtitle: `${l.beam_dps?.toFixed(1)} DPS`,
-      }))
-    ]
-  }
 
-  // Modules excluded from ship-context picker — these are vehicle-only mining
-  // attachments (ATLS exosuit and ROC ground vehicle) per CIG's
-  // RequiredPortTags=ATLSModifier/ROCdsModifier on their host entities. They
-  // share `miningConsumable` with ship modules so they leak into ship pickers
-  // unless explicitly filtered. See reference_cig_item_port_compatibility memory.
-  const VEHICLE_ONLY_MODULE_NAMES = new Set(['ATLS GEO Module', 'ROC Module'])
+  const laserOptions = (slotSize) => [
+    { value: '', label: 'None' },
+    ...lasers.filter((l) => l.size === slotSize).map((l) => ({
+      value: String(l.id),
+      label: Number.isFinite(l.beam_dps)
+        ? `${l.name} (S${l.size}), ${l.beam_dps.toLocaleString('en-US', { maximumFractionDigits: 1 })} power`
+        : `${l.name} (S${l.size})`,
+    })),
+  ]
 
-  const buildModuleOptions = () => {
-    const eligible = modules.filter(m => !VEHICLE_ONLY_MODULE_NAMES.has(m.name))
-    const actives = eligible.filter(m => m.type === 'active')
-    const passives = eligible.filter(m => m.type === 'passive')
-    const other = eligible.filter(m => m.type !== 'active' && m.type !== 'passive')
-
+  const moduleOptions = useMemo(() => {
+    const eligible = modules.filter((m) => !VEHICLE_ONLY_MODULE_NAMES.has(m.name))
     const toOption = (m) => ({
       value: String(m.id),
-      label: m.name,
-      // Surface charges/lifetime in subtitle for actives so players can see
-      // how many uses they get without opening detail.
-      subtitle:
-        m.type === 'active' && m.charges != null && m.lifetime != null
-          ? `${m.charges}× / ${m.lifetime}s`
-          : undefined,
+      // Uses and lifetime for actives, so players see how long one lasts.
+      label: m.type === 'active' && m.charges != null && m.lifetime != null
+        ? `${m.name}, ${m.charges} uses, ${m.lifetime} s`
+        : m.name,
     })
-
-    const opts = [{ value: '', label: 'None' }]
-    if (actives.length) {
-      opts.push({ header: true, label: 'Active' }, ...actives.map(toOption))
-    }
-    if (passives.length) {
-      opts.push({ header: true, label: 'Passive' }, ...passives.map(toOption))
-    }
-    if (other.length) {
-      opts.push({ header: true, label: 'Other' }, ...other.map(toOption))
-    }
-    return opts
-  }
+    const groups = [
+      { label: 'Active', options: eligible.filter((m) => m.type === 'active').map(toOption) },
+      { label: 'Passive', options: eligible.filter((m) => m.type === 'passive').map(toOption) },
+      { label: 'Other', options: eligible.filter((m) => m.type !== 'active' && m.type !== 'passive').map(toOption) },
+    ].filter((g) => g.options.length > 0)
+    return [{ value: '', label: 'None' }, ...groups]
+  }, [modules])
 
   const gadgetOptions = [
     { value: '', label: 'None' },
-    ...gadgets.map(g => ({ value: String(g.id), label: g.name }))
+    ...gadgets.map((g) => ({ value: String(g.id), label: g.name })),
   ]
 
-  return (
-    // pb-72 reserves room below the page so the Rock / Dominant-Element
-    // dropdowns (max-h-60 ≈ 240px + padding) can fully open without being
-    // clipped by the viewport when the user scrolls them into the bottom.
-    <div className="space-y-6 pb-72">
-      {/* Two-column layout: Setup | Results */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1fr] gap-6">
-        {/* LEFT: Setup — descending z-index so dropdowns overlay cards below */}
-        <div className="space-y-5">
-          {/* Ship selector */}
-          <div className="relative z-40 bg-white/[0.03] border border-white/[0.06] rounded-xl p-5">
-            <h3 className="text-xs uppercase tracking-wider text-gray-400 mb-3 font-display">Ship / Platform</h3>
-            <div className="flex flex-wrap gap-2">
-              {SHIP_PRESETS.map((preset, i) => (
-                <ShipButton
-                  key={preset.name}
-                  preset={preset}
-                  active={shipIndex === i}
-                  onClick={() => {
-                    setShipIndex(i)
-                    setLaserIds({})
-                    setModuleIds({})
-                    setGadget(null)
-                  }}
-                />
-              ))}
-            </div>
-          </div>
+  const bonuses = modifierRows(result.mods)
+  const elementRows = displayElements
+    .filter((el) => el.max_pct != null)
+    .map((el, i) => ({
+      key: `${el.element}-${i}`,
+      element: friendlyElementName(el.element),
+      share: shareText(el.min_pct, el.max_pct),
+      difficulty: elementDifficulty(el.stats),
+      resistance: el.stats?.element_resistance != null ? signedPct(el.stats.element_resistance) : null,
+      instability: el.stats?.element_instability != null ? Math.round(el.stats.element_instability).toLocaleString('en-US') : null,
+    }))
 
-          {/* Laser + module selection */}
+  const showSpread = displayStats
+    && displayStats.leanInstability != null && displayStats.richInstability != null
+    && Math.abs(displayStats.leanInstability - displayStats.richInstability) > 1e-6
+
+  return (
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
+      <div className="space-y-10">
+        <Section id="calc-loadout" title="Your loadout">
+          <Select
+            label="Ship"
+            value={String(shipIndex)}
+            onChange={(v) => {
+              setShipIndex(Number(v))
+              setLaserIds({})
+              setModuleIds({})
+              setGadget(null)
+            }}
+            options={SHIP_PRESETS.map((p, i) => ({ value: String(i), label: p.name }))}
+            className="w-full"
+          />
           {ship.slots.map((slot, i) => {
             const laser = laserIds[i]
             return (
-              <div key={i} className="relative bg-white/[0.03] border border-white/[0.06] rounded-xl p-5 space-y-3" style={{ zIndex: 30 - i }}>
-                <CustomSelect
-                  label={slot.label}
+              <fieldset key={i} className="space-y-3 rounded-xl border border-line bg-surface-card p-4">
+                <legend className="px-1 text-base font-semibold text-ink">{slot.label}</legend>
+                <Select
+                  label="Laser"
                   value={laser ? String(laser.id) : ''}
-                  onChange={val => {
-                    const found = lasers.find(l => String(l.id) === val)
-                    setLaserIds(prev => ({ ...prev, [i]: found || null }))
+                  onChange={(val) => {
+                    const found = lasers.find((l) => String(l.id) === val)
+                    setLaserIds((prev) => ({ ...prev, [i]: found || null }))
                   }}
-                  options={buildLaserOptions(slot.size)}
-                  placeholder="Select laser..."
+                  options={laserOptions(slot.size)}
+                  className="w-full"
                 />
                 {laser && laser.module_slots > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pl-4 border-l-2 border-sc-accent/20">
+                  <div className="grid gap-3 sm:grid-cols-3">
                     {Array.from({ length: laser.module_slots }, (_, j) => (
-                      <CustomSelect
+                      <Select
                         key={j}
                         label={`Module ${j + 1}`}
                         value={moduleIds[`${i}-${j}`] ? String(moduleIds[`${i}-${j}`].id) : ''}
-                        onChange={val => {
-                          const found = modules.find(m => String(m.id) === val)
-                          setModuleIds(prev => ({ ...prev, [`${i}-${j}`]: found || null }))
+                        onChange={(val) => {
+                          const found = modules.find((m) => String(m.id) === val)
+                          setModuleIds((prev) => ({ ...prev, [`${i}-${j}`]: found || null }))
                         }}
-                        options={buildModuleOptions()}
-                        placeholder="None"
+                        options={moduleOptions}
+                        className="w-full"
                       />
                     ))}
                   </div>
                 )}
-              </div>
+              </fieldset>
             )
           })}
+          <Select
+            label="Gadget"
+            value={gadget ? String(gadget.id) : ''}
+            onChange={(val) => setGadget(gadgets.find((g) => String(g.id) === val) || null)}
+            options={gadgetOptions}
+            className="w-full"
+          />
+        </Section>
 
-          {/* Gadget */}
-          <div className="relative z-20 bg-white/[0.03] border border-white/[0.06] rounded-xl p-5">
-            <CustomSelect
-              label="Gadget (consumable)"
-              value={gadget ? String(gadget.id) : ''}
-              onChange={val => {
-                const found = gadgets.find(g => String(g.id) === val)
-                setGadget(found || null)
-              }}
-              options={gadgetOptions}
-              placeholder="None"
+        <Section id="calc-rock" title="The rock">
+          <DepositPicker compositions={pickerCompositions} value={pick} onChange={setPick} />
+        </Section>
+
+        <Section id="calc-saved" title="Saved loadouts">
+          <p className="max-w-prose text-base text-ink-muted">
+            Save the ship, lasers, modules and gadget to load them again later. The rock is not saved.
+          </p>
+          <form
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={(e) => { e.preventDefault(); saveCurrentLoadout() }}
+          >
+            <TextField
+              label="Loadout name"
+              value={loadoutName}
+              onChange={setLoadoutName}
+              maxLength={40}
+              className="min-w-0 flex-1"
             />
-          </div>
-
-          {/* Rock selector */}
-          <div className="relative z-10 bg-white/[0.03] border border-white/[0.06] rounded-xl p-5">
-            <h3 className="text-xs uppercase tracking-wider text-gray-400 mb-3 font-display">Rock</h3>
-            <DepositPicker compositions={pickerCompositions} value={pick} onChange={setPick} />
-          </div>
-
-          {/* Saved loadouts — save the current ship config, reload it later.
-              Backed by your account when logged in, otherwise this browser. */}
-          <div className="relative z-0 bg-white/[0.03] border border-white/[0.06] rounded-xl p-5">
-            <h3 className="text-xs uppercase tracking-wider text-gray-400 mb-3 font-display">Saved Loadouts</h3>
-
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={loadoutName}
-                onChange={(e) => setLoadoutName(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') saveCurrentLoadout() }}
-                placeholder="Name this loadout…"
-                maxLength={40}
-                className="flex-1 min-w-0 px-3 py-2 rounded-lg text-sm bg-white/[0.03] border border-white/[0.08] text-gray-200 placeholder:text-gray-600 focus:outline-none focus:border-sc-accent/40"
-              />
-              <button
-                type="button"
-                onClick={saveCurrentLoadout}
-                disabled={!loadoutName.trim() || !Object.values(laserIds).some(Boolean)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-sc-accent/15 text-sc-accent border border-sc-accent/30 hover:bg-sc-accent/25 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                <Save className="w-3.5 h-3.5" /> Save
-              </button>
-            </div>
-
-            {loadouts.length > 0 && (
-              <div className="mt-3 space-y-1.5">
-                <p className="text-[10px] uppercase tracking-wider text-gray-600">
-                  {isLoggedIn ? 'Saved to your account' : 'Saved in this browser'}
-                </p>
+            <Button type="submit" variant="secondary" disabled={!loadoutName.trim() || !hasLoadout}>Save loadout</Button>
+          </form>
+          {loadouts.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm text-ink-muted">{isLoggedIn ? 'Saved to your account' : 'Saved in this browser'}</p>
+              <ul aria-label="Saved loadouts" className="space-y-2">
                 {loadouts.map((lo) => (
-                  <div key={lo.name} className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => applyLoadout(lo)}
-                      className="flex-1 min-w-0 text-left px-3 py-2 rounded-lg text-xs bg-white/[0.03] border border-white/[0.06] text-gray-300 hover:bg-white/[0.06] hover:text-white transition-colors cursor-pointer truncate"
-                    >
-                      {lo.name}
-                      <span className="text-gray-600 ml-2">{SHIP_PRESETS[lo.ship]?.name ?? 'Ship'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteLoadout(lo.name)}
-                      aria-label={`Delete ${lo.name}`}
-                      className="p-2 rounded-lg text-gray-600 hover:text-red-400 hover:bg-white/[0.04] transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  <SavedLoadout key={lo.name} entry={lo} onApply={applyLoadout} onDelete={deleteLoadout} />
                 ))}
-              </div>
-            )}
-          </div>
-        </div>
+              </ul>
+            </div>
+          )}
+        </Section>
+      </div>
 
-        {/* RIGHT: Results */}
-        <div className="space-y-4">
-          {hasResults ? (
-            <>
-              {/* Rock Mass — the page's crack verdict. Always rendered once a
-                  loadout+rock are picked, even when `crackFeasibility` is null
-                  (mass=0, or no scope params) — see MassCrackCard's
-                  null-feasibility handling above. */}
-              <MassCrackCard
-                mass={mass}
-                massConfig={massConfig}
-                onMassChange={setMass}
-                feasibility={crackFeasibility}
+      <div className="space-y-10">
+        {hasResults ? (
+          <>
+            {/* The mass slider stays even when there is no verdict (mass 0,
+                or no scope params): it is the one control that can bring a
+                verdict back. */}
+            <Section id="calc-verdict" title="Can it crack?">
+              <MassSlider
+                value={mass}
+                min={massConfig.min}
+                max={massConfig.max}
+                step={massConfig.step}
+                defaultValue={massConfig.default}
+                label="Rock mass"
+                onChange={setMass}
               />
-
-              {/* Data-quality caveats for everything in this panel. */}
-              {aggregatedStats && aggregatedStats.count > 1 && (
-                <p className="text-[10px] text-gray-500 text-center">
-                  Showing average across {aggregatedStats.count} variants — pick a dominant element for exact values
+              <p className="text-base text-ink-muted">Use the mass your scan shows.</p>
+              {crackFeasibility && (
+                <div className="space-y-3 rounded-xl border border-line bg-surface-card p-4">
+                  <p className="font-wide text-2xl font-semibold text-ink">{crackFeasibility.canCrack ? 'Can crack' : "Can't crack"}</p>
+                  <KeyNumbers
+                    items={[
+                      crackFeasibility.canCrack && { label: 'Best case', value: formatDuration(crackFeasibility.timeToCrack) },
+                      { label: 'Power margin', value: marginText(crackFeasibility.marginPct) },
+                    ].filter(Boolean)}
+                  />
+                  <p className="text-base text-ink-muted">
+                    {crackFeasibility.canCrack
+                      ? 'Your lasers fill the rock faster than it drains, after its resistance.'
+                      : 'The rock drains power faster than your lasers fill it, after its resistance. Add lasers, power modules or less resistance.'}
+                  </p>
+                </div>
+              )}
+              {aggregatedStats?.count > 1 && (
+                <p className="text-base text-ink-muted">
+                  Numbers are the average of its {aggregatedStats.count} variants. Choose a dominant element for one variant.
                 </p>
               )}
               {aggregatedStats?.is_fallback && (
-                <p className="text-[10px] text-amber-400/80 text-center">
-                  ≈ Typical values — this deposit type has no per-rock data; using median of similar rocks
+                <p className="text-base text-ink-muted">
+                  Typical values: the game data has no figures for this rock, so these are the middle of similar rocks.
                 </p>
               )}
+            </Section>
 
-              {/* Stability — the danger axis, as a named band */}
-              <StabilityCard
-                band={displayStats.band}
-                leanInstability={displayStats.leanInstability}
-                richInstability={displayStats.richInstability}
-              />
-
-              {/* Optimal charge zone */}
-              <ChargeBar
-                windowStart={displayStats.windowStart}
-                windowEnd={displayStats.windowEnd}
-              />
-
-              {/* What's in it — only shown for a specific variant */}
-              {pick.compositionUuid && displayElements.length > 0 && (
-                <div className="bg-white/[0.03] backdrop-blur-md border border-white/[0.06] rounded-lg p-4">
-                  <h4 className="text-[10px] uppercase tracking-wider text-gray-500 mb-3">What's in it</h4>
-                  <div className="space-y-1.5">
-                    {displayElements.map((el, i) => {
-                      const tag = elementDifficultyTag(el.stats)
-                      return (
-                        <div key={i} className="flex items-center justify-between text-xs">
-                          <span className="text-gray-300">{friendlyElementName(el.element)}</span>
-                          <div className="flex items-center gap-3 font-mono text-gray-500">
-                            {el.max_pct != null && (
-                              <span>{(el.min_pct ?? 0).toFixed(0)}–{el.max_pct.toFixed(0)}%</span>
-                            )}
-                            {tag && <span className={tag.tone}>{tag.label}</span>}
-                            {/* raw modifiers kept for power users */}
-                            {el.stats?.element_resistance != null && (
-                              <span className="text-gray-600">R:{el.stats.element_resistance.toFixed(2)}</span>
-                            )}
-                            {el.stats?.element_instability != null && (
-                              <span className="text-gray-600">I:{el.stats.element_instability.toFixed(0)}</span>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Your loadout bonuses — collapsed; power-user detail */}
-              {MOD_KEYS.some(k => Math.abs(result.mods[k]) > 0.0001) && (
-                <details className="bg-white/[0.03] backdrop-blur-md border border-white/[0.06] rounded-lg px-4 py-3 group">
-                  <summary className="text-[10px] uppercase tracking-wider text-gray-500 cursor-pointer select-none flex items-center gap-2 list-none">
-                    <ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" />
-                    Your laser &amp; module bonuses
-                  </summary>
-                  <div className="grid grid-cols-2 gap-2 mt-3">
-                    {MOD_KEYS.map(key => {
-                      const val = result.mods[key]
-                      if (Math.abs(val) < 0.0001) return null
-                      const isGood = val > 0 ? MOD_POSITIVE_IS_GOOD[key] : !MOD_POSITIVE_IS_GOOD[key]
-                      return (
-                        <div key={key} className="flex items-center justify-between text-xs px-2 py-1.5">
-                          <span className="text-gray-500">{MOD_LABELS[key]}</span>
-                          <span className={`font-mono font-semibold ${isGood ? 'text-emerald-400' : 'text-red-400'}`}>
-                            {formatModPct(val)}
-                          </span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </details>
-              )}
-            </>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <div className="relative mb-4">
-                <div className="w-20 h-20 rounded-full bg-white/[0.03] border border-white/[0.06] flex items-center justify-center">
-                  <Activity className="w-8 h-8 text-gray-600" />
-                </div>
-              </div>
-              <p className="text-sm text-gray-500 mb-1">Configure your loadout</p>
-              <p className="text-xs text-gray-600 max-w-xs">
-                Select a ship, equip a laser, and choose a rock to see fracture analysis.
+            <Section id="calc-stability" title="Stability">
+              <p className="font-wide text-2xl font-semibold text-ink">{displayStats.band.label}</p>
+              <ZoneBar zones={[{ key: 'instability', from: 0, to: displayStats.band.barPct / 100 }]} />
+              <p className="text-base text-ink">
+                Instability {Math.round(displayStats.band.value).toLocaleString('en-US')} of 1,000, {displayStats.band.risk}. {BAND_ADVICE[displayStats.band.label]}
               </p>
-            </div>
-          )}
-        </div>
+              <p className="text-base text-ink-muted">
+                Richer rolls of this rock are less stable
+                {showSpread && <>: from {Math.round(displayStats.leanInstability).toLocaleString('en-US')} for a lean rock to {Math.round(displayStats.richInstability).toLocaleString('en-US')} for a rich one</>}.
+              </p>
+            </Section>
+
+
+            {elementRows.length > 0 && (
+              <Section id="calc-elements" title="What's in it">
+                <DataTable label="What's in the rock" columns={ELEMENT_COLUMNS} rows={elementRows} />
+              </Section>
+            )}
+
+            {bonuses.length > 0 && (
+              <Disclosure summary="Your laser and module bonuses" detail={`${bonuses.length} changes`}>
+                <LinkList label="Your laser and module bonuses" items={bonuses} />
+              </Disclosure>
+            )}
+          </>
+        ) : (
+          <div className="rounded-xl border border-line bg-surface-card p-6">
+            <p className="text-base text-ink-muted">
+              {pick.depositName && hasLoadout
+                ? 'The game data has no figures for this rock, so the calculator can’t work it out. Try another variant.'
+                : 'Choose a laser and the rock you scanned to see whether it cracks.'}
+            </p>
+          </div>
+        )}
       </div>
     </div>
   )

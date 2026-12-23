@@ -239,7 +239,9 @@ const MOD_EFFECT = {
   mod_filter: ['more inert material filtered out', 'less inert material filtered out'],
 }
 
-function modifiers(item) {
+// One row per modifier the item (or a summed loadout) has, strongest first,
+// saying whether it helps or hurts the miner. Used by the rock calculator too.
+export function modifierRows(item) {
   return MOD_KEYS
     .filter((k) => usable(item[k]) && Math.round(item[k] * 100) !== 0)
     .sort((a, b) => Math.abs(item[b]) - Math.abs(item[a]))
@@ -291,6 +293,6 @@ export function equipmentPage(type, item) {
     src: renderUrl(item.render, 2048),
     numbers: numbers.filter(Boolean),
     facts: facts.filter(Boolean),
-    modifiers: modifiers(item),
+    modifiers: modifierRows(item),
   }
 }
