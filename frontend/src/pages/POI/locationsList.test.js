@@ -86,6 +86,27 @@ describe('shops', () => {
     expect(rows.find((r) => r.slug === 'nowhere')).toMatchObject({ system: null, place: 'Somewhere Odd' })
   })
 
+  // UX overhaul plan 33: a shop in a group of places ("Pyro Settlements",
+  // "Gateways") is named by its own place, not the group's.
+  it('names the place, not the group it is filed under', () => {
+    const grouped = shopRows([
+      { id: 6, slug: 'bullock', display_name: 'Store', shop_type: 'general', item_count: 3, location_name: "Bullock's Reach" },
+      { id: 7, slug: 'gate', display_name: 'Gate Shop', shop_type: 'general', item_count: 3, location_name: 'Pyro Gateway (Stanton)' },
+      { id: 8, slug: 'hickes', display_name: 'Outpost Shop', shop_type: 'general', item_count: 3, location_name: 'Hickes Research' },
+    ])
+    expect(grouped.find((r) => r.slug === 'bullock').place).toBe("Pyro, Bullock's Reach")
+    expect(grouped.find((r) => r.slug === 'gate').place).toBe('Stanton, Pyro Gateway (Stanton)')
+    expect(grouped.find((r) => r.slug === 'hickes').place).toBe('Stanton, Hurston, Hickes Research')
+  })
+
+  it('lists shops by place, with no place listed last', () => {
+    const order = filterShops(shopRows([
+      { id: 9, slug: 'none', display_name: 'A Kiosk', shop_type: 'general', item_count: 1, location_name: null },
+      ...SHOPS,
+    ])).map((r) => r.slug)
+    expect(order.at(-1)).toBe('none')
+  })
+
   it('filters by system, shop type and text', () => {
     expect(filterShops(rows, { system: 'stanton' }).map((r) => r.slug)).toEqual(['cm-lorville'])
     expect(filterShops(rows, { shopType: 'fps' }).map((r) => r.slug)).toEqual(['ruin'])

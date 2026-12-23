@@ -142,10 +142,16 @@ export function shopRows(shops) {
   return rows
 }
 
+// Location tree nodes that group places rather than name one.
+const GROUP_NODE = / (Moons|Outposts|Stations|Settlements|Gateways)$|^(Gateways|Outposts|Rest Stops)$/
+
 function row(shop, path) {
   const system = SYSTEMS.find((s) => s.label === path[0])?.value || null
   // "Stanton, Hurston, Lorville" without the grouping nodes ("Hurston Moons").
-  const place = path.filter((p) => !/ (Moons|Outposts|Stations)$/.test(p)).join(', ')
+  // A shop filed under a group ("Pyro Settlements") is named by its own place.
+  const parts = path.filter((p) => !GROUP_NODE.test(p))
+  if (path.length > 0 && GROUP_NODE.test(path.at(-1)) && shop.location_name) parts.push(shop.location_name)
+  const place = parts.join(', ')
   return {
     key: String(shop.id ?? shop.slug),
     slug: shop.slug,
@@ -164,7 +170,8 @@ export function filterShops(rows, { q = '', system = 'all', shopType = 'all' } =
     .filter((r) => system === 'all' || r.system === system)
     .filter((r) => shopType === 'all' || r.type === shopType)
     .filter((r) => !needle || r.name?.toLowerCase().includes(needle) || r.place?.toLowerCase().includes(needle))
-    .sort((a, b) => (a.place || '~').localeCompare(b.place || '~') || (a.name || '').localeCompare(b.name || ''))
+    // Shops with no place listed go last.
+    .sort((a, b) => (!a.place - !b.place) || (a.place || '').localeCompare(b.place || '') || (a.name || '').localeCompare(b.name || ''))
 }
 
 // A shop's stock for the dialog: named items first, alphabetical; each with
