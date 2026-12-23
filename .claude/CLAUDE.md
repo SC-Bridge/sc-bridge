@@ -182,9 +182,12 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 |----------|------|
 | `30 3 * * *` | Session cleanup — expired sessions + verifications |
 | `45 3 * * *` | RSI API images — ship + paint images from RSI GraphQL |
-| `0 4 * * *` | Fleetyards production status sync |
+| `0 4 * * *` | Fleetyards pledge prices + on-sale flag (`syncPledgePrices`) |
 | `0 */2 * * *` | UEX commodity prices (every 2h) — with KV auto-purge |
 | `30 5 * * *` | UEX item prices (daily) — with KV auto-purge |
+| `15 * * * *` | Localization base auto-ingest (hourly; the only schedule staging also runs) |
+
+A schedule runs only if `[env.production.triggers]` lists its cron string and `runScheduledSync` in `src/index.ts` has a `case` for it; `test/cron-schedules.test.ts` fails when the two lists differ. Ship production status is not on a schedule: it comes from RSI's ship-matrix through `POST /api/admin/rsi/ship-status`, which also runs `syncPledgePrices`. The loaner table (`vehicle_loaners`) is not on a schedule either: it is filled by hand with the tools repo's `fleetyards_loaner_sync.py`.
 
 ## Data Sources
 

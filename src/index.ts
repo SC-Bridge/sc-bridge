@@ -596,12 +596,12 @@ async function runScheduledSync(cron: string, env: Env): Promise<void> {
       break;
     }
     case "0 4 * * *": {
-      console.log("[cron] Fleetyards production status + loaner sync");
-      logEvent("cron_trigger", { schedule: cron, task: "fleetyards_status" });
-      const { syncProductionStatuses, syncLoaners, syncPledgePrices } = await import("./sync/fleetyards");
-      await syncProductionStatuses(env.DB);
-      const loaners = await syncLoaners(env.DB);
-      logEvent("cron_complete", { task: "fleetyards_loaners", ...loaners });
+      // Pledge prices only. Production status comes from RSI's ship-matrix
+      // (POST /api/admin/rsi/ship-status), and the loaner table is filled by
+      // hand from the tools repo, so neither is synced from Fleetyards here.
+      console.log("[cron] Fleetyards pledge prices");
+      logEvent("cron_trigger", { schedule: cron, task: "fleetyards_pledge_prices" });
+      const { syncPledgePrices } = await import("./sync/fleetyards");
       const prices = await syncPledgePrices(env.DB);
       logEvent("cron_complete", { task: "fleetyards_pledge_prices", ...prices });
       break;
