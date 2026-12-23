@@ -68,7 +68,7 @@ React SPA. 41 page components including: `Dashboard`, `FleetTable`, `ShipDB`, `S
 `Missions/`, `Orgs`, `OrgProfile`, `OrgSettings`, `Settings`, `Admin`, `UserManagement`,
 `Login`, `Register`, `ForgotPassword`, `ResetPassword`, `TwoFactorVerify`, `VerifyEmail`,
 `AcceptInvitation`, `Shops/`, `Trade/`, `LawSystem`, `Careers`,
-`MiningGuide`, `PaintBrowser`, `NPCLoadouts`, `ArmorSetDetail`, `Crafting/`, `About`,
+`Mining/`, `PaintBrowser`, `NPCLoadouts`, `ArmorSetDetail`, `Crafting/`, `About`,
 `Privacy`, `Terms`, `NotFound`.
 
 **Public pages** (no login required): All Game Data pages (loot, POI, contracts, shops, trade, mining, NPC loadouts), all Reference pages (ships, paints, careers, reputation, law), About, crafting.
@@ -155,6 +155,11 @@ The mission and faction pages are rebuilt in UX overhaul plan 32 (`Missions/`; t
 `Trade/` is `/trade`, rebuilt on the Showroom kit in UX overhaul plan 34 (the old `pages/TradeCommodities.jsx` card grid is gone):
 - `index.jsx` — one kit `LinkList` row per commodity with its best buy (lowest) and best sell (highest) (`values`); search `?q`, Category `?cat`, Place `?loc`, Trade `?trade` (buy, sell; the old page's links keep working), commodities with no price hidden unless `?unpriced=1`. A row opens `?commodity=slug`: a kit Dialog (sheet on phones) with best buy and sell and the prices at every place in `ui/DataTable` (a table from sm up, labelled values per place on phones); places link to `/poi/:slug`
 - `tradeList.js` — pure rules: rows from `/api/gamedata/trade` (listings without a price left out), filters, options, the open/close address. The data is thin: the UEX commodity price sync wrote nothing on staging or prod in December 2026, so most commodities show no price
+
+`Mining/index.jsx` is `/mining`, the mining guide's landing page, rebuilt on the Showroom kit in UX overhaul plan 35 (the old cards, Mining `FilterBar` and `StatsRow` are gone; the detail pages are plan 36, the rock calculator plan 37):
+- Kit `Tabs` in `?tab` (ores default, locations, equipment, calculator, compositions, refining); a tab switch keeps only `?q` (the calculator's own `?ship` etc. stay behind). Filters `?system`, `?type` (category, kind of place or kind of equipment, matched in any case so old links like `?type=ore` open) and `?size`; rock types 50 a page `?page`
+- Elements and places are `LinkList`s linking to `/mining/element/:id` and `/mining/location/:id`; equipment is `Tile`s with the 512 render, linking to `/mining/:type/:id`; rock types are `Disclosure`s with a `DataTable` of their elements; refining is a `DataTable`; the calculator tab renders `RockCalculator` unchanged
+- `miningList.js` — pure rules. Where an element is found goes through each place's own `deposits` JSON (`rock_composition_uuid`) → `compositions.composition_json`: the API's deposit rows (`composition_guid`) join to nothing on staging. Resistance is a signed modifier (+50%, −40%). A rock type's `name` is its family ("Asteroid (C-Type)"); the variant from `class_name` is added only where rocks of one kind share a name. `_TEMPLATE`, test, unknown and salvage rock types are left out. A rock can list one element twice (two parts at different quality scale): both rows stay, with a Quality scale column
 
 ## Cron Jobs (wrangler.toml)
 

@@ -150,5 +150,7 @@
   "src/pages/Shops/shopsList.js",
   "src/ui/DataTable.jsx",
   "src/pages/Trade/index.jsx",
-  "src/pages/Trade/tradeList.js"
+  "src/pages/Trade/tradeList.js",
+  "src/pages/Mining/index.jsx",
+  "src/pages/Mining/miningList.js"
 ]
