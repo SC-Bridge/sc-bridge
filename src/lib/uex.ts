@@ -5,9 +5,9 @@
 
 const UEX_BASE = "https://uexcorp.space/api/2.0";
 
-// UEX commodity names that differ from our game-file names (after normalization)
+// UEX commodity names that differ from our game-file names (after normalization).
+// Both sides now spell "Audio-Visual Equipment" the same way, so it needs none.
 const COMMODITY_OVERRIDES: Record<string, string> = {
-  "audio visual equipment": "audiovisual equipment",
   "party favors": "fireworks",
 };
 
@@ -110,9 +110,16 @@ function slugify(s: string): string {
 
 /**
  * Self-heal the terminal mapping so the UEX price sync can reach every priced
- * item. UEX tracks far more terminals than the p4k extractor produces, and a
- * data reload wipes `terminals.uex_terminal_id` entirely. For each UEX terminal
- * that sells a priced item or commodity:
+ * item and commodity. UEX tracks far more terminals than the p4k extractor
+ * produces, and a data reload wipes `terminals.uex_terminal_id` entirely.
+ *
+ * Commodity terminals (UEX type 'commodity': TDD, Admin, mining outposts) are
+ * where every commodity price lives, so each priced one gets a terminal: the
+ * one unmapped admin terminal of ours at the same place when the place has
+ * exactly one of each, else a new shop with shop_type 'admin' (the type
+ * /api/gamedata/trade reads). Without this the commodity sync wrote nothing.
+ *
+ * For each UEX terminal that sells a priced item:
  *   1. if already mapped → skip;
  *   2. else if an existing unmapped terminal matches by location + brand → set
  *      its uex_terminal_id (map);
@@ -123,10 +130,12 @@ function slugify(s: string): string {
 export async function ensureUexTerminals(
   db: D1Database,
   gvId: number,
-): Promise<{ mapped: number; created: number; itemPrices: UexItemPrice[] }> {
-  const [uexTerminals, itemPrices] = await Promise.all([
+  type: "commodities" | "items" | "all" = "all",
+): Promise<{ mapped: number; created: number; itemPrices?: UexItemPrice[]; commodityPrices?: UexCommodityPrice[] }> {
+  const [uexTerminals, itemPrices, commodityPrices] = await Promise.all([
     fetchUex<UexTerminal>("terminals"),
-    fetchUex<UexItemPrice>("items_prices_all"),
+    type !== "commodities" ? fetchUex<UexItemPrice>("items_prices_all") : Promise.resolve(undefined),
+    type !== "items" ? fetchUex<UexCommodityPrice>("commodities_prices_all") : Promise.resolve(undefined),
   ]);
 
   const uexById = new Map(uexTerminals.map((u) => [u.id, u]));
@@ -135,16 +144,22 @@ export async function ensureUexTerminals(
   // by (locationKey) for brand matching.
   const { results: existing } = await db
     .prepare(
-      `SELECT t.id, t.uex_terminal_id, t.shop_name_key, s.name AS shop_name, s.location_label
+      `SELECT t.id, t.uex_terminal_id, t.shop_name_key, s.name AS shop_name, s.location_label, s.shop_type
        FROM terminals t LEFT JOIN shops s ON s.id = t.shop_id
        WHERE COALESCE(t.is_deleted, 0) = 0`,
     )
-    .all<{ id: number; uex_terminal_id: number | null; shop_name_key: string; shop_name: string | null; location_label: string | null }>();
+    .all<{ id: number; uex_terminal_id: number | null; shop_name_key: string; shop_name: string | null; location_label: string | null; shop_type: string | null }>();
   const mappedUex = new Set<number>();
   const unmappedByLoc = new Map<string, Array<{ id: number; brand: string }>>();
+  const unmappedAdminByLoc = new Map<string, number[]>();
   for (const t of existing) {
     if (t.uex_terminal_id != null) { mappedUex.add(t.uex_terminal_id); continue; }
     const lk = locKeyOf(t.location_label);
+    if (t.shop_type === "admin") {
+      if (!unmappedAdminByLoc.has(lk)) unmappedAdminByLoc.set(lk, []);
+      unmappedAdminByLoc.get(lk)!.push(t.id);
+      continue;
+    }
     const brand = normalize(t.shop_name || t.shop_name_key).replace(/stanton\d+ l(eo)?\d+/g, "").trim();
     if (!unmappedByLoc.has(lk)) unmappedByLoc.set(lk, []);
     unmappedByLoc.get(lk)!.push({ id: t.id, brand });
@@ -155,7 +170,7 @@ export async function ensureUexTerminals(
   // (components/FPS/ship gear), not commodities (matched by name elsewhere).
   // Without this we'd create ~400 redundant shops for items already priced.
   const itemTerms = new Map<string, Set<number>>();
-  for (const p of itemPrices) {
+  for (const p of itemPrices ?? []) {
     if (!(p.price_buy > 0 || p.price_sell > 0) || !p.item_uuid) continue;
     if (!itemTerms.has(p.item_uuid)) itemTerms.set(p.item_uuid, new Set());
     itemTerms.get(p.item_uuid)!.add(p.id_terminal);
@@ -168,8 +183,39 @@ export async function ensureUexTerminals(
 
   const mapStmts: D1PreparedStatement[] = [];
   const shopStmts: D1PreparedStatement[] = [];
-  const toCreateTerminals: Array<{ uid: number; u: UexTerminal }> = [];
+  const toCreateTerminals: Array<{ uid: number; u: UexTerminal; terminalType: string }> = [];
   const usedExisting = new Set<number>();
+
+  // Commodity terminals: every unmapped UEX commodity terminal with a price.
+  const commodityTerms = new Map<number, UexTerminal>();
+  for (const p of commodityPrices ?? []) {
+    if (!(p.price_buy > 0 || p.price_sell > 0) || mappedUex.has(p.id_terminal)) continue;
+    const u = uexById.get(p.id_terminal);
+    if (u) commodityTerms.set(u.id, u);
+  }
+  const commodityTermsByLoc = new Map<string, number>();
+  for (const u of commodityTerms.values()) {
+    const lk = uexLocKey(u);
+    commodityTermsByLoc.set(lk, (commodityTermsByLoc.get(lk) ?? 0) + 1);
+  }
+  for (const [uid, u] of commodityTerms) {
+    const lk = uexLocKey(u);
+    const admins = unmappedAdminByLoc.get(lk) ?? [];
+    // Map only when the pairing is certain: one UEX commodity terminal and one
+    // admin terminal of ours at the place. Several on either side can't be told apart.
+    if (commodityTermsByLoc.get(lk) === 1 && admins.length === 1) {
+      mappedUex.add(uid);
+      mapStmts.push(
+        db.prepare("UPDATE terminals SET uex_terminal_id = ?, updated_at = datetime('now') WHERE id = ?").bind(uid, admins[0]),
+      );
+      continue;
+    }
+    const name = u.name || `UEX ${uid}`;
+    const loc = u.city_name || u.space_station_name || u.outpost_name || u.planet_name || null;
+    shopStmts.push(uexShopStatement(db, uid, name, `uex-commodity-${slugify(name)}`, "admin", loc, name, gvId));
+    toCreateTerminals.push({ uid, u, terminalType: "commodity" });
+    mappedUex.add(uid);
+  }
 
   for (const uid of priced) {
     if (mappedUex.has(uid)) continue;
@@ -195,17 +241,8 @@ export async function ensureUexTerminals(
     const shopName = u.company_name || (u.name || `UEX ${uid}`).split(" - ")[0];
     const loc = u.city_name || u.space_station_name || u.outpost_name || u.planet_name || null;
     const shopType = u.is_shop_vehicle ? "ship_components" : u.is_shop_fps ? "fps" : u.is_refinery ? "refinery" : (u.type || "general");
-    shopStmts.push(
-      db
-        .prepare(
-          `INSERT INTO shops (uuid, name, slug, shop_type, location_label, display_name, data_source, game_version_id)
-           VALUES (?, ?, ?, ?, ?, ?, 'uex', ?)
-           ON CONFLICT(uuid) DO UPDATE SET name = excluded.name, location_label = excluded.location_label,
-             display_name = excluded.display_name, game_version_id = excluded.game_version_id, updated_at = datetime('now')`,
-        )
-        .bind(`uex-shop-${uid}`, shopName, `uex-${slugify(u.name || String(uid))}`, shopType, loc, u.name || shopName, gvId),
-    );
-    toCreateTerminals.push({ uid, u });
+    shopStmts.push(uexShopStatement(db, uid, shopName, `uex-${slugify(u.name || String(uid))}`, shopType, loc, u.name || shopName, gvId));
+    toCreateTerminals.push({ uid, u, terminalType: "item" });
   }
 
   for (let i = 0; i < mapStmts.length; i += 100) await db.batch(mapStmts.slice(i, i + 100));
@@ -215,23 +252,44 @@ export async function ensureUexTerminals(
   let created = 0;
   if (toCreateTerminals.length > 0) {
     const termStmts: D1PreparedStatement[] = [];
-    for (const { uid, u } of toCreateTerminals) {
+    for (const { uid, u, terminalType } of toCreateTerminals) {
       termStmts.push(
         db
           .prepare(
             `INSERT INTO terminals (uuid, shop_id, shop_name_key, terminal_type, uex_terminal_id, game_version_id)
-             SELECT ?, s.id, ?, 'item', ?, ?
+             SELECT ?, s.id, ?, ?, ?, ?
              FROM shops s WHERE s.uuid = ?
              ON CONFLICT(uuid) DO UPDATE SET uex_terminal_id = excluded.uex_terminal_id, updated_at = datetime('now')`,
           )
-          .bind(`uex-term-${uid}`, `UEX ${(u.name || uid).toString().slice(0, 110)}`, uid, gvId, `uex-shop-${uid}`),
+          .bind(`uex-term-${uid}`, `UEX ${(u.name || uid).toString().slice(0, 110)}`, terminalType, uid, gvId, `uex-shop-${uid}`),
       );
     }
     for (let i = 0; i < termStmts.length; i += 100) await db.batch(termStmts.slice(i, i + 100));
     created = termStmts.length;
   }
 
-  return { mapped: mapStmts.length, created, itemPrices };
+  return { mapped: mapStmts.length, created, itemPrices, commodityPrices };
+}
+
+/** Upsert of a shop made from a UEX terminal (deterministic uuid uex-shop-<id>). */
+function uexShopStatement(
+  db: D1Database,
+  uid: number,
+  name: string,
+  slug: string,
+  shopType: string,
+  loc: string | null,
+  displayName: string,
+  gvId: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO shops (uuid, name, slug, shop_type, location_label, display_name, data_source, game_version_id)
+       VALUES (?, ?, ?, ?, ?, ?, 'uex', ?)
+       ON CONFLICT(uuid) DO UPDATE SET name = excluded.name, location_label = excluded.location_label,
+         display_name = excluded.display_name, game_version_id = excluded.game_version_id, updated_at = datetime('now')`,
+    )
+    .bind(`uex-shop-${uid}`, name, slug, shopType, loc, displayName, gvId);
 }
 
 /**
@@ -347,11 +405,13 @@ export async function syncUexPrices(
   // item has a home. Without this, a data reload (which wipes uex_terminal_id)
   // leaves the sync with nothing to map and it silently writes zero prices.
   let prefetchedItemPrices: UexItemPrice[] | undefined;
+  let prefetchedCommodityPrices: UexCommodityPrice[] | undefined;
   try {
-    const ens = await ensureUexTerminals(db, gvId);
+    const ens = await ensureUexTerminals(db, gvId, type);
     result.terminalsMapped = ens.mapped;
     result.terminalsCreated = ens.created;
     prefetchedItemPrices = ens.itemPrices;
+    prefetchedCommodityPrices = ens.commodityPrices;
   } catch (e) {
     result.errors.push(`Terminal self-heal failed: ${e instanceof Error ? e.message : String(e)}`);
   }
@@ -372,7 +432,7 @@ export async function syncUexPrices(
 
   try {
     if (type === "commodities" || type === "all") {
-      result.commodities = await syncCommodities(db, uexToOurs, gvId);
+      result.commodities = await syncCommodities(db, uexToOurs, gvId, prefetchedCommodityPrices);
     }
   } catch (e) {
     result.errors.push(`Commodity sync failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -417,6 +477,7 @@ export async function syncCommodities(
   db: D1Database,
   uexToOurs: Map<number, number>,
   gvId: number,
+  prefetched?: UexCommodityPrice[],
 ): Promise<number> {
   // Build commodity name → uuid lookup
   const { results: commodities } = await db
@@ -427,7 +488,8 @@ export async function syncCommodities(
     byName.set(normalize(c.name as string), c.uuid as string);
   }
 
-  const prices = await fetchUex<UexCommodityPrice>("commodities_prices_all");
+  // Reuse the feed ensureUexTerminals already fetched when it did.
+  const prices = prefetched ?? (await fetchUex<UexCommodityPrice>("commodities_prices_all"));
 
   const stmts: D1PreparedStatement[] = [];
   for (const p of prices) {
@@ -463,18 +525,29 @@ export async function syncCommodities(
            latest_observed_at = datetime('now'),
            game_version_id = excluded.game_version_id,
            uex_date_modified = excluded.uex_date_modified,
-           uex_date_added = COALESCE(excluded.uex_date_added, terminal_inventory.uex_date_added)`,
+           uex_date_added = COALESCE(excluded.uex_date_added, terminal_inventory.uex_date_added)
+           WHERE terminal_inventory.latest_buy_price IS NOT excluded.latest_buy_price
+              OR terminal_inventory.latest_sell_price IS NOT excluded.latest_sell_price
+              OR terminal_inventory.latest_source IS NOT 'uex'
+              OR terminal_inventory.game_version_id IS NOT excluded.game_version_id
+              OR terminal_inventory.uex_date_modified IS NOT excluded.uex_date_modified`,
         )
         .bind(ourTermId, itemUuid, p.commodity_name, buy, sell, gvId, modified, added),
     );
   }
 
-  // D1 batch limit is 100 statements
+  // The sync runs every 2 hours and most reports don't change between runs.
+  // The WHERE above skips unchanged rows so they cost no D1 writes (a new game
+  // version still re-tags every row). Count only the rows that changed, so an
+  // unchanged run reports 0 and leaves the KV cache alone.
+  // D1 batch limit is 100 statements.
+  let changed = 0;
   for (let i = 0; i < stmts.length; i += 100) {
-    await db.batch(stmts.slice(i, i + 100));
+    const results = await db.batch(stmts.slice(i, i + 100));
+    for (const r of results) changed += r.meta?.changes ?? 0;
   }
 
-  return stmts.length;
+  return changed;
 }
 
 export async function syncItems(
