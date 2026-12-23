@@ -164,5 +164,7 @@
   "src/pages/Mining/DepositPicker.jsx",
   "src/pages/Mining/RockCalculator.jsx",
   "src/pages/Careers/index.jsx",
-  "src/pages/Careers/careersList.js"
+  "src/pages/Careers/careersList.js",
+  "src/pages/LawSystem/index.jsx",
+  "src/pages/LawSystem/lawFacts.js"
 ]

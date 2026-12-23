@@ -180,6 +180,10 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `index.jsx` — kit `Tabs` in `?tab` (careers default, roles; a tab switch keeps only `?search`). Each career or role is a `LinkList` row to `?career=slug` or `?tab=roles&role=slug`, which shows its ships as `Tile`s linking to `/ships/:slug`, 48 a page (`?page`), with a `Breadcrumb` back. `?search` finds careers or roles by name or by a ship in them ("Has the Anvil Carrack"; that row's link keeps the search), and on a chosen one searches its ships. An unknown or hidden slug says "No such career/role"
 - `careersList.js` — pure rules. Careers and roles with no ships, and the game's "Placeholder" entries, are left out (Gavin's call); a ship with no slug is left out and logged. The old "Missions" links are gone (Gavin's call): ship careers are not mission types, and on staging most of them opened an empty missions list
 
+`LawSystem/` is `/law`, rebuilt on the Showroom kit in UX overhaul plan 39 (the old `pages/LawSystem.jsx` cards are gone):
+- `index.jsx` — kit `Tabs` in `?tab` (infractions default, jurisdictions; a tab switch keeps only `?search`). Infractions are grouped Felonies then Misdemeanors, each a `Disclosure` opening to its description, a `FactList` (felony merits, how long it stays on your record, cool-off, escalated fine), triggers in words and the jurisdictions that change it. A jurisdiction is a `Disclosure` opening to its facts (base fine, most stolen goods, prison, whose laws it follows) and only the infractions it changes ("Every other infraction applies as standard."), not the old 43-row list under each (Gavin's call)
+- `lawFacts.js` — pure rules. Trigger codes read in words (`State_WeaponDrawn` → "Weapon drawn", Gavin's call). A name the game repeats (Trespassing (First Degree) twice, (Second Degree) three times) gets a line with its triggers and escalated fine so the entries can be told apart. `felony_merits` of -1 means none. `fine_amount` is not shown (on staging it equals the felony merits, so its meaning is unclear)
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |
