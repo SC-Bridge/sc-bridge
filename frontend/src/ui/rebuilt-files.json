@@ -162,5 +162,7 @@
   "src/ui/ZoneBar.jsx",
   "src/pages/Mining/MassSlider.jsx",
   "src/pages/Mining/DepositPicker.jsx",
-  "src/pages/Mining/RockCalculator.jsx"
+  "src/pages/Mining/RockCalculator.jsx",
+  "src/pages/Careers/index.jsx",
+  "src/pages/Careers/careersList.js"
 ]
