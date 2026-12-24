@@ -23,5 +23,5 @@ export default function PrivacyMask({ children, placeholder = '•••', value
     return <span className="text-inherit">{prefix}{altered.toLocaleString()}</span>
   }
 
-  return <span className="text-gray-600 select-none">{placeholder}</span>
+  return <span className="select-none text-ink-muted">{placeholder}</span>
 }

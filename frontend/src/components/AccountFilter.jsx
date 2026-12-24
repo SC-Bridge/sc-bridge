@@ -1,10 +1,11 @@
 import React from 'react'
 import { accountName, accountColor } from '../lib/accounts'
+import { focusRing } from '../ui/focusRing'
 
-// Same look as the Hangar page's FilterChip.
-const BASE = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-display uppercase tracking-[0.05em] border transition-all cursor-pointer'
-const ON = 'bg-sc-accent/15 text-sc-accent border-sc-accent/40'
-const OFF = 'bg-white/[0.03] text-gray-400 border-white/10 hover:text-gray-200 hover:border-white/25'
+// Showroom chips (UX overhaul plan 40), like the kit Pill but as checkboxes.
+const BASE = `inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm transition-colors ${focusRing}`
+const ON = 'border-ink bg-ink text-surface-page'
+const OFF = 'border-line bg-surface-card text-ink hover:bg-surface-raised'
 
 function Chip({ checked, onClick, children }) {
   return (
@@ -33,7 +34,7 @@ export default function AccountFilter({ accounts, filter }) {
         <Chip key={a.id} checked={filter.selectedIds.has(a.id)} onClick={() => filter.toggle(a.id)}>
           <span
             aria-hidden="true"
-            className="w-2 h-2 rounded-full shrink-0"
+            className="h-3 w-3 shrink-0 rounded-full"
             style={{ backgroundColor: accountColor(a, i) }}
           />
           {accountName(a)}
