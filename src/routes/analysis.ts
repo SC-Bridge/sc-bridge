@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { getAuthUser, type HonoEnv, type UserFleetEntry, type Vehicle, type FleetAnalysis, type RenderRef } from "../lib/types";
+import { getAuthUser, type HonoEnv, type UserFleetEntry, type Vehicle, type FleetAnalysis, type FleetShip, type RenderRef } from "../lib/types";
 import { getActiveChannel, isPTUChannel, resolveTable } from "../lib/ptu";
 import { decryptAPIKey, getDecryptedAPIKey } from "../lib/llm-keys";
 import { logEvent } from "../lib/logger";
@@ -463,6 +463,7 @@ export function analyzeFleet(fleet: UserFleetEntry[], _allVehicles: Vehicle[], t
   }> = [];
   const nonLtiShips: typeof ltiShips = [];
   const unknownShips: typeof ltiShips = [];
+  const ships: FleetShip[] = [];
 
   for (const entry of fleet) {
     // Production status
@@ -502,6 +503,18 @@ export function analyzeFleet(fleet: UserFleetEntry[], _allVehicles: Vehicle[], t
       name: entry.vehicle_name ?? "Unknown",
       slug: entry.vehicle_slug ?? "",
       fleet_id: entry.id,
+    });
+
+    ships.push({
+      fleet_id: entry.id,
+      name: entry.vehicle_name ?? "Unknown",
+      slug: entry.vehicle_slug ?? null,
+      maker: entry.manufacturer_name ?? null,
+      size: entry.size_label ?? null,
+      custom_name: entry.custom_name ?? null,
+      rsi_account_id: entry.rsi_account_id ?? null,
+      render: entry.render ?? null,
+      image_url: entry.image_url ?? null,
     });
 
     // Insurance
@@ -652,6 +665,7 @@ export function analyzeFleet(fleet: UserFleetEntry[], _allVehicles: Vehicle[], t
       non_lti_ships: nonLtiShips,
       unknown_ships: unknownShips,
     },
+    ships,
   };
 }
 

@@ -166,5 +166,9 @@
   "src/pages/Careers/index.jsx",
   "src/pages/Careers/careersList.js",
   "src/pages/LawSystem/index.jsx",
-  "src/pages/LawSystem/lawFacts.js"
+  "src/pages/LawSystem/lawFacts.js",
+  "src/pages/Dashboard/index.jsx",
+  "src/pages/Dashboard/hangarOverview.js",
+  "src/components/AccountFilter.jsx",
+  "src/components/PrivacyMask.jsx"
 ]

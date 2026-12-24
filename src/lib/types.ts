@@ -509,6 +509,20 @@ export interface FleetAnalysis {
   gap_analysis: GapItem[];
   redundancies: RedundancyGroup[];
   insurance_summary: InsuranceSummary;
+  /** Every fleet entry, for drawing the fleet (the My hangar overview's tiles). */
+  ships: FleetShip[];
+}
+
+export interface FleetShip {
+  fleet_id: number;
+  name: string;
+  slug: string | null;
+  maker: string | null;
+  size: string | null;
+  custom_name: string | null;
+  rsi_account_id: number | null;
+  render: RenderRef | null;
+  image_url: string | null;
 }
 
 export interface FleetOverview {
