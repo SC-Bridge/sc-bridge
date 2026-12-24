@@ -21,6 +21,7 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 
 const FleetTable = lazy(() => import('./pages/FleetTable'))
+const FleetSignedOut = lazy(() => import('./pages/FleetTable/FleetSignedOut'))
 const Hangar = lazy(() => import('./pages/Hangar'))
 const Insurance = lazy(() => import('./pages/Insurance'))
 const Insights = lazy(() => import('./pages/Insights'))
@@ -198,7 +199,7 @@ export default function App() {
                       <Route path="/changelog" element={<Suspense fallback={<LoadingState fullScreen />}><Changelog /></Suspense>} />
                       <Route path="/loadout/:slug" element={<RequireAuth><Suspense fallback={<LoadingState fullScreen />}><Loadout /></Suspense></RequireAuth>} />
                       <Route path="/fps-loadout" element={<RequireAuth><RequireFeature flag="fpsLoadout"><Suspense fallback={<LoadingState fullScreen />}><FpsLoadout /></Suspense></RequireFeature></RequireAuth>} />
-                      <Route path="/fleet" element={<RequireAuth><FleetTable /></RequireAuth>} />
+                      <Route path="/fleet" element={<RequireAuth signedOut={<FleetSignedOut />}><FleetTable /></RequireAuth>} />
                       <Route path="/hangar" element={<RequireAuth><Suspense fallback={<LoadingState fullScreen />}><Hangar /></Suspense></RequireAuth>} />
                       <Route path="/hangar-cleanup" element={<RequireAuth><RequireFeature flag="hangarCleanup"><Suspense fallback={<LoadingState fullScreen />}><HangarCleanup /></Suspense></RequireFeature></RequireAuth>} />
                       <Route path="/insurance" element={<RequireAuth><Insurance /></RequireAuth>} />

@@ -26,7 +26,7 @@ export default function AccountMarker({ rsiAccountId, accounts, variant = 'card'
         aria-label={name}
         title={name}
         style={avatarStyle}
-        className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold shrink-0"
+        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold"
       >
         {initial}
       </span>

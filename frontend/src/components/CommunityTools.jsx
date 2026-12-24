@@ -1,5 +1,5 @@
-import React from 'react'
 import { ExternalLink } from 'lucide-react'
+import { focusRing } from '../ui/focusRing'
 
 export const TOOLS = [
   {
@@ -10,30 +10,33 @@ export const TOOLS = [
   },
 ]
 
+// Other players' tools that work with your fleet, each opening in a new tab.
 export default function CommunityTools() {
   return (
-    <div className="panel">
-      <div className="panel-header text-[10px] uppercase tracking-widest text-gray-500">Community Tools</div>
-      <div className="p-4 space-y-3">
+    <section aria-labelledby="community-tools" className="space-y-3">
+      <h2 id="community-tools" className="font-wide text-lg font-semibold text-ink">Community tools</h2>
+      <ul className="space-y-3">
         {TOOLS.map((tool) => (
-          <a
-            key={tool.name}
-            href={tool.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-start gap-3 p-3 -m-1 rounded-lg hover:bg-white/[0.03] transition-colors group"
-          >
-            <img src={tool.logo} alt="" className="w-8 h-8 rounded shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-medium text-gray-300 group-hover:text-white transition-colors">{tool.name}</span>
-                <ExternalLink className="w-3 h-3 text-gray-600 group-hover:text-gray-400 transition-colors" />
-              </div>
-              <p className="text-xs text-gray-500 leading-relaxed mt-0.5">{tool.description}</p>
-            </div>
-          </a>
+          <li key={tool.name}>
+            <a
+              href={tool.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex items-start gap-3 rounded-xl border border-line bg-surface-card p-4 text-ink transition-colors hover:bg-surface-raised ${focusRing}`}
+            >
+              <img src={tool.logo} alt="" className="mt-1 h-8 w-8 shrink-0 rounded" />
+              <span className="min-w-0 flex-1 space-y-1">
+                <span className="flex items-center gap-2 text-base font-semibold">
+                  {tool.name}
+                  <ExternalLink aria-hidden="true" className="h-4 w-4 text-ink-muted" />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </span>
+                <span className="block text-sm text-ink-muted">{tool.description}</span>
+              </span>
+            </a>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   )
 }
