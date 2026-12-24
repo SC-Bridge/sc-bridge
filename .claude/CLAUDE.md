@@ -197,7 +197,13 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `ShipTags.jsx` — a ship's tags as `Pill`s (each filters `?tag`) and a kit Dialog to edit them
 - `pages/AddIngameShipModal.jsx` is on the kit Dialog (sheet on phones), with loading, error and empty states for the ship list
 - `/api/vehicles` and `/api/vehicles/loaners` rows carry `length` and `side_render` (with `metres_per_pixel` and `span_m` when measured) since plan 41 (`sideRenderCols` / `withSideRender` in `src/lib/renders.ts`, shared with the ships list)
-- `shell/LegacyPage.jsx` lists `/fleet` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
+- `shell/LegacyPage.jsx` lists `/fleet` and `/hangar` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
+
+`Hangar/` is `/hangar`, rebuilt on the Showroom kit in UX overhaul plan 42 (the old `pages/Hangar.jsx` grid is gone; `Hangar.helpers.js` and its tests moved into the folder):
+- `index.jsx` — opens on the pledges (Gavin's call), each a kit `Disclosure` that opens to its items; kit `Segmented` "Show the hangar as" Pledges / Items in `?view` (`items`; the old `?view=grid` and `?view=list` links open the item view). The item view shows 60 items, then "Show N more" (Gavin's call). Kind `Pill`s `?kind`, search `?q`, Maker `?mfr`, Sort `?sort` (newest default, oldest, value, name), `AccountFilter` `?accts`, `SyncStalenessBanner`, Pledge/Melt via `useValueMode` (hidden when melt is unknown) and the melt `KeyNumbers` in `PrivacyMask` (whole hangar for the chosen accounts, not the search). Signed out, `RequireAuth signedOut={<HangarSignedOut />}`
+- `hangarList.js` — pure rules: `groupPledges` (pledges in API order, newest first; an item with no pledge is left out and logged), matching, sort, `readView`, dates, and the value lines: an item that shares its pledge says "Part of a $X pledge"; in melt mode it says what melting the pledge takes with it
+- `PledgeRow.jsx` — one pledge: name, item count and value (or what it melts for); open, the pledge date, "Melting this pledge gives up a ship." in melt mode, and its items
+- `HangarItem.jsx` — `PledgeItemRow` (an item inside a pledge) and `ItemTile` (the item view). RSI pictures on `Stage compact`; an item with no picture gets an empty floor, not its name twice
 
 ## Cron Jobs (wrangler.toml)
 
