@@ -120,6 +120,35 @@ export function viewRenderRef(r: { hash: string | null; width: number | null; he
   return toRenderRef({ render_hash: r.hash, render_width: r.width, render_height: r.height, render_view: r.view });
 }
 
+/** The side-view columns a query selects through `stockViewJoin(alias, …, "side")` + `sideRenderCols(alias)`. */
+export type SideRenderCols = {
+  side_render_hash: string | null;
+  side_render_width: number | null;
+  side_render_height: number | null;
+  side_render_view: string | null;
+  side_render_mpp: number | null;
+  side_render_span_m: number | null;
+};
+
+/** SELECT list for the stock side view joined as `alias`, with its real-world scale (migration 0292). */
+export function sideRenderCols(alias: string): string {
+  return `${alias}.hash AS side_render_hash, ${alias}.width AS side_render_width,
+    ${alias}.height AS side_render_height, ${alias}.view AS side_render_view,
+    ${alias}.metres_per_pixel AS side_render_mpp, ${alias}.span_m AS side_render_span_m`;
+}
+
+/**
+ * Fold the side_render_* columns into `side_render`: the stock side view for
+ * the size line-ups, with metres_per_pixel and span_m only where the
+ * publisher measured them; null when the ship has no side view.
+ */
+export function withSideRender<T extends SideRenderCols>(row: T): Omit<T, keyof SideRenderCols> & { side_render: (RenderRef & { metres_per_pixel?: number; span_m?: number | null }) | null } {
+  const { side_render_hash, side_render_width, side_render_height, side_render_view, side_render_mpp, side_render_span_m, ...rest } = row;
+  const side = viewRenderRef({ hash: side_render_hash, width: side_render_width, height: side_render_height, view: side_render_view });
+  const scale = side && side_render_mpp != null ? { metres_per_pixel: side_render_mpp, span_m: side_render_span_m } : {};
+  return { ...rest, side_render: side ? { ...side, ...scale } : null };
+}
+
 /** SELECT list for the row joined by `renderJoin(alias, …)`. */
 export function renderCols(alias: string): string {
   return `${alias}.hash AS render_hash, ${alias}.width AS render_width,

@@ -1,9 +1,14 @@
-import React, { useEffect, useState } from 'react'
-import { Share2, Copy, Check, Link as LinkIcon, ShieldAlert, AlertCircle, Loader2, ChevronDown } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ChevronDown } from 'lucide-react'
 import { usePreferences, setPreferences } from '../hooks/useAPI'
+import Button from '../ui/Button'
+import Checkbox from '../ui/Checkbox'
+import { focusRing } from '../ui/focusRing'
 
 /**
- * Share My Fleet — compact banner shown above the Fleet table.
+ * Share My Fleet: a compact panel above the Fleet list (restyled on the
+ * Showroom tokens in UX overhaul plan 41).
  *
  * Replaces the previous Account-page section. Lives next to the per-ship
  * Public visibility chips so users don't have to bounce between pages to
@@ -61,7 +66,8 @@ export default function ShareFleetBanner() {
       await setPreferences({ publicFleetShare: next ? 'true' : null })
       await refetchPrefs()
     } catch (err) {
-      setError(err.message || 'Failed to update preference')
+      console.error('[fleet] saving the share setting failed', err)
+      setError("The setting didn't save. Try again.")
     } finally {
       setSaving(false)
     }
@@ -83,100 +89,52 @@ export default function ShareFleetBanner() {
 
   if (loading) return null
 
-  // No verified handle — render a quiet one-liner instead of taking up space.
+  // No verified handle: one quiet line instead of a panel.
   if (!verifiedHandle) {
     return (
-      <div className="flex items-center gap-2 px-3 py-2 bg-amber-400/5 border border-amber-400/20 rounded text-xs text-amber-300/90">
-        <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-        <span>
-          Verify your RSI handle in <a href="/account#section-rsi" className="text-sc-accent hover:underline">Account</a> to share your fleet publicly.
-        </span>
-      </div>
+      <p className="rounded-xl border border-line bg-surface-card p-4 text-base text-ink-muted">
+        Verify your RSI handle in{' '}
+        <Link to="/account#section-rsi" className={`rounded text-ink underline ${focusRing}`}>Account</Link>
+        {' '}to share your fleet publicly.
+      </p>
     )
   }
 
   return (
-    <div className="bg-sc-darker border border-sc-border rounded">
+    <div className="rounded-xl border border-line bg-surface-card">
       <button
         type="button"
         onClick={() => setExpanded((x) => !x)}
-        className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-white/[0.02] transition-colors"
+        className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-ink hover:bg-surface-raised ${focusRing}`}
         aria-expanded={expanded}
       >
-        <Share2 className="w-4 h-4 text-sc-accent shrink-0" />
-        <span className="text-sm font-medium text-white">Share My Fleet</span>
-        {enabled && (
-          <span className="text-xs px-1.5 py-0.5 rounded bg-sc-accent/20 text-sc-accent font-mono">ON</span>
-        )}
-        <span className="ml-auto text-xs text-gray-500">
-          {enabled ? 'Link active' : 'Off'}
-        </span>
-        <ChevronDown
-          className={`w-4 h-4 text-gray-500 transition-transform ${expanded ? 'rotate-180' : ''}`}
-        />
+        <span className="font-semibold">Share My Fleet</span>
+        {enabled && <span className="rounded-full bg-accent px-2 text-sm font-semibold text-surface-page">ON</span>}
+        <span className="ml-auto text-sm text-ink-muted">{enabled ? 'Link active' : 'Off'}</span>
+        <ChevronDown aria-hidden="true" className={`h-5 w-5 text-ink-muted transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`} />
       </button>
 
       {expanded && (
-        <div className="px-3 pb-3 pt-1 space-y-3 border-t border-sc-border/50">
-          <p className="text-xs text-gray-400">
+        <div className="space-y-4 border-t border-line px-4 pb-4 pt-3">
+          <p className="max-w-prose text-base text-ink-muted">
             Publish a read-only page listing every ship in your fleet. Pledge prices and ship
-            values are never shared. The Visibility column below is separate — it only controls
+            values are never shared. Each ship's org visibility is separate: it only controls
             what your org's roster shows.
           </p>
 
-          {error && (
-            <div className="flex items-center gap-2 p-2 bg-sc-danger/10 border border-sc-danger/30 rounded text-sc-danger text-xs">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
+          {error && <p role="alert" className="text-base text-ink">{error}</p>}
 
-          <label className="flex items-center gap-2.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={enabled}
-              onChange={toggle}
-              disabled={saving}
-              className="w-4 h-4 accent-sc-accent"
-            />
-            <span className="text-sm text-white">Enable public fleet link</span>
-            {saving && (
-              <span className="text-xs text-gray-500 flex items-center gap-1">
-                <Loader2 className="w-3 h-3 animate-spin" />
-                Saving…
-              </span>
-            )}
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <Checkbox label="Enable public fleet link" checked={enabled} onChange={toggle} disabled={saving} />
+            {saving && <span role="status" className="text-sm text-ink-muted">Saving…</span>}
+          </div>
 
           {enabled && shareUrl && (
-            <div className="flex items-center gap-2 p-2 bg-sc-dark border border-sc-border rounded">
-              <LinkIcon className="w-3.5 h-3.5 text-gray-500 shrink-0" />
-              <code className="flex-1 text-xs text-sc-accent font-mono truncate">
-                {shareUrl}
-              </code>
-              <button
-                type="button"
-                onClick={copyLink}
-                className="px-2 py-1 rounded border border-sc-border hover:border-sc-accent/30 hover:bg-sc-accent/10 transition-colors text-xs text-gray-300 flex items-center gap-1 shrink-0"
-                title="Copy link"
-              >
-                {copyError ? (
-                  <>
-                    <AlertCircle className="w-3 h-3 text-sc-danger" />
-                    Failed
-                  </>
-                ) : copied ? (
-                  <>
-                    <Check className="w-3 h-3 text-green-400" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3 h-3" />
-                    Copy
-                  </>
-                )}
-              </button>
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface-raised p-3">
+              <code data-code className="min-w-0 flex-1 truncate font-mono text-sm text-ink">{shareUrl}</code>
+              <Button variant="secondary" onClick={copyLink} title="Copy link">
+                {copyError ? 'Failed' : copied ? 'Copied' : 'Copy'}
+              </Button>
             </div>
           )}
         </div>

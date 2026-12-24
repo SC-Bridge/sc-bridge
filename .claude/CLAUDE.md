@@ -189,6 +189,16 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `hangarOverview.js` — pure rules: one tile per ship kind, biggest first ("2 in your fleet", or "Named …"); a ship with no slug is left out and logged; "Transporter" counts as Transport (Gavin's call)
 - The tiles come from `ships` in the `/api/analysis` answer (`analyzeFleet` in `src/routes/analysis.ts`, added in plan 40: fleet id, name, slug, maker, size, custom name, account, render, image), so the page makes no second request. `components/AccountFilter.jsx` and `components/PrivacyMask.jsx` now use the Showroom colours on every page that shows them
 
+`FleetTable/` is `/fleet`, rebuilt on the Showroom kit in UX overhaul plan 41 (the old `pages/FleetTable.jsx` table and `pages/FleetTagCell.jsx` are gone; tests still import `./FleetTable`, which is this folder's `index.jsx`):
+- `index.jsx` — owned ships and loaners in one list, or the line-up. Kit `Segmented` "Show the fleet as" List / Line-up in `?view`, remembered in localStorage `fleetView` (list by default, Gavin's call); category `Pill`s `?category`, search `?filter`, Size `?size`, Pack `?pack`, Tag `?tag`, Sort `?sort`/`?dir` (list only), Pledge/Melt via `useValueMode` (hidden when melt is unknown) and the totals line in `PrivacyMask`. Add In-Game ship, Clear In-Game (N) (keeps `window.confirm`), set org visibility for every ship (kit `Menu`, Undo for 5 s), `AccountFilter`, `SyncStalenessBanner`, `ShareFleetBanner`, `CommunityTools`. Re-exports `rowCategory`. Signed out, `RequireAuth signedOut={<FleetSignedOut />}` shows what the page does with Sign in and Create an account
+- `fleetList.js` — pure rules: categories, values (`current_value_cents` first), packs, filters, `SORT_CHOICES`, the stored view (`readView`: address first, then localStorage) and `lineup` (one scale: a ship's real width is its side render's width × `metres_per_pixel`, else its length; biggest first; ships with no side view are named under it)
+- `FleetLineup.jsx` — every ship side by side at true relative size, wrapping onto rows; each picture links to `/ships/:slug`. Always the 2048 side render: a side render's 512 is a square, angled thumbnail
+- `FleetShipRow.jsx` — one ship as a card: picture, name link, notes (loaner, in game, custom name, account), pack, facts, Customize loadout (`/loadout/:slug?fleet_id=` or `?loaner_vehicle_id=&account=`), and for owned ships tags, org visibility and "Available for ops"
+- `ShipTags.jsx` — a ship's tags as `Pill`s (each filters `?tag`) and a kit Dialog to edit them
+- `pages/AddIngameShipModal.jsx` is on the kit Dialog (sheet on phones), with loading, error and empty states for the ship list
+- `/api/vehicles` and `/api/vehicles/loaners` rows carry `length` and `side_render` (with `metres_per_pixel` and `span_m` when measured) since plan 41 (`sideRenderCols` / `withSideRender` in `src/lib/renders.ts`, shared with the ships list)
+- `shell/LegacyPage.jsx` lists `/fleet` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |

@@ -4,7 +4,7 @@ import { getAuthUser, type HonoEnv } from "../lib/types";
 import { validate, IntIdParam, OrgVisibility } from "../lib/validation";
 import { purgePublicFleetCache, resolveVerifiedHandle } from "../lib/publicFleet";
 import { ACCOUNTS_QUERY, parseAccountsParam, resolveAccountId } from "../lib/rsi-accounts";
-import { renderCols, renderJoin, withRender, type RenderCols } from "../lib/renders";
+import { renderCols, renderJoin, sideRenderCols, stockViewJoin, withRender, withSideRender, type RenderCols, type SideRenderCols } from "../lib/renders";
 
 /**
  * /api/vehicles/* — User's fleet
@@ -425,6 +425,7 @@ async function getFleetList(
         COALESCE(rv.pledge_price, v.pledge_price) as pledge_price,
         COALESCE(rv.speed_scm, v.speed_scm) as speed_scm,
         COALESCE(rv.classification, v.classification) as classification,
+        COALESCE(rv.length, v.length) as length,
         v.claim_time, v.expedited_claim_time, v.expedited_claim_cost,
         COALESCE(rm.name, m.name) as manufacturer_name,
         COALESCE(rm.code, m.code) as manufacturer_code,
@@ -453,7 +454,8 @@ async function getFleetList(
         -- never meltable.
         up.is_reclaimable as pledge_is_reclaimable,
         CASE WHEN v.replaced_by_vehicle_id IS NOT NULL THEN v.name END as original_vehicle_name,
-        ${renderCols("ir")}
+        ${renderCols("ir")},
+        ${sideRenderCols("sr")}
       FROM user_fleet uf
       JOIN vehicles v ON v.id = uf.vehicle_id
       LEFT JOIN vehicles rv ON rv.id = v.replaced_by_vehicle_id
@@ -469,11 +471,13 @@ async function getFleetList(
       -- The hull in its equipped paint, or stock when none is equipped. No
       -- stock fallback for a painted ship: the page then shows the paint's art.
       ${renderJoin("ir", "COALESCE(rv.class_name, v.class_name)", "COALESCE(p.class_name, '')")}
+      -- The stock side view, for the Fleet page's to-scale line-up.
+      ${stockViewJoin("sr", "COALESCE(rv.class_name, v.class_name)", "side")}
       WHERE uf.user_id = ?
       ORDER BY COALESCE(rv.name, v.name)`,
     )
     .bind(userID)
-    .all<RenderCols & Record<string, unknown>>();
+    .all<RenderCols & SideRenderCols & { id: number }>();
 
   // Hydrate per-ship custom tags (#120) in one query, grouped by fleet entry.
   const tagRows = await db
@@ -492,8 +496,8 @@ async function getFleetList(
   }
 
   const withTags = result.results.map((r) => ({
-    ...withRender(r),
-    tags: tagsByFleet.get(r.id as number) ?? [],
+    ...withRender(withSideRender(r)),
+    tags: tagsByFleet.get(r.id) ?? [],
   }));
 
   return c.json(withTags);
@@ -522,13 +526,15 @@ async function getFleetLoaners(
         l.pledge_price,
         l.speed_scm,
         l.classification,
+        l.length,
         m.name AS manufacturer_name,
         m.code AS manufacturer_code,
         ps.key AS production_status,
         1 AS is_derived_loaner,
         uf.rsi_account_id,
         group_concat(DISTINCT owned.name) AS loaner_for,
-        ${renderCols("ir")}
+        ${renderCols("ir")},
+        ${sideRenderCols("sr")}
       FROM user_fleet uf
       JOIN vehicles owned ON owned.id = uf.vehicle_id
       JOIN production_statuses ops ON ops.id = owned.production_status_id
@@ -537,6 +543,7 @@ async function getFleetLoaners(
       LEFT JOIN manufacturers m ON m.id = l.manufacturer_id
       LEFT JOIN production_statuses ps ON ps.id = l.production_status_id
       ${renderJoin("ir", "l.class_name")}
+      ${stockViewJoin("sr", "l.class_name", "side")}
       WHERE uf.user_id = ?1
         AND uf.is_loaner = 0
         AND ops.key != 'flight_ready'
@@ -548,7 +555,7 @@ async function getFleetLoaners(
       ORDER BY l.name, uf.rsi_account_id`,
     )
     .bind(userID)
-    .all<RenderCols>();
+    .all<RenderCols & SideRenderCols>();
 
-  return c.json(result.results.map(withRender));
+  return c.json(result.results.map((row) => withRender(withSideRender(row))));
 }

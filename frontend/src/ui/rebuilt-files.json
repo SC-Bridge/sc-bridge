@@ -170,5 +170,15 @@
   "src/pages/Dashboard/index.jsx",
   "src/pages/Dashboard/hangarOverview.js",
   "src/components/AccountFilter.jsx",
-  "src/components/PrivacyMask.jsx"
+  "src/components/PrivacyMask.jsx",
+  "src/pages/FleetTable/index.jsx",
+  "src/pages/FleetTable/fleetList.js",
+  "src/pages/FleetTable/FleetShipRow.jsx",
+  "src/pages/FleetTable/FleetLineup.jsx",
+  "src/pages/FleetTable/ShipTags.jsx",
+  "src/pages/FleetTable/FleetSignedOut.jsx",
+  "src/pages/AddIngameShipModal.jsx",
+  "src/components/SyncStalenessBanner.jsx",
+  "src/components/ShareFleetBanner.jsx",
+  "src/components/CommunityTools.jsx"
 ]
