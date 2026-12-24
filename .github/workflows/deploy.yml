@@ -4,6 +4,15 @@ on:
   push:
     branches: [main, staging]
 
+# One run at a time per branch, in push order. A run that arrives while another
+# is going waits for it (test, deploy and smoke test) and is never cancelled.
+# Without this, two pushes a few minutes apart deploy in parallel and the
+# deploy job that finishes last wins, whatever its commit.
+concurrency:
+  group: deploy-${{ github.ref }}
+  queue: max
+  cancel-in-progress: false
+
 jobs:
   test:
     runs-on: ubuntu-latest
