@@ -240,6 +240,8 @@ test job (MUST pass) → deploy job → smoke-test job (staging only)
 
 Tests are NOT advisory. They block deployment. The `continue-on-error` flag was intentionally removed.
 
+Runs for one branch go one at a time, in push order (`concurrency` in `deploy.yml`: group `deploy-<ref>`, `queue: max`, nothing cancelled). A second push waits as `pending` until the first run has finished its test, deploy and smoke test; `main` and `staging` do not wait on each other. `test/deploy-workflow.test.ts` pins the setting. Before it (2026-12-23) two merges to staging a minute apart deployed in parallel and staging kept the older build.
+
 ### Adding New Tests
 
 When adding a new feature or fixing a bug:
