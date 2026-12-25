@@ -1,23 +1,29 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ListChecks, Table2, Upload, RotateCcw } from 'lucide-react'
+import { Upload, RotateCcw } from 'lucide-react'
 import {
   useHangarCleanup, useShips, useStatus, useRsiAccounts, saveCleanupDecision, saveCleanupDecisions, saveCleanupBuy, saveCleanupBuyRemelt, removeCleanupBuy,
   saveCleanupState, resetCleanup,
 } from '../../hooks/useAPI'
-import PageHeader from '../../components/PageHeader'
-import LoadingState from '../../components/LoadingState'
-import ErrorState from '../../components/ErrorState'
-import EmptyState from '../../components/EmptyState'
 import SyncStalenessBanner from '../../components/SyncStalenessBanner'
 import AccountFilter from '../../components/AccountFilter'
 import useAccountFilter from '../../hooks/useAccountFilter'
+import Button from '../../ui/Button'
+import EmptyState from '../../ui/EmptyState'
+import ErrorState from '../../ui/ErrorState'
+import LinkButton from '../../ui/LinkButton'
+import LoadingState from '../../ui/LoadingState'
+import PageHeader from '../../ui/PageHeader'
+import Segmented from '../../ui/Segmented'
 import { makeCatalog, normaliseExport, analyse, planAccounts, rebuyPrice, buildSteps, MELT_DECISIONS, REBUY_DECISIONS } from '../../lib/hangarCleanup'
-import { Totals, Insights } from './Overview'
+import { Totals, TotalsBar, Insights } from './Overview'
 import Ledger from './Ledger'
 import BuyList from './BuyList'
 import ProcessView from './ProcessView'
 import AccountsOverview from './AccountsOverview'
+
+/** "22 Dec 2026, 9:02 pm" in the reader's own time. */
+const syncedText = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 const EMPTY_PLAN = { decisions: {}, buys: {}, remelts: {}, creditOverride: null, done: [] }
 
@@ -93,6 +99,7 @@ export default function HangarCleanup() {
     setDoneByAccount(doneFromServer(data))
     setLoadedQuery(queryRef.current)
   }, [data, loading, error])
+  useEffect(() => { if (error) console.error('Hangar cleanup: the hangar did not load', error) }, [error])
 
   const catalog = useMemo(() => makeCatalog(Array.isArray(shipsData) ? shipsData : shipsData?.ships ?? []), [shipsData])
   const isFile = fileModel != null
@@ -297,63 +304,65 @@ export default function HangarCleanup() {
 
   // The filter stays on screen while a selection loads or fails, so it can be changed again.
   const filterBar = accountsActive ? <AccountFilter accounts={rsiAccounts} filter={accountFilter} /> : null
-  if (loading && !fileModel) return <div className="space-y-5">{filterBar}<LoadingState message="Loading your hangar…" /></div>
-  if (error && !fileModel) return <div className="space-y-5">{filterBar}<ErrorState message={error} onRetry={refetch} /></div>
+  const header = (
+    <PageHeader
+      title="Hangar cleanup"
+      description="What to melt, what to keep, what needs better insurance and what to buy at IAE."
+      actions={model && (
+        <Segmented
+          label="Show the cleanup as"
+          options={[{ value: 'plan', label: 'Plan' }, { value: 'steps', label: 'Step by step' }]}
+          value={view}
+          onChange={setView}
+        />
+      )}
+    />
+  )
+  if (loading && !fileModel) return <div className="space-y-6">{header}{filterBar}<LoadingState label="Loading your hangar" /></div>
+  if (error && !fileModel) return <div className="space-y-6">{header}{filterBar}<ErrorState title="Your hangar didn’t load" description="Check your connection, then try again." onRetry={refetch} /></div>
 
   const noSync = !isFile && !(data?.pledges?.length)
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Hangar Cleanup"
-        subtitle="What to melt, what needs better insurance, what was CCU’d from what, and what to buy at IAE."
-        actions={(
-          <div className="flex items-center gap-2">
-            {view === 'steps'
-              ? <button type="button" className="btn-secondary inline-flex items-center gap-2" onClick={() => setView('plan')}><Table2 className="w-4 h-4" />Back to planner</button>
-              : <button type="button" className="btn-primary inline-flex items-center gap-2" onClick={() => setView('steps')} disabled={!model}><ListChecks className="w-4 h-4" />Process plan</button>}
-          </div>
-        )}
-      />
+    <div className="space-y-6">
+      {header}
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="px-2 py-0.5 rounded border border-sc-warn/40 bg-sc-warn/10 text-amber-200 text-[11px] font-display uppercase tracking-wider">Preview</span>
+      <div className="flex flex-wrap items-center gap-3">
         {isFile ? (
           <>
-            <span className="text-gray-300">Viewing an export file{fileModel.owner ? ` for ${fileModel.owner}` : ''}. Decisions here aren’t saved.</span>
-            <button type="button" className="btn-ghost !px-2 !py-1" onClick={() => { setFileModel(null); setOpen(new Set()) }}>Back to my synced hangar</button>
+            <p className="text-base text-ink">Viewing an export file{fileModel.owner ? ` for ${fileModel.owner}` : ''}. Decisions here aren’t saved.</p>
+            <Button variant="secondary" onClick={() => { setFileModel(null); setOpen(new Set()) }}>Back to my synced hangar</Button>
           </>
         ) : (
-          <span className="text-gray-400">
-            Your synced hangar{data?.synced_at ? `, last synced ${new Date(data.synced_at).toLocaleString()}` : ''}. Decisions save to your account.
-            {view === 'plan' && actionCount > 0 && <span className="ml-1 text-gray-500">{actionCount} action{actionCount > 1 ? 's' : ''} planned.</span>}
-          </span>
+          <p className="max-w-prose text-base text-ink-muted">
+            Your synced hangar{data?.synced_at ? `, last synced ${syncedText(data.synced_at)}` : ''}. Decisions save to your account.
+            {view === 'plan' && actionCount > 0 && ` ${actionCount} action${actionCount > 1 ? 's' : ''} planned.`}
+          </p>
         )}
-        <span className="ml-auto flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { loadFile(e.target.files?.[0]); e.target.value = '' }} />
-          <button type="button" className="btn-ghost inline-flex items-center gap-1.5 !px-2 !py-1" onClick={() => fileInput.current?.click()}><Upload className="w-4 h-4" />Load export file</button>
+          <Button variant="quiet" onClick={() => fileInput.current?.click()}><Upload aria-hidden="true" className="h-5 w-5" />Load export file</Button>
           {!noSync && (
-            <button type="button" className={`${confirmReset ? 'btn-danger' : 'btn-ghost'} inline-flex items-center gap-1.5 !px-2 !py-1`} onClick={onReset} disabled={!canWrite}>
-              <RotateCcw className="w-4 h-4" />{confirmReset ? (multi ? `Reset Hangar Cleanup for ${accountFilter.selectedIds.size} accounts?` : 'Click again to clear all decisions') : 'Reset decisions'}
-            </button>
+            <Button variant={confirmReset ? 'primary' : 'quiet'} onClick={onReset} disabled={!canWrite}>
+              <RotateCcw aria-hidden="true" className="h-5 w-5" />{confirmReset ? (multi ? `Reset Hangar Cleanup for ${accountFilter.selectedIds.size} accounts?` : 'Click again to clear all decisions') : 'Reset decisions'}
+            </Button>
           )}
-        </span>
+        </div>
       </div>
       {filterBar}
-      {fileError && <p className="text-sm text-red-300" role="alert">{fileError}</p>}
-      {saveError && <p className="text-sm text-red-300" role="alert">{saveError}</p>}
+      {fileError && <p className="text-base font-semibold text-ink" role="alert">{fileError}</p>}
+      {saveError && <p className="text-base font-semibold text-ink" role="alert">{saveError}</p>}
       {!isFile && !noSync && <SyncStalenessBanner />}
 
       {noSync ? (
         <EmptyState
-          large
-          icon={Upload}
-          message="No synced hangar yet. Sync your RSI hangar with the SC Bridge extension, or load an export file above."
-          actionLink={{ to: '/sync-import', label: 'Go to Sync & Import' }}
+          title="No synced hangar yet"
+          description="Sync your RSI hangar with the SC Bridge extension, or load an export file above."
+          action={<LinkButton to="/sync-import" variant="primary">Go to Sync & Import</LinkButton>}
         />
       ) : (
         // A disabled fieldset disables every control inside it until the data shown matches the selection.
-        <fieldset disabled={!canWrite} className="min-w-0 border-0 p-0 m-0 space-y-5">
+        <fieldset disabled={!canWrite} className="m-0 min-w-0 space-y-8 border-0 p-0">
           {multi && planned ? (
             <AccountsOverview
               plans={planned.plans}
@@ -382,10 +391,11 @@ export default function HangarCleanup() {
                 markerAccounts={multi ? rsiAccounts : null}
               />
               {multi
-                ? <p className="text-sm text-gray-500">Choose a single account to edit its IAE buy list and store credit.</p>
+                ? <p className="text-base text-ink-muted">Choose a single account to edit its IAE buy list and store credit.</p>
                 : <BuyList catalog={catalog} owned={owned} buys={plan.buys} remelts={plan.remelts} onToggle={onToggleBuy} onPrice={onBuyPrice} onRemelt={onBuyRemelt} />}
             </>
           )}
+          {!multi && <TotalsBar totals={totals} />}
         </fieldset>
       )}
     </div>

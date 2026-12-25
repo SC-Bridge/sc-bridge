@@ -1,78 +1,98 @@
 import React from 'react'
 import { usd, CATEGORIES } from '../../lib/hangarCleanup'
-import { MoneyInput } from './ui'
+import ShareBars from '../../ui/ShareBars'
+import { MoneyInput, count, PANEL } from './ui'
 
-function Stat({ label, children, tone = 'text-white', sub }) {
+/** One figure: the label under the number, an optional line under that. */
+function Figure({ label, value, sub, size = 'text-xl', subClass = '' }) {
   return (
-    <div className="stat-card min-w-0">
-      <span className="stat-label text-xs">{label}</span>
-      <span className={`text-xl font-display tabular-nums ${tone}`}>{children}</span>
-      {sub && <span className="text-[11px] font-mono text-gray-500">{sub}</span>}
+    <div className="flex min-w-0 flex-col">
+      <dd className={`order-2 font-wide ${size} font-semibold tabular-nums text-ink`}>{value}</dd>
+      <dt className="order-1 text-sm text-ink-muted">{label}</dt>
+      {sub && <dd className={`order-3 text-sm text-ink-muted ${subClass}`}>{sub}</dd>}
     </div>
   )
 }
 
-/** Money at the top of the page: what's meltable, what's planned, and what's left. */
-const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+const minus = (c) => (c ? `−${usd(c)}` : usd(0))
+const creditAfter = (after) => (after < 0 ? `−${usd(-after)}` : usd(after))
 
-export function Totals({ totals, credit, creditIsOverride, onCredit, readOnlyCredit }) {
-  const { meltableV, meltableN, suggestedV, suggestedN, plannedV, plannedN, rebuyV, rebuyN, buyV, buyN, after } = totals
+/**
+ * The figures at the top of the plan: what's meltable, what's suggested, the
+ * store credit to start from, and what the IAE plans cost. Planned melts and
+ * credit after live in the totals bar, which stays on screen.
+ */
+export function Totals({ totals, credit, creditIsOverride, onCredit }) {
+  const { meltableV, meltableN, suggestedV, suggestedN, rebuyV, rebuyN, buyV, buyN, insN } = totals
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-3">
-      <Stat label="Meltable" sub={count(meltableN, 'pledge')}>{usd(meltableV)}</Stat>
-      <Stat label="Suggested melts" sub={count(suggestedN, 'pledge')}>{usd(suggestedV)}</Stat>
-      <Stat label="Planned melts" tone="text-sc-melt" sub={count(plannedN, 'pledge')}>{usd(plannedV)}</Stat>
-      <div className="stat-card min-w-0">
-        <label htmlFor="hc-credit" className="stat-label text-xs">Store credit now</label>
-        {readOnlyCredit
-          ? <span className="text-xl font-display">{usd(credit)}</span>
-          : <MoneyInput id="hc-credit" label="Current store credit" cents={credit} onCommit={onCredit} />}
-        <span className="text-[11px] font-mono text-gray-500">{creditIsOverride ? 'your figure' : 'from your last sync'}</span>
+    <section aria-label="Your hangar in numbers" className={`${PANEL} grid gap-6 p-5 md:grid-cols-[minmax(0,1fr)_auto]`}>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 xl:grid-cols-5">
+        <Figure label="Meltable" value={usd(meltableV)} sub={count(meltableN, 'pledge')} />
+        <Figure label="Suggested melts" value={usd(suggestedV)} sub={count(suggestedN, 'pledge')} />
+        <Figure label="IAE rebuys" value={minus(rebuyV)} sub={count(rebuyN, 'ship')} />
+        <Figure label="IAE buy list" value={minus(buyV)} sub={count(buyN, 'ship')} />
+        <Figure label="Need insurance" value={insN} sub={insN === 1 ? 'ship is not LTI' : 'ships are not LTI'} />
+      </dl>
+      <div className="space-y-1">
+        <MoneyInput label="Current store credit" cents={credit} onCommit={onCredit} />
+        <p className="text-sm text-ink-muted">{creditIsOverride ? 'Your own figure' : 'From your last sync'}</p>
       </div>
-      <Stat label="IAE rebuys" sub={count(rebuyN, 'ship')}>{rebuyV ? `−${usd(rebuyV)}` : usd(0)}</Stat>
-      <Stat label="IAE buy list" sub={count(buyN, 'ship')}>{buyV ? `−${usd(buyV)}` : usd(0)}</Stat>
-      <Stat label="Credit after" tone={after < 0 ? 'text-sc-danger' : 'text-sc-success'} sub={after < 0 ? 'card needed' : 'left over'}>
-        {after < 0 ? `−${usd(-after)}` : usd(after)}
-      </Stat>
-      <Stat label="Need insurance" sub="ships not LTI">{totals.insN}</Stat>
-    </div>
+    </section>
   )
 }
 
-function Card({ title, count, children }) {
+/**
+ * The plan's running totals, pinned to the bottom of the screen while the
+ * page scrolls: what the planned melts return, what IAE costs, and the store
+ * credit left (or how much a card has to cover).
+ */
+export function TotalsBar({ totals }) {
+  const { plannedV, plannedN, rebuyV, buyV, after } = totals
   return (
-    <div className="panel p-4 space-y-2 min-w-0">
-      <h3 className="flex justify-between gap-2 font-display text-sm uppercase tracking-wider text-gray-200">
+    <section
+      aria-label="Plan totals"
+      className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-surface-raised px-4 py-3 sm:mx-0 sm:rounded-t-xl sm:border-x"
+    >
+      {/* One row on phones too, so the bar stays short: the pledge count waits for sm. */}
+      <dl className="grid grid-cols-3 items-start gap-x-3 sm:flex sm:flex-wrap sm:gap-x-8">
+        <Figure size="text-base sm:text-lg" label="Planned melts" value={usd(plannedV)} sub={count(plannedN, 'pledge')} subClass="hidden sm:block" />
+        <Figure size="text-base sm:text-lg" label="Spent at IAE" value={minus(rebuyV + buyV)} />
+        <Figure size="text-base sm:text-lg" label="Credit after" value={creditAfter(after)} sub={after < 0 ? 'card needed' : 'left over'} />
+      </dl>
+    </section>
+  )
+}
+
+function Card({ title, note, children }) {
+  return (
+    <section aria-label={title} className={`${PANEL} min-w-0 space-y-3 p-4`}>
+      <h3 className="flex items-baseline justify-between gap-3 text-base font-semibold text-ink">
         <span>{title}</span>
-        <span className="font-mono text-xs text-gray-500">{count}</span>
+        {note && <span className="text-sm font-normal text-ink-muted">{note}</span>}
       </h3>
       {children}
-    </div>
+    </section>
   )
 }
 
+/** A line in a summary card; a pledge's line jumps to its card in the ledger. */
 function Line({ label, value, onClick }) {
   return (
-    <li className="flex justify-between gap-3 text-sm">
+    <li className="flex items-baseline justify-between gap-3 text-base">
       {onClick
-        ? <button type="button" onClick={onClick} className="text-left text-gray-300 hover:text-sc-accent truncate">{label}</button>
-        : <span className="text-gray-300 truncate">{label}</span>}
-      <span className="font-mono tabular-nums text-gray-400 shrink-0">{value}</span>
+        ? <button type="button" onClick={onClick} className="min-h-11 min-w-0 truncate text-left text-ink underline decoration-line underline-offset-4 hover:decoration-ink">{label}</button>
+        : <span className="min-w-0 truncate text-ink">{label}</span>}
+      <span className="shrink-0 tabular-nums text-ink-muted">{value}</span>
     </li>
   )
 }
 
-const TIER = [
-  ['LTI', 'LTI', 'bg-sc-lti'],
-  ['long', '60–120 mo', 'bg-sc-warn'],
-  ['short', 'Under 60 mo', 'bg-sc-danger'],
-  ['none', 'None', 'bg-gray-500'],
-]
+const TIER = [['LTI', 'LTI'], ['long', '60 to 120 months'], ['short', 'Under 60 months'], ['none', 'None']]
 
 /** Four summary cards: insurance mix, LTI tokens, redundant pledges, meltable by type. */
 export function Insights({ rows, tokens, onJump }) {
   const ships = rows.filter((r) => r.cat === 'Ship')
-  const tiers = Object.fromEntries(TIER.map(([k]) => [k, ships.filter((r) => r.ins.tier === k).length]))
+  const tiers = TIER.map(([k, label]) => ({ key: k, label, n: ships.filter((r) => r.ins.tier === k).length }))
   const nonLti = ships.filter((r) => r.ins.tier !== 'LTI').sort((a, b) => b.value - a.value)
   const redundant = rows.filter((r) => r.suggestion.action === 'melt').sort((a, b) => b.value - a.value)
   const byCat = CATEGORIES.map((c) => {
@@ -82,37 +102,35 @@ export function Insights({ rows, tokens, onJump }) {
   const orphans = rows.filter((r) => r.flags.includes('ccu-orphan')).length
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-      <Card title="Ship insurance" count={`${ships.length} ships`}>
-        <div className="flex h-2.5 rounded-full overflow-hidden bg-sc-border/30" role="img" aria-label={TIER.map(([k, l]) => `${l}: ${tiers[k]}`).join(', ')}>
-          {TIER.map(([k, , c]) => tiers[k] ? <i key={k} className={c} style={{ width: `${(tiers[k] / (ships.length || 1)) * 100}%` }} /> : null)}
-        </div>
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-gray-400">
-          {TIER.map(([k, l, c]) => <span key={k}><i className={`inline-block w-2 h-2 rounded-sm mr-1 ${c}`} />{l} {tiers[k]}</span>)}
-        </div>
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <Card title="Ship insurance" note={count(ships.length, 'ship')}>
+        <ShareBars
+          label="Ships by insurance"
+          items={ships.length ? tiers.filter((t) => t.n).map((t) => ({ key: t.key, label: `${t.label}, ${t.n}`, share: t.n / ships.length })) : []}
+        />
         {nonLti.length
-          ? <ul className="space-y-1">{nonLti.slice(0, 6).map((r) => <Line key={r.id} label={`${r.current} · ${r.ins.label}`} value={usd(r.value)} onClick={() => onJump(r.id)} />)}</ul>
-          : <p className="text-sm text-gray-500">Every ship is LTI.</p>}
+          ? <ul className="space-y-1">{nonLti.slice(0, 6).map((r) => <Line key={r.id} label={`${r.current}, ${r.ins.label}`} value={usd(r.value)} onClick={() => onJump(r.id)} />)}</ul>
+          : <p className="text-base text-ink-muted">Every ship is LTI.</p>}
       </Card>
-      <Card title="LTI tokens" count={tokens.length}>
+      <Card title="LTI tokens" note={tokens.length}>
         {tokens.length
           ? <>
               <ul className="space-y-1">{tokens.map((r) => <Line key={r.id} label={r.current} value={usd(r.value)} onClick={() => onJump(r.id)} />)}</ul>
-              <p className="text-[11px] text-gray-500">Cheap un-upgraded LTI hulls (up to $60). Keep them as bases for CCU chains.</p>
+              <p className="text-sm text-ink-muted">Cheap LTI hulls that were never upgraded (up to $60). Keep them as bases for CCU chains.</p>
             </>
-          : <p className="text-sm text-gray-500">No cheap LTI hulls. Keep one before melting LTI ships.</p>}
+          : <p className="text-base text-ink-muted">No cheap LTI hulls. Keep one before melting LTI ships.</p>}
       </Card>
-      <Card title="Redundant" count={`${redundant.length} · ${usd(redundant.reduce((a, r) => a + r.value, 0))}`}>
+      <Card title="Redundant" note={`${redundant.length}, ${usd(redundant.reduce((a, r) => a + r.value, 0))}`}>
         {redundant.length
           ? <>
               <ul className="space-y-1">{redundant.slice(0, 8).map((r) => <Line key={r.id} label={r.name.replace(/^(paints|gear|add-ons)\s*-\s*/i, '')} value={usd(r.value)} onClick={() => onJump(r.id)} />)}</ul>
-              {redundant.length > 8 && <p className="text-[11px] text-gray-500">+{redundant.length - 8} more in the ledger.</p>}
+              {redundant.length > 8 && <p className="text-sm text-ink-muted">{redundant.length - 8} more in the ledger.</p>}
             </>
-          : <p className="text-sm text-gray-500">Nothing flagged.</p>}
+          : <p className="text-base text-ink-muted">Nothing flagged.</p>}
       </Card>
-      <Card title="Meltable by type" count={byCat.length}>
-        <ul className="space-y-1">{byCat.map(([c, n, v]) => <Line key={c} label={`${c} · ${n}`} value={usd(v)} />)}</ul>
-        {orphans > 0 && <p className="text-[11px] text-gray-500">{orphans} CCU{orphans > 1 ? 's' : ''} start from a ship you can’t reach.</p>}
+      <Card title="Meltable by type" note={byCat.length}>
+        <ul className="space-y-1">{byCat.map(([c, n, v]) => <Line key={c} label={`${c}, ${n}`} value={usd(v)} />)}</ul>
+        {orphans > 0 && <p className="text-sm text-ink-muted">{count(orphans, 'CCU')} start from a ship you can’t reach.</p>}
       </Card>
     </div>
   )
