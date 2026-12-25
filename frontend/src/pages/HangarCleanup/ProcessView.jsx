@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { stepsAsText } from '../../lib/hangarCleanup'
+import Button from '../../ui/Button'
+import { PANEL } from './ui'
 
 /**
  * The plan as a numbered checklist: melts, credit check, purchases, follow-ups.
@@ -23,40 +25,53 @@ export default function ProcessView({ plan, done, onToggleDone, undecidedMelts, 
     setTimeout(() => setCopied(''), 2000)
   }
 
+  const name = owner ? `Step-by-step plan for ${owner}` : 'Step-by-step plan'
   if (!plan.actionable) {
     return (
-      <div className="panel p-6 text-gray-400">
-        Nothing planned yet. Choose decisions in the ledger (Melt, Melt and rebuy at IAE, Upgrade insurance…) or tick ships under Buy at IAE, then come back here.
-      </div>
+      <section aria-label={name} className={`${PANEL} p-6`}>
+        <p className="max-w-prose text-base text-ink-muted">
+          Nothing planned yet. Choose decisions in the ledger (Melt, Melt and rebuy at IAE, Upgrade insurance…) or tick ships under Buy at IAE, then come back here.
+        </p>
+      </section>
     )
   }
 
   let n = 0
   return (
-    <section className="space-y-5" aria-label={owner ? `Step-by-step plan for ${owner}` : 'Step-by-step plan'}>
+    <section className="space-y-6" aria-label={name}>
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-gray-400 mr-auto">
+        <p className="mr-auto max-w-prose text-base text-ink-muted">
           {undecidedMelts > 0 && `${undecidedMelts} suggested melt${undecidedMelts > 1 ? 's have' : ' has'} no decision yet, so ${undecidedMelts > 1 ? 'they are' : 'it is'} not in this plan.`}
         </p>
-        <button type="button" className="btn-secondary !py-1.5" onClick={copy}>{copied || 'Copy as text'}</button>
+        <Button variant="secondary" onClick={copy}>{copied || 'Copy as text'}</Button>
       </div>
       {plan.phases.map((ph) => (
-        <div key={ph.key} className="space-y-2">
-          <h3 className="font-display text-sm uppercase tracking-wider text-sc-accent2">{ph.title}</h3>
-          {ph.intro && <p className="text-sm text-gray-400 max-w-3xl">{ph.intro}</p>}
+        <div key={ph.key} className="space-y-3">
+          <h3 className="font-wide text-lg font-semibold text-ink">{ph.title}</h3>
+          {ph.intro && <p className="max-w-prose text-base text-ink-muted">{ph.intro}</p>}
           <ol className="space-y-2">
             {ph.steps.map((s) => {
               n++
               const isDone = doneSet.has(s.key)
               return (
-                <li key={s.key} className={`panel p-3 grid grid-cols-[auto_auto_1fr] gap-x-3 gap-y-1 items-start ${isDone ? 'opacity-55' : ''}`}>
-                  <input type="checkbox" className="mt-1" checked={isDone} onChange={() => onToggleDone(s.key)} aria-label={`Mark step ${n} done${owner ? ` for ${owner}` : ''}`} />
-                  <span className="font-mono font-semibold text-sc-melt w-6 text-right">{n}</span>
-                  <div className="min-w-0 space-y-0.5">
-                    <div className={`font-display font-semibold text-white ${isDone ? 'line-through' : ''}`}>{s.title}</div>
-                    {s.meta.map((m) => <div key={m} className="text-xs text-gray-400">{m}</div>)}
-                    {s.money.length > 0 && <div className="text-xs font-mono text-gray-300 tabular-nums">{s.money.join(' · ')}</div>}
-                    {s.warn.map((w) => <div key={w} className="text-xs text-amber-300">{w}</div>)}
+                <li key={s.key} className={`${PANEL} grid grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 p-3`}>
+                  <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 cursor-pointer accent-accent"
+                      checked={isDone}
+                      onChange={() => onToggleDone(s.key)}
+                      aria-label={`Mark step ${n} done${owner ? ` for ${owner}` : ''}`}
+                    />
+                  </label>
+                  <span className="pt-2.5 text-right font-wide text-base font-semibold tabular-nums text-ink-muted">{n}</span>
+                  <div className="min-w-0 space-y-1 pt-2">
+                    <p className={`text-base font-semibold ${isDone ? 'text-ink-muted line-through' : 'text-ink'}`}>{s.title}</p>
+                    {s.meta.map((m) => <p key={m} className="text-sm text-ink-muted">{m}</p>)}
+                    {s.money.length > 0 && (
+                      <p className="flex flex-wrap gap-x-4 text-sm tabular-nums text-ink">{s.money.map((m) => <span key={m}>{m}</span>)}</p>
+                    )}
+                    {s.warn.map((w) => <p key={w} className="text-sm font-semibold text-ink">Watch out: {w}</p>)}
                   </div>
                 </li>
               )
@@ -64,7 +79,14 @@ export default function ProcessView({ plan, done, onToggleDone, undecidedMelts, 
           </ol>
         </div>
       ))}
-      {text != null && <textarea readOnly value={text} aria-label="Plan as text" className="w-full h-48 bg-sc-darker border border-sc-border/60 rounded p-2 font-mono text-xs text-gray-200" />}
+      {text != null && (
+        <textarea
+          readOnly
+          value={text}
+          aria-label="Plan as text"
+          className="h-48 w-full rounded-lg border border-line bg-surface-card p-3 text-sm text-ink"
+        />
+      )}
     </section>
   )
 }

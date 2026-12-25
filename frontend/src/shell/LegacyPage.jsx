@@ -5,7 +5,7 @@ import { useLocation } from 'react-router-dom'
 // index.css) and the width the old layout gave each page, so an old page looks
 // as it does now inside the new frame. A rebuilt page is matched by REBUILT
 // and gets the Showroom width on the shell's own background instead.
-const REBUILT = [/^\/ships$/, /^\/ships\/[^/]+$/, /^\/fleet$/, /^\/hangar$/]
+const REBUILT = [/^\/ships$/, /^\/ships\/[^/]+$/, /^\/fleet$/, /^\/hangar$/, /^\/hangar-cleanup$/]
 const isRebuilt = (pathname) => REBUILT.some((re) => re.test(pathname))
 
 function widthFor(pathname) {

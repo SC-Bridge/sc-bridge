@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   queries: [],
   multiAccount: false,
   rsiAccounts: null,
+  ships: null,
   saveCleanupDecision: vi.fn(() => Promise.resolve({ ok: true })),
   saveCleanupDecisions: vi.fn(() => Promise.resolve({ ok: true })),
   saveCleanupBuy: vi.fn(() => Promise.resolve({ ok: true })),
@@ -26,7 +27,7 @@ vi.mock('../../hooks/useAPI', () => ({
   },
   useStatus: () => ({ data: { features: { multiAccount: api.multiAccount } } }),
   useRsiAccounts: ({ skip = false } = {}) => ({ data: !skip && api.rsiAccounts ? { accounts: api.rsiAccounts } : null }),
-  useShips: () => ({ data: [
+  useShips: () => ({ data: api.ships ?? [
     { id: 10, slug: 'misc-hull-d', name: 'MISC Hull D', manufacturer_name: 'Musashi Industrial & Starflight Concern', focus: 'Transporter', classification: 'Heavy Freight', pledge_price: 550, price_auec: null, is_pledgeable: 1 },
     { id: 20, slug: 'anvl-carrack', name: 'Anvil Carrack', manufacturer_name: 'Anvil Aerospace', focus: 'Exploration', classification: 'Expedition', pledge_price: 600, price_auec: 34398000, is_pledgeable: 1 },
   ] }),
@@ -71,6 +72,7 @@ const renderPage = (path = '/hangar-cleanup') => render(<MemoryRouter initialEnt
 beforeEach(() => {
   api.payload = payload()
   api.respond = null
+  api.ships = null
   api.queries = []
   api.multiAccount = false
   api.rsiAccounts = null
@@ -92,7 +94,7 @@ describe('HangarCleanup page', () => {
     renderPage()
     fireEvent.change(screen.getByLabelText('Decision for Fury - 7 Paint Pack'), { target: { value: 'melt' } })
     await waitFor(() => expect(api.saveCleanupDecision).toHaveBeenCalledWith(5, { decision: 'melt', buy_ingame: false, iae_price_cents: null }))
-    const planned = screen.getByText('Planned melts').closest('.stat-card')
+    const planned = screen.getByText('Planned melts').closest('div')
     expect(within(planned).getByText('$24.80')).toBeTruthy()
     expect(within(planned).getByText('1 pledge')).toBeTruthy()
   })
@@ -112,7 +114,7 @@ describe('HangarCleanup page', () => {
     fireEvent.change(select, { target: { value: 'iae-remelt' } })
     await waitFor(() => expect(api.saveCleanupDecision).toHaveBeenCalledWith(4, { decision: 'iae-remelt', buy_ingame: false, iae_price_cents: null }))
     // Melt +$305, rebuy -$550, remelt +$550: credit after = 77.95 + 305.
-    expect(within(screen.getByText('Credit after').closest('.stat-card')).getByText('$382.95')).toBeTruthy()
+    expect(within(screen.getByText('Credit after').closest('div')).getByText('$382.95')).toBeTruthy()
   })
 
   it('lets a buy-list ship be bought and immediately remelted for a buyback token', async () => {
@@ -123,7 +125,7 @@ describe('HangarCleanup page', () => {
     fireEvent.change(select, { target: { value: 'remelt' } })
     await waitFor(() => expect(api.saveCleanupBuyRemelt).toHaveBeenCalledWith(20, true))
     // Buy -$600 then remelt +$600: credit is unchanged.
-    expect(within(screen.getByText('Credit after').closest('.stat-card')).getByText('$77.95')).toBeTruthy()
+    expect(within(screen.getByText('Credit after').closest('div')).getByText('$77.95')).toBeTruthy()
   })
 
   it('restores a saved remelt buy and adds the Exchange step after the purchase', () => {
@@ -143,7 +145,7 @@ describe('HangarCleanup page', () => {
     expect(api.saveCleanupDecision).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Decision for Hull D').value).toBe('melt')
     expect(screen.getByLabelText('Decision for Fury - 7 Paint Pack').value).toBe('melt')
-    expect(within(screen.getByText('Planned melts').closest('.stat-card')).getByText('2 pledges')).toBeTruthy()
+    expect(within(screen.getByText('Planned melts').closest('div')).getByText('2 pledges')).toBeTruthy()
   })
 
   it('bulk-applies only to the pledges matching the current filter', async () => {
@@ -360,5 +362,112 @@ describe('HangarCleanup ship thumbnails', () => {
     renderPage()
     const ledger = screen.getByRole('region', { name: 'Ledger' })
     expect(within(ledger).getByAltText('MISC Hull D').getAttribute('src')).toBe('https://renders.scbridge.app/hulld01/512.webp')
+  })
+})
+
+// ── The Showroom page (UX overhaul plan 43) ─────────────────────────────────
+
+describe('HangarCleanup totals bar', () => {
+  it('keeps planned melts, IAE spend and credit after in a bar that follows the page', async () => {
+    renderPage()
+    const bar = screen.getByRole('region', { name: 'Plan totals' })
+    expect(bar.className).toContain('sticky')
+    expect(within(bar).getByText('Planned melts')).toBeTruthy()
+    expect(within(bar).getByText('Spent at IAE')).toBeTruthy()
+    expect(within(within(bar).getByText('Credit after').closest('div')).getByText('$77.95')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Decision for Fury - 7 Paint Pack'), { target: { value: 'melt' } })
+    await waitFor(() => expect(within(within(bar).getByText('Credit after').closest('div')).getByText('$102.75')).toBeTruthy())
+  })
+
+  it('says in words when the plan needs a card', async () => {
+    api.payload = payload({ buys: [{ vehicle_id: 20, price_cents: null }] })
+    renderPage()
+    const after = within(screen.getByRole('region', { name: 'Plan totals' })).getByText('Credit after').closest('div')
+    expect(within(after).getByText('−$522.05')).toBeTruthy()
+    expect(within(after).getByText('card needed')).toBeTruthy()
+  })
+})
+
+describe('HangarCleanup ledger cards', () => {
+  it('shows each pledge as a card with what it melts for', () => {
+    renderPage()
+    const list = screen.getByRole('list', { name: 'Pledges' })
+    const cards = within(list).getAllByRole('listitem')
+    expect(cards).toHaveLength(2)
+    expect(within(cards[0]).getByText('Hull D')).toBeTruthy()
+    expect(within(cards[0]).getByText('Melts for $305.00')).toBeTruthy()
+  })
+
+  it('opens a card to the reasons, the CCU chain and the contents', () => {
+    renderPage()
+    const card = within(screen.getByRole('list', { name: 'Pledges' })).getAllByRole('listitem')[0]
+    const button = within(card).getByRole('button', { name: 'Show details for Hull D' })
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(button)
+    expect(within(card).getByRole('button', { name: 'Hide details for Hull D' }).getAttribute('aria-expanded')).toBe('true')
+    expect(within(card).getByRole('heading', { name: 'Why' })).toBeTruthy()
+    expect(within(card).getByRole('heading', { name: 'CCU chain' })).toBeTruthy()
+    expect(within(card).getByRole('heading', { name: 'Contents (1)' })).toBeTruthy()
+  })
+
+  it('sorts by name and filters by flag', () => {
+    renderPage()
+    fireEvent.change(screen.getByLabelText('Sort pledges'), { target: { value: 'name' } })
+    const names = within(screen.getByRole('list', { name: 'Pledges' })).getAllByRole('listitem').map((li) => li.querySelector('h3').textContent)
+    expect(names).toEqual(['Fury - 7 Paint Pack', 'Hull D'])
+    fireEvent.change(screen.getByLabelText('Flag'), { target: { value: 'ins-long' } })
+    expect(within(screen.getByRole('list', { name: 'Pledges' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByText('1 of 2 pledges shown')).toBeTruthy()
+  })
+})
+
+describe('HangarCleanup buy list', () => {
+  const many = Array.from({ length: 60 }, (_, i) => ({
+    id: 100 + i, slug: `ship-${i}`, name: `Ship ${String(i).padStart(2, '0')}`, manufacturer_name: 'Anvil Aerospace',
+    focus: 'Fighter', classification: 'Light', pledge_price: 100 + i, price_auec: null, is_pledgeable: 1,
+  }))
+
+  it('shows 50 ships, then a button for the rest', () => {
+    api.ships = many
+    renderPage()
+    const list = () => screen.getByRole('list', { name: 'Ships to buy at IAE' })
+    expect(within(list()).getAllByRole('listitem')).toHaveLength(50)
+    fireEvent.click(screen.getByRole('button', { name: 'Show 10 more' }))
+    expect(within(list()).getAllByRole('listitem')).toHaveLength(60)
+    expect(screen.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull()
+  })
+
+  it('shows the price box only once a ship is on the buy list', () => {
+    renderPage()
+    expect(screen.queryByLabelText('Price for Anvil Carrack')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Buy Anvil Carrack'))
+    expect(screen.getByLabelText('Price for Anvil Carrack').value).toBe('600.00')
+  })
+})
+
+describe('HangarCleanup page frame', () => {
+  it('switches between the plan and the steps with a segmented control', () => {
+    renderPage()
+    const group = screen.getByRole('radiogroup', { name: 'Show the cleanup as' })
+    fireEvent.click(within(group).getByRole('radio', { name: 'Step by step' }))
+    expect(screen.getByRole('region', { name: 'Step-by-step plan' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Ledger' })).toBeNull()
+  })
+
+  it('shows a retry, not the raw error, when the hangar fails to load', () => {
+    const refetch = vi.fn()
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    api.respond = () => ({ data: null, loading: false, error: 'D1_ERROR: boom', refetch })
+    renderPage()
+    expect(screen.getByRole('heading', { name: 'Your hangar didn’t load' })).toBeTruthy()
+    expect(screen.queryByText(/D1_ERROR/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
+  it('uses no old page classes', () => {
+    const { container } = renderPage()
+    expect(container.querySelector('.stat-card, .panel, .btn-primary, .btn-secondary, .btn-ghost, .table-header')).toBeNull()
   })
 })

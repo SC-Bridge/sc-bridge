@@ -197,13 +197,23 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `ShipTags.jsx` — a ship's tags as `Pill`s (each filters `?tag`) and a kit Dialog to edit them
 - `pages/AddIngameShipModal.jsx` is on the kit Dialog (sheet on phones), with loading, error and empty states for the ship list
 - `/api/vehicles` and `/api/vehicles/loaners` rows carry `length` and `side_render` (with `metres_per_pixel` and `span_m` when measured) since plan 41 (`sideRenderCols` / `withSideRender` in `src/lib/renders.ts`, shared with the ships list)
-- `shell/LegacyPage.jsx` lists `/fleet` and `/hangar` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
+- `shell/LegacyPage.jsx` lists `/fleet`, `/hangar` and `/hangar-cleanup` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
 
 `Hangar/` is `/hangar`, rebuilt on the Showroom kit in UX overhaul plan 42 (the old `pages/Hangar.jsx` grid is gone; `Hangar.helpers.js` and its tests moved into the folder):
 - `index.jsx` — opens on the pledges (Gavin's call), each a kit `Disclosure` that opens to its items; kit `Segmented` "Show the hangar as" Pledges / Items in `?view` (`items`; the old `?view=grid` and `?view=list` links open the item view). The item view shows 60 items, then "Show N more" (Gavin's call). Kind `Pill`s `?kind`, search `?q`, Maker `?mfr`, Sort `?sort` (newest default, oldest, value, name), `AccountFilter` `?accts`, `SyncStalenessBanner`, Pledge/Melt via `useValueMode` (hidden when melt is unknown) and the melt `KeyNumbers` in `PrivacyMask` (whole hangar for the chosen accounts, not the search). Signed out, `RequireAuth signedOut={<HangarSignedOut />}`
 - `hangarList.js` — pure rules: `groupPledges` (pledges in API order, newest first; an item with no pledge is left out and logged), matching, sort, `readView`, dates, and the value lines: an item that shares its pledge says "Part of a $X pledge"; in melt mode it says what melting the pledge takes with it
 - `PledgeRow.jsx` — one pledge: name, item count and value (or what it melts for); open, the pledge date, "Melting this pledge gives up a ship." in melt mode, and its items
 - `HangarItem.jsx` — `PledgeItemRow` (an item inside a pledge) and `ItemTile` (the item view). RSI pictures on `Stage compact`; an item with no picture gets an empty floor, not its name twice
+
+`HangarCleanup/` is `/hangar-cleanup` (behind the `hangarCleanup` flag), rebuilt on the Showroom kit in UX overhaul plan 43; the planner's maths stays in `lib/hangarCleanup.js` and the saving logic in `index.jsx` is unchanged:
+- `index.jsx` — state, saves and account handling; kit `Segmented` "Show the cleanup as" Plan / Step by step in `?view` (`steps`). Signed out, `RequireFeature` then `RequireAuth signedOut={<HangarCleanupSignedOut />}`
+- `Overview.jsx` — `Totals` (meltable, suggested, IAE rebuys and buy list, ships needing insurance, the store credit box), `TotalsBar` (planned melts, spent at IAE, credit after, "card needed" when it goes below zero; `sticky bottom-0`, so it stays on screen while the page scrolls; Gavin's call) and `Insights` (insurance as `ShareBars`, LTI tokens, redundant, meltable by type; a pledge's line jumps to its card)
+- `Ledger.jsx` — every pledge as a card (Gavin's call: no table at any width): search, type `Pill`s, Flag `Select` (one flag at a time; the old page let several be ANDed), Meltable only, Sort `Select`, and "Decision for all shown pledges" with a confirming second click
+- `PledgeCard.jsx` — one pledge: ship render on `Stage compact`, what it melts for, facts, the suggestion and flags as kit `Tag`s, the Decision `Select` and Show details (why, CCU chain, IAE rebuy price, contents)
+- `BuyList.jsx` — every pledgeable ship as a row, 50 then "Show N more" (Gavin's call); a ticked ship shows its price box and "After buying"
+- `ProcessView.jsx`, `AccountsOverview.jsx` — the numbered steps, and the per-account money and plans when several accounts are chosen
+- `ui.jsx` — `MoneyInput` (kit `TextField` that commits on Enter or leaving it), `DECISIONS`, `count`, `PANEL`. `pages/Account/RsiAccountsSection.jsx` used to borrow the old `Pill` from here; it now has its own copy until its plan
+- `ui/Tag.jsx` — a kit part: a short status label on a card or row, not a control (a filter chip is `Pill`)
 
 ## Cron Jobs (wrangler.toml)
 

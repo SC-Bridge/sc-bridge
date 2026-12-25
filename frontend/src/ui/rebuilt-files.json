@@ -186,5 +186,15 @@
   "src/pages/Hangar/Hangar.helpers.js",
   "src/pages/Hangar/HangarItem.jsx",
   "src/pages/Hangar/PledgeRow.jsx",
-  "src/pages/Hangar/HangarSignedOut.jsx"
+  "src/pages/Hangar/HangarSignedOut.jsx",
+  "src/ui/Tag.jsx",
+  "src/pages/HangarCleanup/index.jsx",
+  "src/pages/HangarCleanup/ui.jsx",
+  "src/pages/HangarCleanup/Overview.jsx",
+  "src/pages/HangarCleanup/Ledger.jsx",
+  "src/pages/HangarCleanup/PledgeCard.jsx",
+  "src/pages/HangarCleanup/BuyList.jsx",
+  "src/pages/HangarCleanup/ProcessView.jsx",
+  "src/pages/HangarCleanup/AccountsOverview.jsx",
+  "src/pages/HangarCleanup/HangarCleanupSignedOut.jsx"
 ]

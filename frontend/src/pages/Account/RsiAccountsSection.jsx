@@ -3,8 +3,24 @@ import { Users, Star, Pencil, Trash2, AlertCircle, Check } from 'lucide-react'
 import PanelSection from '../../components/PanelSection'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import { useRsiAccounts, updateRsiAccount, deleteRsiAccount } from '../../hooks/useAPI'
-import { Pill } from '../HangarCleanup/ui'
 import { accountName, accountColor, ACCOUNT_COLORS } from '../../lib/accounts'
+
+// Status labels on this page. Hangar cleanup used to export these; it moved to
+// the Showroom kit in UX overhaul plan 43, and this page keeps the old look
+// until its own plan.
+const TONE = {
+  good: 'bg-sc-success/15 text-teal-200 border-sc-success/40',
+  warn: 'bg-sc-warn/15 text-amber-200 border-sc-warn/40',
+  mute: 'bg-white/[0.04] text-gray-400 border-white/10',
+}
+
+function Pill({ tone = 'mute', title, children }) {
+  return (
+    <span title={title} className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-display uppercase tracking-wide border whitespace-nowrap ${TONE[tone] ?? TONE.mute}`}>
+      {children}
+    </span>
+  )
+}
 
 export default function RsiAccountsSection() {
   const { data, loading, error: loadError, refetch } = useRsiAccounts()
