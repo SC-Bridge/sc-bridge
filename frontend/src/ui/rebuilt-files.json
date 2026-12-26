@@ -200,5 +200,15 @@
   "src/pages/Insurance/index.jsx",
   "src/pages/Insurance/insuranceList.js",
   "src/pages/Insurance/InsuranceRow.jsx",
-  "src/pages/Insurance/InsuranceSignedOut.jsx"
+  "src/pages/Insurance/InsuranceSignedOut.jsx",
+  "src/ui/TextArea.jsx",
+  "src/ui/Markdown.jsx",
+  "src/pages/Insights/index.jsx",
+  "src/pages/Insights/FleetInsights.jsx",
+  "src/pages/Insights/InsightsSignedOut.jsx",
+  "src/pages/Insights/ConfirmDelete.jsx",
+  "src/pages/Insights/insightsFacts.js",
+  "src/pages/Analysis.jsx",
+  "src/pages/AnalysisHistory.jsx",
+  "src/pages/FleetChat.jsx"
 ]

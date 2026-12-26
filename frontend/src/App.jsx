@@ -28,8 +28,7 @@ const Hangar = lazy(() => import('./pages/Hangar'))
 const Insurance = lazy(() => import('./pages/Insurance'))
 const InsuranceSignedOut = lazy(() => import('./pages/Insurance/InsuranceSignedOut'))
 const Insights = lazy(() => import('./pages/Insights'))
-const Analysis = lazy(() => import('./pages/Analysis'))
-const AnalysisHistory = lazy(() => import('./pages/AnalysisHistory'))
+const InsightsSignedOut = lazy(() => import('./pages/Insights/InsightsSignedOut'))
 const Import = lazy(() => import('./pages/Import'))
 const ShipDB = lazy(() => import('./pages/ShipDB'))
 const SalvageableRedirect = lazy(() => import('./pages/ShipDB').then((m) => ({ default: m.SalvageableRedirect })))
@@ -206,9 +205,9 @@ export default function App() {
                       <Route path="/hangar" element={<RequireAuth signedOut={<HangarSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Hangar /></Suspense></RequireAuth>} />
                       <Route path="/hangar-cleanup" element={<RequireFeature flag="hangarCleanup"><RequireAuth signedOut={<HangarCleanupSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><HangarCleanup /></Suspense></RequireAuth></RequireFeature>} />
                       <Route path="/insurance" element={<RequireAuth signedOut={<InsuranceSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insurance /></Suspense></RequireAuth>} />
-                      <Route path="/insights" element={<RequireAuth><Insights /></RequireAuth>} />
-                      <Route path="/analysis" element={<RequireAuth><Analysis /></RequireAuth>} />
-                      <Route path="/analysis/history" element={<RequireAuth><AnalysisHistory /></RequireAuth>} />
+                      <Route path="/insights" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
+                      <Route path="/analysis" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
+                      <Route path="/analysis/history" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
                       <Route path="/sync-import" element={<RequireAuth><Import /></RequireAuth>} />
                       <Route path="/localization" element={<RequireAuth><Suspense fallback={<LoadingState fullScreen />}><LocalizationBuilder /></Suspense></RequireAuth>} />
                       <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />

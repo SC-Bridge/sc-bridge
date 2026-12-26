@@ -229,50 +229,6 @@
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite linear;
   }
-
-  /* Prose overrides for AI markdown */
-  .prose-fleet {
-    @apply prose prose-invert prose-sm max-w-none text-gray-300;
-  }
-  .prose-fleet :where(h1, h2, h3, h4, h5, h6) {
-    @apply font-display text-white;
-  }
-  .prose-fleet :where(a) {
-    @apply text-sc-accent2 hover:text-sc-accent2/80;
-  }
-  .prose-fleet :where(li)::marker {
-    @apply text-sc-accent;
-  }
-  .prose-fleet :where(code) {
-    @apply bg-sc-darker/80 text-sc-accent2 px-1.5 py-0.5 rounded text-xs;
-  }
-  .prose-fleet :where(pre) {
-    @apply bg-sc-darker/80 border border-sc-border rounded-lg;
-  }
-  .prose-fleet :where(table) {
-    @apply w-full text-sm border-collapse;
-  }
-  .prose-fleet :where(thead) {
-    @apply border-b border-sc-border;
-  }
-  .prose-fleet :where(th) {
-    @apply text-left text-xs font-mono text-gray-400 uppercase tracking-wider px-3 py-2 bg-sc-darker/40;
-  }
-  .prose-fleet :where(td) {
-    @apply px-3 py-2 text-gray-300 border-b border-sc-border/30;
-  }
-  .prose-fleet :where(tr:hover td) {
-    @apply bg-white/[0.02];
-  }
-  .prose-fleet :where(strong) {
-    @apply text-white font-semibold;
-  }
-  .prose-fleet :where(hr) {
-    @apply border-sc-border/40;
-  }
-  .prose-fleet :where(blockquote) {
-    @apply border-l-2 border-sc-accent/30 pl-4 italic text-gray-400;
-  }
 }
 
 /* Respect user motion preferences */

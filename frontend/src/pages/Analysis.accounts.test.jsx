@@ -24,7 +24,6 @@ vi.mock('recharts', () => ({
   BarChart: () => null, Bar: () => null, XAxis: () => null, YAxis: () => null, LabelList: () => null,
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
 }))
-vi.mock('../components/FleetOverviewGrid', () => ({ default: () => null }))
 vi.mock('../components/SectionBoundary', () => ({ default: ({ children }) => <>{children}</> }))
 
 const ship = (name, acct, extra = {}) => ({
