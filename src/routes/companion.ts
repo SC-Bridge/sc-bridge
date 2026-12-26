@@ -10,7 +10,8 @@ const companion = new Hono<HonoEnv>();
 
 const CompanionEventSchema = z.object({
   type: z.string().min(1).max(100),
-  source: z.enum(["log"]),
+  // "log" is Game.log; "telemetry" is the game's own telemetry stream.
+  source: z.enum(["log", "telemetry"]),
   timestamp: z.string().max(50),
   data: z.record(z.string().max(200), z.string().max(1000)).default({}),
 });
