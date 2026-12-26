@@ -5,7 +5,7 @@ import { validate } from "../lib/validation";
 import { analyzeFleet } from "./analysis";
 import { scrapeRsiOrg } from "../lib/rsi-org-scraper";
 import { opsRoutes } from "./ops";
-import { renderCols, renderJoin, withRender, type RenderCols } from "../lib/renders";
+import { renderCols, renderJoin, sideRenderCols, stockViewJoin, withRender, withSideRender, type RenderCols, type SideRenderCols } from "../lib/renders";
 
 /**
  * /api/orgs/* — Organisation endpoints
@@ -555,6 +555,7 @@ export function orgRoutes() {
           COALESCE(rv.slug, v.slug) as vehicle_slug,
           COALESCE(rv.focus, v.focus) as focus,
           COALESCE(rv.size_label, v.size_label) as size_label,
+          COALESCE(rv.length, v.length) as length,
           COALESCE(rv.cargo, v.cargo) as cargo,
           COALESCE(rv.crew_min, v.crew_min) as crew_min,
           COALESCE(rv.crew_max, v.crew_max) as crew_max,
@@ -565,7 +566,8 @@ export function orgRoutes() {
           COALESCE(rps.key, ps.key) as production_status,
           u.name as owner_name,
           CASE WHEN v.replaced_by_vehicle_id IS NOT NULL THEN v.name END as original_vehicle_name,
-          ${renderCols("ir")}
+          ${renderCols("ir")},
+          ${sideRenderCols("sr")}
         FROM user_fleet uf
         JOIN member mb ON mb.userId = uf.user_id AND mb.organizationId = ?
         JOIN vehicles v ON v.id = uf.vehicle_id
@@ -576,13 +578,14 @@ export function orgRoutes() {
         LEFT JOIN production_statuses ps ON ps.id = v.production_status_id
         LEFT JOIN production_statuses rps ON rps.id = rv.production_status_id
         ${renderJoin("ir", "COALESCE(rv.class_name, v.class_name)")}
+        ${stockViewJoin("sr", "COALESCE(rv.class_name, v.class_name)", "side")}
         WHERE ${visibilityClause}
         ORDER BY COALESCE(rv.name, v.name)`,
       )
       .bind(org.id)
-      .all<RenderCols>();
+      .all<RenderCols & SideRenderCols>();
 
-    return c.json({ fleet: fleet.results.map(withRender), callerRole });
+    return c.json({ fleet: fleet.results.map((r) => withRender(withSideRender(r))), callerRole });
   });
 
   // GET /api/orgs/:slug/members — member list (org members only, non-members get 404)
