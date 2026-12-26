@@ -196,5 +196,9 @@
   "src/pages/HangarCleanup/BuyList.jsx",
   "src/pages/HangarCleanup/ProcessView.jsx",
   "src/pages/HangarCleanup/AccountsOverview.jsx",
-  "src/pages/HangarCleanup/HangarCleanupSignedOut.jsx"
+  "src/pages/HangarCleanup/HangarCleanupSignedOut.jsx",
+  "src/pages/Insurance/index.jsx",
+  "src/pages/Insurance/insuranceList.js",
+  "src/pages/Insurance/InsuranceRow.jsx",
+  "src/pages/Insurance/InsuranceSignedOut.jsx"
 ]

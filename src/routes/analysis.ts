@@ -449,6 +449,7 @@ export function analyzeFleet(fleet: UserFleetEntry[], _allVehicles: Vehicle[], t
   const focusCategories: Record<string, { name: string; slug: string; fleet_id: number }[]> = {};
   const ltiShips: Array<{
     ship_name: string;
+    slug: string | null;
     custom_name?: string;
     pledge_cost?: string;
     pledge_name?: string;
@@ -520,6 +521,7 @@ export function analyzeFleet(fleet: UserFleetEntry[], _allVehicles: Vehicle[], t
     // Insurance
     const insEntry = {
       ship_name: entry.vehicle_name ?? "Unknown",
+      slug: entry.vehicle_slug ?? null,
       custom_name: entry.custom_name,
       pledge_cost: entry.pledge_cost,
       pledge_name: entry.pledge_name,
