@@ -240,5 +240,16 @@
   "src/lib/readText.js",
   "src/pages/PublicFleet/index.jsx",
   "src/pages/PublicFleet/PublicShipRow.jsx",
-  "src/pages/PublicFleet/publicFleetFacts.js"
+  "src/pages/PublicFleet/publicFleetFacts.js",
+  "src/ui/RichText.jsx",
+  "src/ui/prose.js",
+  "src/pages/Orgs/index.jsx",
+  "src/pages/Orgs/CreateOrgDialog.jsx",
+  "src/pages/Orgs/OrgsSignedOut.jsx",
+  "src/pages/OrgProfile/index.jsx",
+  "src/pages/OrgProfile/OrgFleet.jsx",
+  "src/pages/OrgProfile/OrgMembers.jsx",
+  "src/pages/OrgProfile/OrgAnalysis.jsx",
+  "src/pages/OrgProfile/OrgAbout.jsx",
+  "src/pages/OrgProfile/orgProfileFacts.js"
 ]

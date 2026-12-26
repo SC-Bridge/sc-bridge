@@ -47,6 +47,7 @@ const Terms = lazy(() => import('./pages/Terms'))
 const CodeSigning = lazy(() => import('./pages/CodeSigning'))
 const Orgs = lazy(() => import('./pages/Orgs'))
 const OrgProfile = lazy(() => import('./pages/OrgProfile'))
+const OrgsSignedOut = lazy(() => import('./pages/Orgs/OrgsSignedOut'))
 const OrgSettings = lazy(() => import('./pages/OrgSettings'))
 const OpDetail = lazy(() => import('./pages/OrgOps/OpDetail'))
 const JoinOp = lazy(() => import('./pages/JoinOp'))
@@ -217,8 +218,8 @@ export default function App() {
                       <Route path="/admin/*" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><Admin /></RequireRole></RequireAuth>} />
                       <Route path="/ui-kit" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><UiKit /></RequireRole></RequireAuth>} />
                       <Route path="/users" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><UserManagement /></RequireRole></RequireAuth>} />
-                      <Route path="/orgs" element={<RequireAuth><Orgs /></RequireAuth>} />
-                      <Route path="/orgs/:slug" element={<RequireAuth><OrgProfile /></RequireAuth>} />
+                      <Route path="/orgs" element={<RequireAuth signedOut={<OrgsSignedOut />}><Orgs /></RequireAuth>} />
+                      <Route path="/orgs/:slug" element={<RequireAuth signedOut={<OrgsSignedOut />}><OrgProfile /></RequireAuth>} />
                       <Route path="/orgs/:slug/settings" element={<RequireAuth><OrgSettings /></RequireAuth>} />
                       <Route path="/orgs/:slug/ops/:opId" element={<RequireAuth><RequireFeature flag="ops"><OpDetail /></RequireFeature></RequireAuth>} />
                       <Route path="/join/:code" element={<RequireFeature flag="ops"><JoinOp /></RequireFeature>} />
