@@ -30,6 +30,7 @@ const InsuranceSignedOut = lazy(() => import('./pages/Insurance/InsuranceSignedO
 const Insights = lazy(() => import('./pages/Insights'))
 const InsightsSignedOut = lazy(() => import('./pages/Insights/InsightsSignedOut'))
 const Import = lazy(() => import('./pages/Import'))
+const SyncImportSignedOut = lazy(() => import('./pages/Import/SyncImportSignedOut'))
 const ShipDB = lazy(() => import('./pages/ShipDB'))
 const SalvageableRedirect = lazy(() => import('./pages/ShipDB').then((m) => ({ default: m.SalvageableRedirect })))
 const ShipDetail = lazy(() => import('./pages/ShipDetail'))
@@ -208,7 +209,7 @@ export default function App() {
                       <Route path="/insights" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
                       <Route path="/analysis" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
                       <Route path="/analysis/history" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
-                      <Route path="/sync-import" element={<RequireAuth><Import /></RequireAuth>} />
+                      <Route path="/sync-import" element={<RequireAuth signedOut={<SyncImportSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Import /></Suspense></RequireAuth>} />
                       <Route path="/localization" element={<RequireAuth><Suspense fallback={<LoadingState fullScreen />}><LocalizationBuilder /></Suspense></RequireAuth>} />
                       <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
                       <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />

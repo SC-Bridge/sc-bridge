@@ -210,5 +210,16 @@
   "src/pages/Insights/insightsFacts.js",
   "src/pages/Analysis.jsx",
   "src/pages/AnalysisHistory.jsx",
-  "src/pages/FleetChat.jsx"
+  "src/pages/FleetChat.jsx",
+  "src/ui/FileDrop.jsx",
+  "src/pages/Import/index.jsx",
+  "src/pages/Import/syncFacts.js",
+  "src/pages/Import/SyncSection.jsx",
+  "src/pages/Import/SyncDataSection.jsx",
+  "src/pages/Import/SyncMappingDialog.jsx",
+  "src/pages/Import/CharacterBackup.jsx",
+  "src/pages/Import/CharacterCard.jsx",
+  "src/pages/Import/LegacyImport.jsx",
+  "src/pages/Import/ExtensionSection.jsx",
+  "src/pages/Import/SyncImportSignedOut.jsx"
 ]
