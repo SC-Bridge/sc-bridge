@@ -197,7 +197,7 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `ShipTags.jsx` — a ship's tags as `Pill`s (each filters `?tag`) and a kit Dialog to edit them
 - `pages/AddIngameShipModal.jsx` is on the kit Dialog (sheet on phones), with loading, error and empty states for the ship list
 - `/api/vehicles` and `/api/vehicles/loaners` rows carry `length` and `side_render` (with `metres_per_pixel` and `span_m` when measured) since plan 41 (`sideRenderCols` / `withSideRender` in `src/lib/renders.ts`, shared with the ships list)
-- `shell/LegacyPage.jsx` lists `/fleet`, `/hangar`, `/hangar-cleanup`, `/insurance`, `/insights`, `/analysis`, `/analysis/history` and `/sync-import` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
+- `shell/LegacyPage.jsx` lists `/fleet`, `/hangar`, `/hangar-cleanup`, `/insurance`, `/insights`, `/analysis`, `/analysis/history`, `/sync-import` and `/localization` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
 
 `Hangar/` is `/hangar`, rebuilt on the Showroom kit in UX overhaul plan 42 (the old `pages/Hangar.jsx` grid is gone; `Hangar.helpers.js` and its tests moved into the folder):
 - `index.jsx` — opens on the pledges (Gavin's call), each a kit `Disclosure` that opens to its items; kit `Segmented` "Show the hangar as" Pledges / Items in `?view` (`items`; the old `?view=grid` and `?view=list` links open the item view). The item view shows 60 items, then "Show N more" (Gavin's call). Kind `Pill`s `?kind`, search `?q`, Maker `?mfr`, Sort `?sort` (newest default, oldest, value, name), `AccountFilter` `?accts`, `SyncStalenessBanner`, Pledge/Melt via `useValueMode` (hidden when melt is unknown) and the melt `KeyNumbers` in `PrivacyMask` (whole hangar for the chosen accounts, not the search). Signed out, `RequireAuth signedOut={<HangarSignedOut />}`
@@ -240,6 +240,14 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `SyncMappingDialog.jsx` — which RSI account a sync belongs to, on the kit Dialog
 - `syncFacts.js` — pure rules: dates, the last sync line, the summary sentence, file sizes, the HangarXplor preview
 - `ui/FileDrop.jsx` — a kit part added in plan 46: a labelled file picker (the native input behind a "Choose a file" button) that also takes a dropped file
+
+`LocalizationBuilder/` is `/localization`, rebuilt on the Showroom kit in UX overhaul plan 47 (the old stat cards, pill nav and `CommunityPacksSection.jsx` are gone). Signed out, `RequireAuth signedOut={<LocalizationSignedOut />}`:
+- `index.jsx` — state, saving and the account filter (unchanged logic: one account edits its order, several show the combined order read-only). `PageHeader`, then `YourFile`, the `WhatsChangedBanner`, `AccountFilter` and kit `Tabs` kept in `?section` (fleet default with no param, labels, enhancements, packs, keys, preview). A sticky "Save changes" bar shows while there are unsaved changes; messages stay 6 s
+- `YourFile.jsx` — the top panel (Gavin's call): what the downloaded global.ini will hold, in words ("6 ships in your order at the ASOP terminal", "Labels on ship components, FPS weapons", each enhancement, packs), with Download global.ini and Save changes always beside it. Nothing on: says so and Download is off
+- `OrderList.jsx` — a list the player puts in order, used for the ship order and a label's facts: drag by the grip (`useDragReorder.js`), Move up / Move down buttons, and a Remove (or Leave out) button always shown, not only on hover (Gavin's call)
+- `FleetOrderSection.jsx` (ASOP toggle, order, add from fleet in a `Disclosure`, search every ship), `ItemLabelsSection.jsx` + `CategoryFieldConfig.jsx` (a `Toggle` per kind of item, the in-game preview, `Segmented` before/after the name), `EnhancementsSection.jsx` (list in `constants.js` `ENHANCEMENTS`), `CommunityPacksTab.jsx` (packs with `Toggle`s, a pack per kind of string in a `Disclosure`, the request form; no packs: "No community packs yet", the old "planned packs" list is gone, Gavin's call), `KeyBrowserSection.jsx` (search, `Pagination`, edit in a `TextArea`, import a .ini with `ui/FileDrop`, clear all behind a Dialog), `PreviewDownloadSection.jsx` (`KeyNumbers`, your changes, how to install), `WhatsChangedBanner.jsx` (a `Disclosure` with `Segmented` Changed/Added/Removed)
+- `localizationFacts.js` — pure rules: the file summary, `hasAnythingOn`, `moveItem`, ships to add (one per kind; an entry with no ship is left out and logged), ship search, the key browser's range line, the diff counts
+- `lib/readText.js` — a file's text through FileReader, shared by the HangarXplor import and the key browser's .ini import
 
 ## Cron Jobs (wrangler.toml)
 

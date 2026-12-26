@@ -221,5 +221,21 @@
   "src/pages/Import/CharacterCard.jsx",
   "src/pages/Import/LegacyImport.jsx",
   "src/pages/Import/ExtensionSection.jsx",
-  "src/pages/Import/SyncImportSignedOut.jsx"
+  "src/pages/Import/SyncImportSignedOut.jsx",
+  "src/pages/LocalizationBuilder/index.jsx",
+  "src/pages/LocalizationBuilder/localizationFacts.js",
+  "src/pages/LocalizationBuilder/constants.js",
+  "src/pages/LocalizationBuilder/OrderList.jsx",
+  "src/pages/LocalizationBuilder/useDragReorder.js",
+  "src/pages/LocalizationBuilder/FleetOrderSection.jsx",
+  "src/pages/LocalizationBuilder/ItemLabelsSection.jsx",
+  "src/pages/LocalizationBuilder/CategoryFieldConfig.jsx",
+  "src/pages/LocalizationBuilder/EnhancementsSection.jsx",
+  "src/pages/LocalizationBuilder/CommunityPacksTab.jsx",
+  "src/pages/LocalizationBuilder/KeyBrowserSection.jsx",
+  "src/pages/LocalizationBuilder/PreviewDownloadSection.jsx",
+  "src/pages/LocalizationBuilder/WhatsChangedBanner.jsx",
+  "src/pages/LocalizationBuilder/YourFile.jsx",
+  "src/pages/LocalizationBuilder/LocalizationSignedOut.jsx",
+  "src/lib/readText.js"
 ]

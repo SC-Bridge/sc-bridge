@@ -1,180 +1,121 @@
-import React, { useMemo } from 'react'
-import { GripVertical, X, Plus, Ship } from 'lucide-react'
-import SearchInput from '../../components/SearchInput'
-import useDragReorder from './useDragReorder'
+import { useMemo } from 'react'
+import { Plus } from 'lucide-react'
+import Toggle from '../../ui/Toggle'
+import Disclosure from '../../ui/Disclosure'
+import SearchField from '../../ui/SearchField'
+import EmptyState from '../../ui/EmptyState'
+import { buttonClass } from '../../ui/Button'
+import OrderList from './OrderList'
+import { shipsToAdd, searchShips, countWord } from './localizationFacts'
 
-function Toggle({ checked, onChange }) {
+function ShipName({ name, label }) {
   return (
-    <button
-      role="switch"
-      aria-checked={checked}
-      onClick={onChange}
-      className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer ${checked ? 'bg-sc-accent' : 'bg-gray-700'}`}
-    >
-      <span className={`block w-4 h-4 rounded-full bg-white transition-transform absolute top-[2px] ${checked ? 'left-[18px]' : 'left-[2px]'}`} />
-    </button>
+    <>
+      {name}
+      {label && <span className="text-ink-muted"> “{label}”</span>}
+    </>
   )
 }
 
+// A ship the player can add to the order: the whole row is the button.
+function AddRow({ name, label, detail, onAdd }) {
+  return (
+    <li>
+      <button type="button" onClick={onAdd} className={`${buttonClass('quiet')} w-full justify-start text-left`}>
+        <Plus aria-hidden="true" className="h-5 w-5 shrink-0 text-ink-muted" />
+        <span className="min-w-0 flex-1 break-words text-base font-normal">
+          <span className="sr-only">Add </span>
+          <ShipName name={name} label={label} />
+        </span>
+        {detail && <span className="text-sm font-normal text-ink-muted">{detail}</span>}
+      </button>
+    </li>
+  )
+}
+
+// The order ships are listed in at the in-game ASOP terminal, with their names.
 export default function FleetOrderSection({
   config, orderedShips, allShips, fleet, shipSearch, setShipSearch,
-  onToggle, onReorder, onRemove, onAdd, onAddFromFleet, onUpdateCustomLabel,
-  readOnly = false,
+  onToggle, onReorder, onRemove, onAdd, onAddFromFleet, readOnly = false,
 }) {
-  const shipDrag = useDragReorder(orderedShips, onReorder)
-
-  const padPos = (n) => {
-    const width = orderedShips.length >= 10 ? 2 : 1
-    return String(n).padStart(width, '0')
-  }
-
-  // Fleet ships not yet in the order list — shown as "add from fleet"
-  const unorderedFleet = useMemo(() => {
-    if (!fleet) return []
-    const existing = new Set(orderedShips.map(s => s.vehicleId))
-    // Dedup by vehicle_id (user may own duplicates)
-    const seen = new Set()
-    return fleet.filter(f => {
-      if (existing.has(f.vehicle_id) || seen.has(f.vehicle_id)) return false
-      seen.add(f.vehicle_id)
-      return true
-    })
-  }, [fleet, orderedShips])
-
-  // Search results — ships from the full DB not in fleet or order list
-  const shipSearchResults = useMemo(() => {
-    if (!allShips || !shipSearch || shipSearch.length < 2) return []
-    const term = shipSearch.toLowerCase()
-    const existing = new Set(orderedShips.map(s => s.vehicleId))
-    return allShips
-      .filter(s => !existing.has(s.id) && (
-        s.name?.toLowerCase().includes(term) ||
-        s.manufacturer_name?.toLowerCase().includes(term)
-      ))
-      .slice(0, 8)
-  }, [allShips, shipSearch, orderedShips])
+  const fromFleet = useMemo(() => shipsToAdd(fleet, orderedShips), [fleet, orderedShips])
+  const found = useMemo(() => searchShips(allShips, shipSearch, orderedShips), [allShips, shipSearch, orderedShips])
+  const on = !!config.asopEnabled
 
   return (
-    <div className="panel">
-      <div className="px-5 py-4 border-b border-sc-border flex items-center justify-between">
-        <div>
-          <h3 className="font-display font-semibold text-sm text-white">ASOP Terminal Ship Order</h3>
-          <p className="text-xs text-gray-500 mt-0.5">Drag to reorder your ships. Custom names appear in-game as &ldquo;01. Aegis Carrack &ldquo;Jean-Luc&rdquo;&rdquo;</p>
+    <section aria-labelledby="loc-fleet" className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="max-w-prose">
+          <h2 id="loc-fleet" className="font-wide text-lg font-semibold text-ink">Ship order at the ASOP terminal</h2>
+          <p className="mt-1 text-base text-ink-muted">
+            Lists your ships at the terminal in the order you choose, with the names you gave them, as in “01. Anvil Carrack “Jean-Luc””.
+          </p>
         </div>
-        <Toggle checked={config.asopEnabled || false} onChange={onToggle} />
+        <Toggle label={on ? 'On' : 'Off'} checked={on} onChange={onToggle} aria-label="Ship order at the ASOP terminal" />
       </div>
 
-      {config.asopEnabled && (
-        <div className="p-4 space-y-4">
+      {!on && <p className="text-base text-ink-muted">Switch it on to choose the order.</p>}
+
+      {on && (
+        <>
           {readOnly && (
-            <p className="text-xs text-gray-400">
+            <p className="text-base text-ink-muted">
               Choose one account to rearrange its order. The download uses this combined order.
             </p>
           )}
 
-          {/* Ordered ship list — drag to reorder */}
           {orderedShips.length > 0 ? (
-            <div>
-              <p className="text-[10px] uppercase tracking-wider text-gray-500 mb-2">{readOnly ? 'Combined ship order' : 'Your ship order (drag to reorder)'}</p>
-              <div ref={shipDrag.containerRef} className="space-y-1 max-h-[28rem] overflow-y-auto">
-                {orderedShips.map((ship, idx) => (
-                  <div
-                    key={`${ship.vehicleId}-${idx}`}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded border select-none transition-colors group ${
-                      shipDrag.dragIdx === idx ? 'opacity-40 bg-black/20 border-sc-accent/40' :
-                      shipDrag.overIdx === idx && shipDrag.dragIdx !== null ? 'bg-sc-accent/10 border-sc-accent' :
-                      'bg-black/20 border-sc-border hover:border-sc-accent/30'
-                    }`}
-                  >
-                    <span className="text-sc-accent font-mono text-xs w-6 text-right shrink-0">{padPos(ship.sortPosition)}.</span>
-                    {!readOnly && (
-                      <GripVertical
-                        aria-label="Drag to reorder"
-                        className="w-3.5 h-3.5 text-gray-500 shrink-0 cursor-grab active:cursor-grabbing touch-none"
-                        onPointerDown={(e) => shipDrag.startDrag(e, idx)}
-                      />
-                    )}
-                    <span className="text-xs text-gray-200 flex-1 truncate">
-                      {ship.vehicleName}
-                      {ship.customLabel && (
-                        <span className="text-sc-accent/70 ml-1">&ldquo;{ship.customLabel}&rdquo;</span>
-                      )}
-                    </span>
-                    {!readOnly && (
-                    <button aria-label={`Remove ${ship.vehicleName}`} onClick={() => onRemove(idx)} className="p-0.5 rounded hover:bg-red-500/20 opacity-0 group-hover:opacity-100 hover:!opacity-100 cursor-pointer">
-                      <X className="w-3.5 h-3.5 text-gray-500 hover:text-red-400" />
-                    </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="text-center py-6">
-              <Ship className="w-8 h-8 mx-auto mb-2 text-gray-700" />
-              <p className="text-sm text-gray-500">No ships in your order yet.</p>
-              <p className="text-xs text-gray-600 mt-1">Add ships from your fleet below, or search for in-game purchases.</p>
-            </div>
-          )}
-
-          {/* Fleet ships not yet added */}
-          {!readOnly && unorderedFleet.length > 0 && (
-            <div>
-              <p className="text-[10px] uppercase tracking-wider text-gray-500 mb-2">
-                Your fleet ({unorderedFleet.length} ships not yet added)
-              </p>
-              <div className="border border-sc-border rounded bg-black/20 overflow-hidden max-h-48 overflow-y-auto">
-                {unorderedFleet.map(f => (
-                  <button
-                    key={f.vehicle_id}
-                    onClick={() => onAddFromFleet(f)}
-                    className="flex items-center gap-2 w-full px-3 py-2 text-left hover:bg-sc-accent/10 transition-colors border-b border-sc-border/30 last:border-b-0 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-sc-accent shrink-0" />
-                    <span className="text-xs text-gray-200 flex-1 truncate">
-                      {f.vehicle_name}
-                      {f.custom_name && (
-                        <span className="text-sc-accent/70 ml-1">&ldquo;{f.custom_name}&rdquo;</span>
-                      )}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Search for ships not in fleet (in-game aUEC purchases) */}
-          {!readOnly && (
-          <div className="space-y-2">
-            <p className="text-[10px] uppercase tracking-wider text-gray-500">
-              Add other ships (in-game purchases, not in your hangar)
-            </p>
-            <SearchInput
-              value={shipSearch}
-              onChange={setShipSearch}
-              placeholder="Search ships to add..."
+            <OrderList
+              label={readOnly ? 'Combined ship order' : 'Your ship order'}
+              items={orderedShips}
+              itemKey={(s, i) => `${s.vehicleId}-${i}`}
+              itemName={(s) => s.vehicleName}
+              renderItem={(s) => <ShipName name={s.vehicleName} label={s.customLabel} />}
+              onReorder={onReorder}
+              onRemove={onRemove}
+              numbered
+              readOnly={readOnly}
             />
-            {shipSearchResults.length > 0 && (
-              <div className="border border-sc-border rounded bg-black/40 overflow-hidden max-h-48 overflow-y-auto">
-                {shipSearchResults.map(ship => (
-                  <button
-                    key={ship.id}
-                    onClick={() => onAdd(ship)}
-                    className="flex items-center gap-2 w-full px-3 py-2 text-left hover:bg-sc-accent/10 transition-colors border-b border-sc-border last:border-b-0 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-sc-accent shrink-0" />
-                    <span className="text-xs text-gray-200 flex-1">{ship.name}</span>
-                    {ship.manufacturer_name && (
-                      <span className="text-[10px] text-gray-500">{ship.manufacturer_name}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          ) : (
+            <EmptyState
+              title="No ships in your order yet"
+              description="Add ships from your fleet, or search for ships you bought in game."
+            />
           )}
-        </div>
+
+          {!readOnly && fromFleet.length > 0 && (
+            <Disclosure
+              summary="Add ships from your fleet"
+              detail={`${countWord(fromFleet.length, 'ship')} not in your order yet`}
+              defaultOpen={orderedShips.length === 0}
+            >
+              <ul aria-label="Ships from your fleet" className="space-y-1">
+                {fromFleet.map((f) => (
+                  <AddRow key={f.vehicle_id} name={f.vehicle_name} label={f.custom_name} onAdd={() => onAddFromFleet(f)} />
+                ))}
+              </ul>
+            </Disclosure>
+          )}
+
+          {!readOnly && (
+            <div className="space-y-2">
+              <h3 className="text-base font-semibold text-ink">Add other ships</h3>
+              <p className="text-base text-ink-muted">Ships you bought in game, which aren’t in your hangar.</p>
+              <SearchField label="Search every ship" value={shipSearch} onChange={setShipSearch} className="max-w-md" />
+              {shipSearch.trim().length >= 2 && found.length === 0 && (
+                <p className="text-base text-ink-muted">No ship matches “{shipSearch.trim()}”.</p>
+              )}
+              {found.length > 0 && (
+                <ul aria-label="Ships found" className="space-y-1">
+                  {found.map((s) => (
+                    <AddRow key={s.id} name={s.name} detail={s.manufacturer_name} onAdd={() => onAdd(s)} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </>
       )}
-    </div>
+    </section>
   )
 }

@@ -77,6 +77,7 @@ const Careers = lazy(() => import('./pages/Careers'))
 const LawSystem = lazy(() => import('./pages/LawSystem'))
 const NPCLoadouts = lazy(() => import('./pages/NPCLoadouts'))
 const LocalizationBuilder = lazy(() => import('./pages/LocalizationBuilder'))
+const LocalizationSignedOut = lazy(() => import('./pages/LocalizationBuilder/LocalizationSignedOut'))
 const Loadout = lazy(() => import('./pages/Loadout'))
 const Components = lazy(() => import('./pages/Components'))
 const FpsLoadout = lazy(() => import('./pages/FpsLoadout'))
@@ -210,7 +211,7 @@ export default function App() {
                       <Route path="/analysis" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
                       <Route path="/analysis/history" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
                       <Route path="/sync-import" element={<RequireAuth signedOut={<SyncImportSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Import /></Suspense></RequireAuth>} />
-                      <Route path="/localization" element={<RequireAuth><Suspense fallback={<LoadingState fullScreen />}><LocalizationBuilder /></Suspense></RequireAuth>} />
+                      <Route path="/localization" element={<RequireAuth signedOut={<LocalizationSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><LocalizationBuilder /></Suspense></RequireAuth>} />
                       <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
                       <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
                       <Route path="/admin/*" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><Admin /></RequireRole></RequireAuth>} />
