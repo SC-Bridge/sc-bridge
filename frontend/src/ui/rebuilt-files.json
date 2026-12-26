@@ -251,5 +251,9 @@
   "src/pages/OrgProfile/OrgMembers.jsx",
   "src/pages/OrgProfile/OrgAnalysis.jsx",
   "src/pages/OrgProfile/OrgAbout.jsx",
-  "src/pages/OrgProfile/orgProfileFacts.js"
+  "src/pages/OrgProfile/orgProfileFacts.js",
+  "src/pages/OrgSettings/index.jsx",
+  "src/pages/OrgSettings/DeleteOrgDialog.jsx",
+  "src/pages/OrgSettings/OrgSettingsSignedOut.jsx",
+  "src/pages/OrgSettings/orgSettingsFacts.js"
 ]

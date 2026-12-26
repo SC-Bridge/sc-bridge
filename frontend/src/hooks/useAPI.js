@@ -496,8 +496,9 @@ export async function syncOrgFromRsi(slug) {
   return postJSON(`/orgs/${slug}/sync-rsi`)
 }
 
+// An empty JSON body, so the browser sends Content-Length (see removeCleanupBuy).
 export async function deleteOrg(slug) {
-  return apiFetch('DELETE', `/orgs/${slug}`)
+  return apiFetch('DELETE', `/orgs/${slug}`, {})
 }
 
 export async function setPrimaryOrg(organizationId) {
