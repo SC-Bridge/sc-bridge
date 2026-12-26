@@ -1,22 +1,30 @@
-import React, { useState, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import rehypeSanitize from 'rehype-sanitize'
+import { useState, useEffect, useRef } from 'react'
+import { RefreshCw } from 'lucide-react'
 import { useLLMConfig, generateAIAnalysis, useLatestAIAnalysis, setLLMConfig, useLLMModels, useStatus, useRsiAccounts } from '../hooks/useAPI'
 import usePrivacyMode from '../hooks/usePrivacyMode'
 import useTimezone from '../hooks/useTimezone'
-import { formatDateOnly } from '../lib/dates'
-import { resolveActiveModel } from '../lib/llmModels'
-import { AlertCircle, Sparkles, Loader, ChevronRight, Settings, EyeOff, RefreshCw, MessageSquare } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
-import LoadingState from '../components/LoadingState'
-import SectionBoundary from '../components/SectionBoundary'
-import ProviderLogo, { PROVIDER_INFO } from '../components/ProviderLogo'
-import FleetChat from './FleetChat'
-import AccountFilter from '../components/AccountFilter'
 import useAccountFilter from '../hooks/useAccountFilter'
+import { resolveActiveModel } from '../lib/llmModels'
 import { analysingLabel, analysisAccountsValue } from '../lib/accounts'
+import AccountFilter from '../components/AccountFilter'
+import Segmented from '../ui/Segmented'
+import Select from '../ui/Select'
+import IconButton from '../ui/IconButton'
+import Button from '../ui/Button'
+import TextArea from '../ui/TextArea'
+import Markdown from '../ui/Markdown'
+import EmptyState from '../ui/EmptyState'
+import LoadingState from '../ui/LoadingState'
+import LinkButton from '../ui/LinkButton'
+import FleetChat from './FleetChat'
+import { providerName, analysisFacts } from './Insights/insightsFacts'
+
+// The AI analysis tab of Insights (/analysis, UX overhaul plan 45): pick a
+// provider and model, write anything the AI should know, and generate a
+// written analysis of the fleet; or chat about the fleet. The latest analysis
+// shows under the form. Keys are added in Settings.
+
+const CONTEXT_MAX = 1000
 
 export default function Analysis() {
   const { timezone } = useTimezone()
@@ -33,14 +41,14 @@ export default function Analysis() {
   const [aiError, setAIError] = useState(null)
   const [selectedProvider, setSelectedProvider] = useState(null)
   const [selectedModel, setSelectedModel] = useState(null)
-  const [mode, setMode] = useState('analysis') // 'analysis' | 'chat'
+  const [mode, setMode] = useState('analysis')
   const [context, setContext] = useState('')
-  const { models: liveModels, loading: modelsLoading, refresh: refreshModels } = useLLMModels(selectedProvider)
+  const { models: liveModels, loading: modelsLoading, error: modelsError, refresh: refreshModels } = useLLMModels(selectedProvider)
   const { privacyMode } = usePrivacyMode()
   const resultsRef = useRef(null)
   const generatingRef = useRef(false)
 
-  // Load latest analysis on mount
+  // The latest saved analysis shows until a new one is generated.
   useEffect(() => {
     if (latestAnalysis?.analysis) {
       setAIInsights(latestAnalysis.analysis)
@@ -54,11 +62,10 @@ export default function Analysis() {
     }
   }, [latestAnalysis])
 
-  // Set initial provider/model from config
+  // Start on the first provider with a key, and its saved model.
   useEffect(() => {
     if (llmConfig && !selectedProvider) {
-      const providers = llmConfig.providers || {}
-      const configured = Object.entries(providers).filter(([, v]) => v.api_key_set)
+      const configured = Object.entries(llmConfig.providers || {}).filter(([, v]) => v.api_key_set)
       if (configured.length > 0) {
         const [prov, conf] = configured[0]
         setSelectedProvider(prov)
@@ -68,25 +75,23 @@ export default function Analysis() {
   }, [llmConfig, selectedProvider])
 
   const configuredProviders = llmConfig?.providers
-    ? Object.entries(llmConfig.providers).filter(([, v]) => v.api_key_set)
+    ? Object.entries(llmConfig.providers).filter(([, v]) => v.api_key_set).map(([p]) => p)
     : []
 
-  const hasAnyKey = configuredProviders.length > 0
-
-  const handleProviderChange = async (provider) => {
+  const handleProviderChange = (provider) => {
     setSelectedProvider(provider)
-    const conf = llmConfig?.providers?.[provider]
-    setSelectedModel(conf?.model || null)
+    setSelectedModel(llmConfig?.providers?.[provider]?.model || null)
   }
 
+  // The model choice is saved to settings, so it is the default next time.
   const handleModelChange = async (model) => {
     setSelectedModel(model)
-    // Persist model choice to settings
-    if (selectedProvider) {
-      try {
-        await setLLMConfig({ provider: selectedProvider, model })
-        refetchConfig()
-      } catch { /* silent */ }
+    if (!selectedProvider) return
+    try {
+      await setLLMConfig({ provider: selectedProvider, model })
+      refetchConfig()
+    } catch (err) {
+      console.warn('[insights] model choice not saved', err)
     }
   }
 
@@ -98,7 +103,7 @@ export default function Analysis() {
     try {
       const result = await generateAIAnalysis({
         provider: selectedProvider,
-        model: selectedModel,
+        model: activeModel,
         context: context.trim() || undefined,
         accounts: analysisAccountsValue(accountFilter),
       })
@@ -106,233 +111,105 @@ export default function Analysis() {
       setAIMeta({
         created_at: new Date().toISOString(),
         provider: selectedProvider,
-        model: result.model || selectedModel,
+        model: result.model || activeModel,
         vehicle_count: result.vehicle_count,
         accounts: result.accounts,
       })
-      setTimeout(() => {
-        resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }, 300)
+      setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300)
     } catch (err) {
-      setAIError('Failed to generate analysis: ' + err.message)
+      setAIError(err.message || 'The analysis could not be generated.')
     } finally {
       generatingRef.current = false
       setGenerating(false)
     }
   }
 
-  if (configLoading || analysisLoading) return <LoadingState message="Loading..." />
-
   const models = liveModels || []
   const activeModel = resolveActiveModel(models, selectedModel)
 
-  return (
-    <div className="space-y-6 animate-fade-in-up">
-      <PageHeader
-        title="AI ANALYSIS"
-        subtitle="Deep fleet analysis powered by AI"
+  if (configLoading || analysisLoading) return <LoadingState label="Loading AI analysis" />
+
+  if (configuredProviders.length === 0) {
+    return (
+      <EmptyState
+        title="Add an AI key to analyse your fleet"
+        description="AI analysis uses your own key from Claude, ChatGPT or Gemini. Add one in Settings, then come back here to get a written review of your fleet or chat about it."
+        action={<LinkButton to="/settings" variant="primary">Add a key in Settings</LinkButton>}
       />
+    )
+  }
 
-      {/* Provider / Model Selection */}
-      {hasAnyKey ? (
-        <div className="panel p-5 space-y-4">
-          {/* Mode toggle: one-shot Analysis vs conversational Chat */}
-          <div className="flex gap-2">
-            <button
-              onClick={() => setMode('analysis')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all border flex items-center gap-2 ${
-                mode === 'analysis'
-                  ? 'bg-sc-accent/10 text-sc-accent border-sc-accent/30'
-                  : 'bg-white/[0.03] text-gray-400 border-white/[0.06] hover:border-white/[0.12] hover:text-gray-300'
-              }`}
-            >
-              <Sparkles className="w-4 h-4" /> Analysis
-            </button>
-            <button
-              onClick={() => setMode('chat')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all border flex items-center gap-2 ${
-                mode === 'chat'
-                  ? 'bg-sc-accent/10 text-sc-accent border-sc-accent/30'
-                  : 'bg-white/[0.03] text-gray-400 border-white/[0.06] hover:border-white/[0.12] hover:text-gray-300'
-              }`}
-            >
-              <MessageSquare className="w-4 h-4" /> Chat about my fleet
-            </button>
-          </div>
-
-          {/* Provider tabs */}
+  return (
+    <div className="space-y-8">
+      <section aria-label="Ask the AI" className="space-y-6 rounded-2xl border border-line bg-surface-card p-6">
+        <div className="flex flex-wrap items-end gap-4">
+          <Segmented
+            label="What to do"
+            options={[{ value: 'analysis', label: 'Analysis' }, { value: 'chat', label: 'Chat about my fleet' }]}
+            value={mode}
+            onChange={setMode}
+          />
           {configuredProviders.length > 1 && (
-            <div className="flex gap-2">
-              {configuredProviders.map(([prov]) => {
-                const info = PROVIDER_INFO[prov] || { name: prov, color: 'text-gray-400' }
-                const isActive = selectedProvider === prov
-                return (
-                  <button
-                    key={prov}
-                    onClick={() => handleProviderChange(prov)}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all border flex items-center gap-2 ${
-                      isActive
-                        ? 'bg-sc-accent/10 text-sc-accent border-sc-accent/30'
-                        : 'bg-white/[0.03] text-gray-400 border-white/[0.06] hover:border-white/[0.12] hover:text-gray-300'
-                    }`}
-                  >
-                    <ProviderLogo provider={prov} className={`w-4 h-4 ${isActive ? 'text-sc-accent' : info.color}`} />
-                    {info.name}
-                  </button>
-                )
-              })}
-            </div>
+            <Segmented
+              label="AI provider"
+              options={configuredProviders.map((p) => ({ value: p, label: providerName(p) }))}
+              value={selectedProvider}
+              onChange={handleProviderChange}
+            />
           )}
-
-          {/* Model selector */}
-          <div className="flex flex-wrap items-center gap-3">
-            {selectedProvider && (
-              <span className="text-xs text-gray-500 font-mono flex items-center gap-1.5">
-                {configuredProviders.length === 1 && (
-                  <>
-                    <ProviderLogo provider={selectedProvider} className={`w-3.5 h-3.5 ${PROVIDER_INFO[selectedProvider]?.color || ''}`} />
-                    {PROVIDER_INFO[selectedProvider]?.name} &middot;{' '}
-                  </>
-                )}
-                Model:
-              </span>
-            )}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {modelsLoading && models.length === 0 ? (
-                <span className="text-xs text-gray-500 flex items-center gap-1.5">
-                  <Loader className="w-3 h-3 animate-spin" /> Loading models…
-                </span>
-              ) : (
-                models.map(m => (
-                  <button
-                    key={m.id}
-                    onClick={() => handleModelChange(m.id)}
-                    className={`px-3 py-1.5 rounded text-xs font-medium transition-all border ${
-                      activeModel === m.id
-                        ? 'bg-sc-accent/10 text-sc-accent border-sc-accent/30'
-                        : 'bg-white/[0.03] text-gray-400 border-white/[0.06] hover:border-white/[0.12] hover:text-gray-300'
-                    }`}
-                    title={m.description || m.id}
-                  >
-                    {m.name}
-                  </button>
-                ))
-              )}
-              {selectedProvider && (
-                <button
-                  onClick={refreshModels}
-                  disabled={modelsLoading}
-                  className="px-2 py-1.5 rounded text-xs text-gray-500 border border-white/[0.06] hover:border-white/[0.12] hover:text-gray-300 transition-all disabled:opacity-50"
-                  title="Refresh model list from the provider"
-                >
-                  <RefreshCw className={`w-3 h-3 ${modelsLoading ? 'animate-spin' : ''}`} />
-                </button>
-              )}
-            </div>
+          <div className="flex items-end gap-1">
+            <Select
+              label={configuredProviders.length > 1 ? 'Model' : `${providerName(selectedProvider)} model`}
+              value={activeModel || ''}
+              onChange={handleModelChange}
+              disabled={modelsLoading || models.length === 0}
+              options={models.length > 0
+                ? models.map((m) => ({ value: m.id, label: m.name || m.id }))
+                : [{ value: '', label: modelsLoading ? 'Loading models' : 'No models found' }]}
+              className="min-w-48"
+            />
+            <IconButton label="Check for new models" icon={RefreshCw} onClick={refreshModels} disabled={modelsLoading} />
           </div>
+        </div>
+        {modelsError && <p className="text-sm text-ink-muted">{`The model list didn't load: ${modelsError}`}</p>}
 
-          {/* Analysis-only: context + generate */}
-          {mode === 'analysis' && (
-            <>
-              <AccountFilter accounts={rsiAccounts} filter={accountFilter} />
-              <div>
-                <label className="text-xs text-gray-500 font-mono uppercase tracking-wider block mb-1.5">Additional context <span className="normal-case tracking-normal text-gray-600">(optional)</span></label>
-                <textarea
-                  value={context}
-                  onChange={(e) => setContext(e.target.value)}
-                  placeholder="E.g. I mainly play solo, I'm interested in cargo hauling and mining, my budget is around $300..."
-                  rows={3}
-                  maxLength={1000}
-                  className="w-full bg-sc-darker border border-sc-border rounded-lg px-3 py-2 text-sm text-gray-300 placeholder:text-gray-600 focus:outline-none focus:border-sc-accent/40 focus:ring-1 focus:ring-sc-accent/20 transition-colors resize-none"
-                />
-                <div className="text-[10px] text-gray-600 text-right mt-1 font-mono">{context.length}/1000</div>
+        {mode === 'analysis' && (
+          <div className="space-y-4">
+            <AccountFilter accounts={rsiAccounts} filter={accountFilter} />
+            <TextArea
+              label="Anything the AI should know (optional)"
+              value={context}
+              onChange={(v) => setContext(v.slice(0, CONTEXT_MAX))}
+              maxLength={CONTEXT_MAX}
+              placeholder="For example: I mostly play solo, I like cargo hauling and mining, and my budget is about $300."
+            />
+            <Button onClick={handleGenerate} disabled={generating || !activeModel}>
+              {generating ? 'Generating analysis…' : 'Generate analysis'}
+            </Button>
+            {generating && <p role="status" className="text-sm text-ink-muted">This can take a minute while the AI reads your fleet.</p>}
+            {aiError && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-4">
+                <p className="flex-1 text-base text-ink">{`The analysis wasn't generated: ${aiError}`}</p>
+                <Button variant="secondary" onClick={() => setAIError(null)}>Dismiss</Button>
               </div>
+            )}
+          </div>
+        )}
+      </section>
 
-              <button
-                onClick={handleGenerate}
-                disabled={generating}
-                className="btn-primary flex items-center gap-2"
-              >
-                {generating ? (
-                  <><Loader className="w-4 h-4 animate-spin" /> Generating...</>
-                ) : (
-                  <><Sparkles className="w-4 h-4" /> Generate Analysis</>
-                )}
-              </button>
-            </>
-          )}
-        </div>
-      ) : (
-        <div className="panel p-8 text-center">
-          <Sparkles className="w-12 h-12 mx-auto mb-3 text-gray-600" />
-          <h2 className="font-display font-bold text-xl text-white mb-2">Unlock AI Fleet Analysis</h2>
-          <p className="text-sm text-gray-400 mb-1">
-            Get personalised fleet insights, strategic recommendations, and optimisation suggestions powered by AI.
-          </p>
-          <p className="text-xs text-gray-500 mb-5">
-            Add an API key for Claude, ChatGPT, or Gemini in your settings to get started.
-          </p>
-          <Link to="/settings" className="btn-primary inline-flex items-center gap-2">
-            <Settings className="w-4 h-4" /> Go to Settings
-          </Link>
-        </div>
-      )}
-
-      {/* Chat mode */}
-      {mode === 'chat' && hasAnyKey && (
+      {mode === 'chat' && (
         <FleetChat provider={selectedProvider} model={activeModel} accounts={rsiAccounts} accountFilter={accountFilter} />
       )}
 
-      {/* Analysis output — analysis mode only */}
-      {mode === 'analysis' && (
-      <>
-      {aiError && (
-        <div className="panel p-4 border-l-2 border-sc-danger/40">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-sc-danger shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm text-sc-danger">{aiError}</p>
-              <button onClick={() => setAIError(null)} className="btn-ghost text-xs mt-2">Dismiss</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Results */}
-      {aiInsights && (
-        <div ref={resultsRef}>
-          <SectionBoundary label="AI Fleet Analysis">
-          <div className="panel">
-            <div className="panel-header flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span className="flex-1">Analysis Results</span>
-              {aiMeta && (
-                <span className="text-[11px] font-mono text-gray-500 normal-case tracking-normal flex items-center gap-1.5">
-                  <ProviderLogo provider={aiMeta.provider} className={`w-3 h-3 ${PROVIDER_INFO[aiMeta.provider]?.color || ''}`} />
-                  {PROVIDER_INFO[aiMeta.provider]?.name || aiMeta.provider} &middot; {aiMeta.model} &middot; {formatDateOnly(aiMeta.created_at, timezone)}
-                </span>
-              )}
-            </div>
-            <div className="p-5">
-              {accountFilter.active && aiMeta && (
-                <p className="text-xs text-gray-500 font-mono mb-3">{analysingLabel(aiMeta.accounts)}</p>
-              )}
-              {privacyMode ? (
-                <div className="text-center py-8 text-gray-500">
-                  <EyeOff className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                  <p className="text-sm">AI analysis hidden in privacy mode</p>
-                </div>
-              ) : (
-                <div className="prose-fleet">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>{aiInsights}</ReactMarkdown>
-                </div>
-              )}
-            </div>
-          </div>
-          </SectionBoundary>
-        </div>
-      )}
-      </>
+      {mode === 'analysis' && aiInsights && (
+        <section ref={resultsRef} aria-labelledby="latest-analysis" className="space-y-3">
+          <h2 id="latest-analysis" className="font-wide text-lg font-semibold text-ink">Latest analysis</h2>
+          {aiMeta && <p className="text-sm text-ink-muted">{analysisFacts(aiMeta, timezone)}</p>}
+          {accountFilter.active && aiMeta && <p className="text-sm text-ink-muted">{analysingLabel(aiMeta.accounts)}</p>}
+          {privacyMode
+            ? <p className="text-base text-ink-muted">The analysis is hidden while privacy mode is on.</p>
+            : <Markdown className="rounded-2xl border border-line bg-surface-card p-6">{aiInsights}</Markdown>}
+        </section>
       )}
     </div>
   )

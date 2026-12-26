@@ -1,39 +1,37 @@
-import React, { useState, useEffect, useRef } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import rehypeSanitize from 'rehype-sanitize'
+import { useState, useEffect, useRef } from 'react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useChats, useChat, sendChatMessage, deleteChat, renameChat } from '../hooks/useAPI'
 import { parseLootUuid } from '../lib/lootLinks'
-import AccountFilter from '../components/AccountFilter'
 import { accountName, analysisAccountsValue } from '../lib/accounts'
-import { Loader, Send, Plus, Trash2, MessageSquare, AlertCircle, Pencil } from 'lucide-react'
+import AccountFilter from '../components/AccountFilter'
+import Button from '../ui/Button'
+import IconButton from '../ui/IconButton'
+import TextArea from '../ui/TextArea'
+import Markdown from '../ui/Markdown'
+import { focusRing } from '../ui/focusRing'
+import ConfirmDelete from './Insights/ConfirmDelete'
 
 /**
- * Conversational "Chat about my fleet". Multi-turn, saved per conversation.
- * The provider/model come from the shared selector on the Analysis page.
- * With 2+ RSI accounts (`accountFilter.active`) each chat has an account scope:
- * a new chat starts from the page's account filter, and changing it applies
- * from the next message.
+ * "Chat about my fleet" on Insights' AI analysis tab (rebuilt on the kit in
+ * UX overhaul plan 45). Multi-turn, saved per conversation. The provider and
+ * model come from the selector above it. With 2+ RSI accounts
+ * (`accountFilter.active`) each chat has an account scope: a new chat starts
+ * from the page's account filter, and changing it applies from the next
+ * message.
  */
+
+// Item links (/loot/<uuid>) open the item's page in a new tab, like every
+// other link, so the conversation stays where it is.
+function ChatLink({ href, children }) {
+  const uuid = parseLootUuid(href)
+  return (
+    <a href={uuid ? `/loot/${uuid}/detail` : href} target="_blank" rel="noopener noreferrer">{children}</a>
+  )
+}
+
 export default function FleetChat({ provider, model, accounts, accountFilter }) {
   const { data: chatsData, refetch: refetchChats } = useChats()
   const chats = chatsData?.chats || []
-
-  // Component links (/loot/<uuid>) open the item's detail page in a new tab,
-  // like every other link, so the conversation stays where it is.
-  const mdComponents = {
-    a: ({ href, children, ...props }) => {
-      const uuid = parseLootUuid(href)
-      if (uuid) {
-        return (
-          <a href={`/loot/${uuid}/detail`} target="_blank" rel="noopener noreferrer" className="text-sc-accent underline decoration-dotted">
-            {children}
-          </a>
-        )
-      }
-      return <a href={href} target="_blank" rel="noopener noreferrer" {...props}>{children}</a>
-    },
-  }
 
   const [activeChatId, setActiveChatId] = useState(null)
   const { data: chatData } = useChat(activeChatId)
@@ -43,6 +41,7 @@ export default function FleetChat({ provider, model, accounts, accountFilter }) 
   const [error, setError] = useState(null)
   const [editingId, setEditingId] = useState(null)
   const [editingTitle, setEditingTitle] = useState('')
+  const [confirming, setConfirming] = useState(null)
   const threadRef = useRef(null)
 
   // The chat's account scope (a set of ids). `scopeDirty` marks a change the
@@ -57,7 +56,7 @@ export default function FleetChat({ provider, model, accounts, accountFilter }) 
     if (!activeChatId && !scopeDirty && pageSelection) setScopeIds(new Set(pageSelection))
   }, [activeChatId, scopeDirty, pageSelection])
 
-  // Load a saved conversation when one is selected.
+  // Load a saved conversation when one is chosen.
   useEffect(() => {
     if (activeChatId && chatData?.messages) {
       setMessages(chatData.messages.map((m) => ({ role: m.role, content: m.content })))
@@ -130,23 +129,25 @@ export default function FleetChat({ provider, model, accounts, accountFilter }) 
       if (!activeChatId && res.chat_id) setActiveChatId(res.chat_id)
       refetchChats()
     } catch (e) {
-      setError(e.message || 'Failed to send message')
+      setError(e.message || 'The message was not sent.')
     } finally {
       setSending(false)
     }
   }
 
-  const handleDelete = async (id, e) => {
-    e.stopPropagation()
+  const handleDelete = async () => {
+    const id = confirming
+    setConfirming(null)
     try {
       await deleteChat(id)
       if (id === activeChatId) newChat()
       refetchChats()
-    } catch { /* ignore */ }
+    } catch (e) {
+      setError(e.message || 'The chat was not deleted.')
+    }
   }
 
-  const startRename = (c, e) => {
-    e.stopPropagation()
+  const startRename = (c) => {
     setEditingId(c.id)
     setEditingTitle(c.title || '')
   }
@@ -159,7 +160,9 @@ export default function FleetChat({ provider, model, accounts, accountFilter }) 
     try {
       await renameChat(id, title)
       refetchChats()
-    } catch { /* ignore */ }
+    } catch (e) {
+      setError(e.message || 'The chat was not renamed.')
+    }
   }
 
   const onKeyDown = (e) => {
@@ -170,137 +173,110 @@ export default function FleetChat({ provider, model, accounts, accountFilter }) 
   }
 
   return (
-    <div className="grid md:grid-cols-[210px_1fr] gap-4">
-      {/* History */}
-      <aside className="space-y-2">
-        <button onClick={newChat} className="btn-ghost w-full flex items-center justify-center gap-1.5 text-sm">
-          <Plus className="w-4 h-4" /> New chat
-        </button>
-        <div className="space-y-1">
-          {chats.map((c) => (
-            <div
-              key={c.id}
-              onClick={() => editingId !== c.id && setActiveChatId(c.id)}
-              className={`group w-full text-left px-3 py-2 rounded text-xs border flex items-center gap-2 transition-all cursor-pointer ${
-                activeChatId === c.id
-                  ? 'bg-sc-accent/10 text-sc-accent border-sc-accent/30'
-                  : 'bg-white/[0.03] text-gray-400 border-white/[0.06] hover:border-white/[0.12] hover:text-gray-300'
-              }`}
-            >
-              <MessageSquare className="w-3.5 h-3.5 shrink-0 opacity-60" />
-              {editingId === c.id ? (
-                <input
-                  autoFocus
-                  value={editingTitle}
-                  maxLength={80}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => setEditingTitle(e.target.value)}
-                  onBlur={submitRename}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') { e.preventDefault(); submitRename() }
-                    if (e.key === 'Escape') { e.preventDefault(); setEditingId(null) }
-                  }}
-                  className="flex-1 min-w-0 bg-sc-darker border border-sc-accent/40 rounded px-1.5 py-0.5 text-xs text-gray-200 focus:outline-none"
-                />
-              ) : (
-                <>
-                  <span className="flex-1 truncate">{c.title || 'Untitled'}</span>
-                  <Pencil
-                    className="w-3.5 h-3.5 shrink-0 opacity-0 group-hover:opacity-60 hover:!opacity-100"
-                    onClick={(e) => startRename(c, e)}
-                  />
-                  <Trash2
-                    className="w-3.5 h-3.5 shrink-0 opacity-0 group-hover:opacity-60 hover:!opacity-100 hover:text-sc-danger"
-                    onClick={(e) => handleDelete(c.id, e)}
-                  />
-                </>
-              )}
-            </div>
-          ))}
+    <div className="grid gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
+      <section aria-labelledby="your-chats" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="your-chats" className="font-wide text-lg font-semibold text-ink">Your chats</h2>
+          <Button variant="secondary" onClick={newChat}><Plus aria-hidden="true" className="h-4 w-4" />New chat</Button>
         </div>
-      </aside>
+        {chats.length === 0 && <p className="text-sm text-ink-muted">Your saved chats show here.</p>}
+        <ul aria-label="Your chats" className="space-y-1">
+          {chats.map((c) => {
+            const title = c.title || 'Untitled chat'
+            const active = activeChatId === c.id
+            return (
+              <li key={c.id} className={`flex items-center gap-1 rounded-lg border ${active ? 'border-ink bg-surface-raised' : 'border-line'}`}>
+                {editingId === c.id ? (
+                  <input
+                    aria-label="Chat name"
+                    autoFocus
+                    value={editingTitle}
+                    maxLength={80}
+                    onChange={(e) => setEditingTitle(e.target.value)}
+                    onBlur={submitRename}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') { e.preventDefault(); submitRename() }
+                      if (e.key === 'Escape') { e.preventDefault(); setEditingId(null) }
+                    }}
+                    className={`m-1 min-h-11 min-w-0 flex-1 rounded-md border border-line bg-surface-card px-2 text-base text-ink ${focusRing}`}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    aria-current={active ? 'true' : undefined}
+                    title={title}
+                    onClick={() => setActiveChatId(c.id)}
+                    className={`min-h-11 min-w-0 flex-1 truncate rounded-lg px-3 text-left text-sm text-ink ${focusRing}`}
+                  >
+                    {title}
+                  </button>
+                )}
+                <IconButton label={`Rename ${title}`} icon={Pencil} onClick={() => startRename(c)} />
+                <IconButton label={`Delete ${title}`} icon={Trash2} onClick={() => setConfirming(c.id)} />
+              </li>
+            )
+          })}
+        </ul>
+      </section>
 
-      {/* Thread + input */}
-      <div className="panel flex flex-col h-[60vh]">
+      <section aria-label="Conversation" className="flex min-h-[28rem] flex-col rounded-2xl border border-line bg-surface-card">
         {showScope && (
-          <div className="px-4 py-2 border-b border-sc-border space-y-2">
-            <div className="text-xs text-gray-400 font-mono">Scope: {scopeLabel}</div>
+          <div className="space-y-2 border-b border-line p-4">
+            <p className="text-sm text-ink-muted">{`Scope: ${scopeLabel}`}</p>
             <AccountFilter accounts={accounts} filter={scopeFilter} />
-            {scopeDirty && activeChatId && (
-              <div className="text-[11px] text-gray-500">Scope changes from your next message.</div>
-            )}
+            {scopeDirty && activeChatId && <p className="text-sm text-ink-muted">Scope changes from your next message.</p>}
           </div>
         )}
-        <div ref={threadRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div ref={threadRef} className="max-h-[60vh] flex-1 space-y-4 overflow-y-auto p-4">
           {messages.length === 0 && !sending && (
-            <div className="h-full flex flex-col items-center justify-center text-center text-gray-500">
-              <MessageSquare className="w-10 h-10 mb-3 opacity-30" />
-              <p className="text-sm">Ask anything about your fleet.</p>
-              <p className="text-xs text-gray-600 mt-1">
-                e.g. "What should I buy next for mining?" or "Is my Hermes worth keeping?"
-              </p>
+            <div className="space-y-1 py-8 text-center">
+              <p className="text-base text-ink">Ask anything about your fleet.</p>
+              <p className="text-sm text-ink-muted">For example: What should I buy next for mining? Is my Hermes worth keeping?</p>
             </div>
           )}
           {messages.map((m, i) => (
             <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-              <div
-                className={`max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm ${
-                  m.role === 'user'
-                    ? 'bg-sc-accent/15 text-gray-100'
-                    : 'bg-white/[0.04] text-gray-300'
-                }`}
-              >
+              <div className={`max-w-[85%] rounded-xl px-4 py-3 ${m.role === 'user' ? 'bg-surface-raised' : 'border border-line'}`}>
+                <p className="sr-only">{m.role === 'user' ? 'You said:' : 'The AI said:'}</p>
                 {m.role === 'user' ? (
-                  <span className="whitespace-pre-wrap">{m.content}</span>
+                  <p className="whitespace-pre-wrap text-base text-ink">{m.content}</p>
                 ) : (
-                  <div className="prose-fleet prose-sm">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]} components={mdComponents}>
-                      {m.content}
-                    </ReactMarkdown>
+                  <>
+                    <Markdown components={{ a: ChatLink }}>{m.content}</Markdown>
                     {Array.isArray(m.toolsUsed) && m.toolsUsed.length > 0 && (
-                      <div className="mt-1.5 text-[11px] text-gray-500 not-prose">
-                        🔧 looked up: {[...new Set(m.toolsUsed)].join(', ')}
-                      </div>
+                      <p className="mt-2 text-sm text-ink-muted">{`Looked up: ${[...new Set(m.toolsUsed)].join(', ')}`}</p>
                     )}
-                  </div>
+                  </>
                 )}
               </div>
             </div>
           ))}
-          {sending && (
-            <div className="flex justify-start">
-              <div className="bg-white/[0.04] text-gray-400 rounded-lg px-3.5 py-2.5 text-sm flex items-center gap-2">
-                <Loader className="w-4 h-4 animate-spin" /> Thinking…
-              </div>
-            </div>
-          )}
+          {sending && <p role="status" className="text-sm text-ink-muted">Thinking…</p>}
         </div>
 
-        {error && (
-          <div className="px-4 py-2 border-t border-sc-border flex items-center gap-2 text-xs text-sc-danger">
-            <AlertCircle className="w-4 h-4 shrink-0" /> {error}
-          </div>
-        )}
+        {error && <p role="alert" className="border-t border-line px-4 py-3 text-base text-ink">{error}</p>}
 
-        <div className="border-t border-sc-border p-3 flex items-end gap-2">
-          <textarea
+        <div className="flex flex-wrap items-end gap-3 border-t border-line p-4">
+          <TextArea
+            label="Message"
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={setInput}
             onKeyDown={onKeyDown}
             placeholder="Ask about your fleet…"
-            rows={1}
+            rows={2}
             maxLength={2000}
-            className="flex-1 bg-sc-darker border border-sc-border rounded-lg px-3 py-2 text-sm text-gray-300 placeholder:text-gray-600 focus:outline-none focus:border-sc-accent/40 focus:ring-1 focus:ring-sc-accent/20 transition-colors resize-none"
+            className="min-w-0 flex-1 basis-64"
           />
-          <button
-            onClick={handleSend}
-            disabled={sending || !input.trim()}
-            className="btn-primary flex items-center gap-1.5 disabled:opacity-40"
-          >
-            <Send className="w-4 h-4" /> Send
-          </button>
+          <Button onClick={handleSend} disabled={sending || !input.trim()}>Send</Button>
         </div>
-      </div>
+      </section>
+
+      <ConfirmDelete
+        open={confirming !== null}
+        onOpenChange={(o) => { if (!o) setConfirming(null) }}
+        title="Delete this chat?"
+        onConfirm={handleDelete}
+      />
     </div>
   )
 }
