@@ -17,12 +17,12 @@ const PHONE_LABEL_SHARE = 0.5
  * of the biggest ship's, and its height follows from the render's own shape.
  * Every picture links to its ship; ships with no side view are named instead.
  */
-export default function FleetLineup({ ships }) {
+export default function FleetLineup({ ships, label = 'Your fleet to scale' }) {
   const { drawn, missing } = lineup(ships)
   return (
     <div className="space-y-6">
       {drawn.length > 0 && (
-        <div role="group" aria-label="Your fleet to scale" className="flex flex-wrap items-end gap-x-1 gap-y-8 rounded-2xl border border-line bg-surface-card p-4 sm:p-6">
+        <div role="group" aria-label={label} className="flex flex-wrap items-end gap-x-1 gap-y-8 rounded-2xl border border-line bg-surface-card p-4 sm:p-6">
           {drawn.map((s) => (
             <div
               key={s.key}

@@ -1,5 +1,5 @@
 import { cacheSlug } from "./cache";
-import { renderCols, renderJoin, withRender, type RenderCols } from "./renders";
+import { renderCols, renderJoin, sideRenderCols, stockViewJoin, withRender, withSideRender, type RenderCols, type SideRenderCols } from "./renders";
 import type { RenderRef } from "./types";
 
 export function publicFleetCacheKey(handle: string): string {
@@ -46,6 +46,7 @@ export const PUBLIC_FLEET_SELECT = `
   COALESCE(rv.image_url, v.image_url) as image_url,
   COALESCE(rv.focus, v.focus) as focus,
   COALESCE(rv.size_label, v.size_label) as size_label,
+  COALESCE(rv.length, v.length) as length,
   COALESCE(rv.cargo, v.cargo) as cargo,
   COALESCE(rv.crew_min, v.crew_min) as crew_min,
   COALESCE(rv.crew_max, v.crew_max) as crew_max,
@@ -62,7 +63,8 @@ export const PUBLIC_FLEET_SELECT = `
   p.image_url_medium as paint_image_url_medium,
   p.image_url_small as paint_image_url_small,
   COALESCE(rps.key, ps.key) as production_status,
-  ${renderCols("ir")}
+  ${renderCols("ir")},
+  ${sideRenderCols("sr")}
 `;
 
 export interface PublicFleetShip {
@@ -74,6 +76,8 @@ export interface PublicFleetShip {
   image_url: string | null;
   focus: string | null;
   size_label: string | null;
+  /** Metres, for the line-up when the side view has no measured scale. */
+  length?: number | null;
   cargo: number | null;
   crew_min: number | null;
   crew_max: number | null;
@@ -92,6 +96,8 @@ export interface PublicFleetShip {
   production_status: string | null;
   /** The hull in its equipped paint, or stock when none is equipped. */
   render?: RenderRef | null;
+  /** The stock side view for the to-scale line-up, with its scale where measured. */
+  side_render?: (RenderRef & { metres_per_pixel?: number; span_m?: number | null }) | null;
 }
 
 export interface PublicFleetPayload {
@@ -147,13 +153,14 @@ export async function loadPublicFleet(
        LEFT JOIN production_statuses ps ON ps.id = v.production_status_id
        LEFT JOIN production_statuses rps ON rps.id = rv.production_status_id
        ${renderJoin("ir", "COALESCE(rv.class_name, v.class_name)", "COALESCE(p.class_name, '')")}
+       ${stockViewJoin("sr", "COALESCE(rv.class_name, v.class_name)", "side")}
        WHERE uf.user_id = ?
        ORDER BY COALESCE(rv.name, v.name)`,
     )
     .bind(row.user_id)
-    .all<RenderCols & Omit<PublicFleetShip, "render">>();
+    .all<RenderCols & SideRenderCols & Omit<PublicFleetShip, "render" | "side_render">>();
 
-  return { handle: row.verified_handle, ships: ships.results.map(withRender) };
+  return { handle: row.verified_handle, ships: ships.results.map((r) => withRender(withSideRender(r))) };
 }
 
 // ── Non-JS rendering of /u/:handle/fleet ────────────────────────────────
