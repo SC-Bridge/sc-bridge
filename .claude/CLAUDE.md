@@ -197,7 +197,7 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `ShipTags.jsx` — a ship's tags as `Pill`s (each filters `?tag`) and a kit Dialog to edit them
 - `pages/AddIngameShipModal.jsx` is on the kit Dialog (sheet on phones), with loading, error and empty states for the ship list
 - `/api/vehicles` and `/api/vehicles/loaners` rows carry `length` and `side_render` (with `metres_per_pixel` and `span_m` when measured) since plan 41 (`sideRenderCols` / `withSideRender` in `src/lib/renders.ts`, shared with the ships list)
-- `shell/LegacyPage.jsx` lists `/fleet`, `/hangar`, `/hangar-cleanup`, `/insurance`, `/insights`, `/analysis`, `/analysis/history`, `/sync-import`, `/localization`, `/orgs` and `/orgs/:slug` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
+- `shell/LegacyPage.jsx` lists `/fleet`, `/hangar`, `/hangar-cleanup`, `/insurance`, `/insights`, `/analysis`, `/analysis/history`, `/sync-import`, `/localization`, `/orgs`, `/orgs/:slug` and `/orgs/:slug/settings` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
 
 `Hangar/` is `/hangar`, rebuilt on the Showroom kit in UX overhaul plan 42 (the old `pages/Hangar.jsx` grid is gone; `Hangar.helpers.js` and its tests moved into the folder):
 - `index.jsx` — opens on the pledges (Gavin's call), each a kit `Disclosure` that opens to its items; kit `Segmented` "Show the hangar as" Pledges / Items in `?view` (`items`; the old `?view=grid` and `?view=list` links open the item view). The item view shows 60 items, then "Show N more" (Gavin's call). Kind `Pill`s `?kind`, search `?q`, Maker `?mfr`, Sort `?sort` (newest default, oldest, value, name), `AccountFilter` `?accts`, `SyncStalenessBanner`, Pledge/Melt via `useValueMode` (hidden when melt is unknown) and the melt `KeyNumbers` in `PrivacyMask` (whole hangar for the chosen accounts, not the search). Signed out, `RequireAuth signedOut={<HangarSignedOut />}`
@@ -264,6 +264,12 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `OrgProfile/orgProfileFacts.js` — pure rules for both pages: dates ("14 Mar 2026"), links, tabs, folding, members, the SID clean-up
 - `ui/RichText.jsx` — a kit part added in plan 49: HTML from another site (DOMPurify, links to a new tab) in the prose styles `ui/prose.js` shares with `ui/Markdown`
 - `/api/orgs/:slug/fleet` rows carry `length` and `side_render` since plan 49 (`src/routes/orgs.ts`, the same `sideRenderCols` / `stockViewJoin` as `/api/vehicles`; not KV cached). The plan's "Fleet chat on the org profile" was left out: there is no org chat in the app or the API (Gavin's call)
+
+`OrgSettings/` is `/orgs/:slug/settings`, rebuilt on the Showroom kit in UX overhaul plan 50 (the old `pages/OrgSettings.jsx` is gone). Signed out, `RequireAuth signedOut={<OrgSettingsSignedOut />}`:
+- `index.jsx` — one page, three sections (Gavin's call): Description and links (kit `TextArea` with a 500-character count, a `TextField` per link; Save changes stays off until something changes; a link that does not start with http(s) is named in words under its box and not sent; the save is confirmed in a status message), Sync from RSI (owner, org with an RSI SID; last sync time, and "You can sync again after …" during the one-hour cooldown) and Delete the org (owner). An admin sees only the details. A member gets "Only the org's owner and admins can change its settings". A 404 says "No such org"; other failures are `ErrorState` with Try again
+- `DeleteOrgDialog.jsx` — "Delete this org" opens the kit Dialog (sheet on phones; Gavin's call): what goes (the org, its members list and its ops; members keep their ships), and Delete stays off until the org's name is typed. Then `/orgs`
+- `orgSettingsFacts.js` — pure rules: form in and out (an emptied box sends null and clears the link), link errors, the sync cooldown (D1 time is UTC)
+- `deleteOrg` in `hooks/useAPI.js` sends an empty JSON body since plan 50: the `/api/*` guard (`src/index.ts`) refuses a DELETE without Content-Length (411), and a browser sends none for a body-less DELETE, so deleting an org failed before. Several other DELETE helpers in `useAPI.js` still send no body
 
 ## Cron Jobs (wrangler.toml)
 
