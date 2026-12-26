@@ -35,6 +35,7 @@ const ShipDB = lazy(() => import('./pages/ShipDB'))
 const SalvageableRedirect = lazy(() => import('./pages/ShipDB').then((m) => ({ default: m.SalvageableRedirect })))
 const ShipDetail = lazy(() => import('./pages/ShipDetail'))
 const Settings = lazy(() => import('./pages/Settings'))
+const SettingsSignedOut = lazy(() => import('./pages/Settings/SettingsSignedOut'))
 const Admin = lazy(() => import('./pages/Admin'))
 const UiKit = lazy(() => import('./pages/UiKit'))
 const UserManagement = lazy(() => import('./pages/UserManagement'))
@@ -215,7 +216,7 @@ export default function App() {
                       <Route path="/analysis/history" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
                       <Route path="/sync-import" element={<RequireAuth signedOut={<SyncImportSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Import /></Suspense></RequireAuth>} />
                       <Route path="/localization" element={<RequireAuth signedOut={<LocalizationSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><LocalizationBuilder /></Suspense></RequireAuth>} />
-                      <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
+                      <Route path="/settings" element={<RequireAuth signedOut={<SettingsSignedOut />}><Settings /></RequireAuth>} />
                       <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
                       <Route path="/admin/*" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><Admin /></RequireRole></RequireAuth>} />
                       <Route path="/ui-kit" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><UiKit /></RequireRole></RequireAuth>} />
