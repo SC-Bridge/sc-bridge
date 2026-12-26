@@ -255,5 +255,12 @@
   "src/pages/OrgSettings/index.jsx",
   "src/pages/OrgSettings/DeleteOrgDialog.jsx",
   "src/pages/OrgSettings/OrgSettingsSignedOut.jsx",
-  "src/pages/OrgSettings/orgSettingsFacts.js"
+  "src/pages/OrgSettings/orgSettingsFacts.js",
+  "src/pages/OrgOps/index.jsx",
+  "src/pages/OrgOps/CreateOp.jsx",
+  "src/pages/OrgOps/OpDetail.jsx",
+  "src/pages/OrgOps/RateCrewDialog.jsx",
+  "src/pages/OrgOps/JoinOp.jsx",
+  "src/pages/OrgOps/OpSignedOut.jsx",
+  "src/pages/OrgOps/opFacts.js"
 ]
