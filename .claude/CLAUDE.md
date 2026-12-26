@@ -197,7 +197,7 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `ShipTags.jsx` — a ship's tags as `Pill`s (each filters `?tag`) and a kit Dialog to edit them
 - `pages/AddIngameShipModal.jsx` is on the kit Dialog (sheet on phones), with loading, error and empty states for the ship list
 - `/api/vehicles` and `/api/vehicles/loaners` rows carry `length` and `side_render` (with `metres_per_pixel` and `span_m` when measured) since plan 41 (`sideRenderCols` / `withSideRender` in `src/lib/renders.ts`, shared with the ships list)
-- `shell/LegacyPage.jsx` lists `/fleet`, `/hangar`, `/hangar-cleanup`, `/insurance`, `/insights`, `/analysis` and `/analysis/history` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
+- `shell/LegacyPage.jsx` lists `/fleet`, `/hangar`, `/hangar-cleanup`, `/insurance`, `/insights`, `/analysis`, `/analysis/history` and `/sync-import` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
 
 `Hangar/` is `/hangar`, rebuilt on the Showroom kit in UX overhaul plan 42 (the old `pages/Hangar.jsx` grid is gone; `Hangar.helpers.js` and its tests moved into the folder):
 - `index.jsx` — opens on the pledges (Gavin's call), each a kit `Disclosure` that opens to its items; kit `Segmented` "Show the hangar as" Pledges / Items in `?view` (`items`; the old `?view=grid` and `?view=list` links open the item view). The item view shows 60 items, then "Show N more" (Gavin's call). Kind `Pill`s `?kind`, search `?q`, Maker `?mfr`, Sort `?sort` (newest default, oldest, value, name), `AccountFilter` `?accts`, `SyncStalenessBanner`, Pledge/Melt via `useValueMode` (hidden when melt is unknown) and the melt `KeyNumbers` in `PrivacyMask` (whole hangar for the chosen accounts, not the search). Signed out, `RequireAuth signedOut={<HangarSignedOut />}`
@@ -229,6 +229,17 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `pages/FleetChat.jsx` — rebuilt on the kit too (Gavin's call): chat list with Rename and Delete buttons always visible (delete asks first), the thread with replies in `ui/Markdown` (item links still open `/loot/:uuid/detail`), the account scope, and a `TextArea` message box (Enter sends, Shift+Enter is a new line)
 - `insightsFacts.js` — pure rules: tab ↔ address, roles with ships (copies folded "× 2", Transporter joins Transport), gaps high → low, overlaps, insurance counts, the facts line ("Claude, Model B, 32 ships, 20 Dec 2026")
 - `ui/TextArea.jsx` (labelled box with a character count when `maxLength` is set) and `ui/Markdown.jsx` (sanitised markdown in the Showroom colours via the typography plugin; links open in a new tab) are kit parts added in plan 45. The old `.prose-fleet` CSS is gone
+
+`Import/` is `/sync-import` (Sync and import), rebuilt on the Showroom kit in UX overhaul plan 46. The sync logic stays in `hooks/useHangarSync.js`; signed out, `RequireAuth signedOut={<SyncImportSignedOut />}`:
+- `index.jsx` — the page: Your hangar (last sync first, then Sync now: the plan's north star), Character backups, the HangarXplor import, Get the extension and Delete your synced data. Sync now opens a kit Dialog of `Checkbox`es (what to sync); delete asks first in a Dialog listing what goes
+- `SyncDataSection.jsx` — "Last synced 20 Dec 2026, 11:00 pm (5 days ago)" or "You haven’t synced your hangar yet.", what SC Bridge holds in one sentence, and with 2+ RSI accounts (and the `multiAccount` flag) each account's own sync in a `DataTable`. The old stat cards are gone (Gavin's call; "Last sync" read "1 active")
+- `SyncSection.jsx` — what the extension is doing: looking, not found (the install links straight away and Check again; Gavin's call), Sync now with the version found, reading or saving (with Open your RSI hangar after 8 s), finished, failed with Try again
+- `ExtensionSection.jsx` — `BROWSERS` and `ExtensionLinks` (store link and ZIP for Chrome, Firefox and Edge), and the closed "Get the extension" `Disclosure` shown once the extension is found. Opera is gone (Gavin's call): the sync release has no Opera ZIP since v0.7.0, so its link 404'd
+- `CharacterBackup.jsx`, `CharacterCard.jsx` — saved .chf files with Download and Delete (asks first, `Insights/ConfirmDelete`); the add form uses `TextField`, `ui/FileDrop` and `components/AvatarCropDialog` (shared with the Account page)
+- `LegacyImport.jsx` — the HangarXplor import in a `Disclosure`: the file is read in the browser (FileReader) and its counts shown before it replaces the fleet
+- `SyncMappingDialog.jsx` — which RSI account a sync belongs to, on the kit Dialog
+- `syncFacts.js` — pure rules: dates, the last sync line, the summary sentence, file sizes, the HangarXplor preview
+- `ui/FileDrop.jsx` — a kit part added in plan 46: a labelled file picker (the native input behind a "Choose a file" button) that also takes a dropped file
 
 ## Cron Jobs (wrangler.toml)
 
