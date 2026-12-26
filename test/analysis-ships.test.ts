@@ -58,6 +58,18 @@ describe("Analysis lists the fleet's ships", () => {
     expect(ships.find((s) => s.name === "Small Fighter")).toMatchObject({ slug: smallSlug, size: "small", custom_name: null });
   });
 
+  // The Insurance page (UX overhaul plan 44) links each ship to its page.
+  it("gives each insurance row its ship's slug", async () => {
+    const { userId, sessionToken } = await createTestUser(env.DB);
+    const acct = await createRsiAccount(env.DB, userId, { handle: `inslug${++seq}`, referralCode: null, placeholder: false });
+    const slug = await seedShip(userId, acct, "Insured Hull", "medium");
+
+    const res = await SELF.fetch("http://localhost/api/analysis", { headers: await authHeaders(sessionToken) });
+    const body = (await res.json()) as { insurance_summary: Record<string, Array<{ ship_name: string; slug: string | null }>> };
+    const rows = Object.values(body.insurance_summary).flat();
+    expect(rows.find((r) => r.ship_name === "Insured Hull")?.slug).toBe(slug);
+  });
+
   it("follows the account selection", async () => {
     const { userId, sessionToken } = await createTestUser(env.DB);
     const a = await createRsiAccount(env.DB, userId, { handle: `shipsa${++seq}`, referralCode: null, placeholder: false });

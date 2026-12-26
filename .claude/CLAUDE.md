@@ -197,7 +197,7 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `ShipTags.jsx` — a ship's tags as `Pill`s (each filters `?tag`) and a kit Dialog to edit them
 - `pages/AddIngameShipModal.jsx` is on the kit Dialog (sheet on phones), with loading, error and empty states for the ship list
 - `/api/vehicles` and `/api/vehicles/loaners` rows carry `length` and `side_render` (with `metres_per_pixel` and `span_m` when measured) since plan 41 (`sideRenderCols` / `withSideRender` in `src/lib/renders.ts`, shared with the ships list)
-- `shell/LegacyPage.jsx` lists `/fleet`, `/hangar` and `/hangar-cleanup` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
+- `shell/LegacyPage.jsx` lists `/fleet`, `/hangar`, `/hangar-cleanup` and `/insurance` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
 
 `Hangar/` is `/hangar`, rebuilt on the Showroom kit in UX overhaul plan 42 (the old `pages/Hangar.jsx` grid is gone; `Hangar.helpers.js` and its tests moved into the folder):
 - `index.jsx` — opens on the pledges (Gavin's call), each a kit `Disclosure` that opens to its items; kit `Segmented` "Show the hangar as" Pledges / Items in `?view` (`items`; the old `?view=grid` and `?view=list` links open the item view). The item view shows 60 items, then "Show N more" (Gavin's call). Kind `Pill`s `?kind`, search `?q`, Maker `?mfr`, Sort `?sort` (newest default, oldest, value, name), `AccountFilter` `?accts`, `SyncStalenessBanner`, Pledge/Melt via `useValueMode` (hidden when melt is unknown) and the melt `KeyNumbers` in `PrivacyMask` (whole hangar for the chosen accounts, not the search). Signed out, `RequireAuth signedOut={<HangarSignedOut />}`
@@ -214,6 +214,12 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `ProcessView.jsx`, `AccountsOverview.jsx` — the numbered steps, and the per-account money and plans when several accounts are chosen
 - `ui.jsx` — `MoneyInput` (kit `TextField` that commits on Enter or leaving it), `DECISIONS`, `count`, `PANEL`. `pages/Account/RsiAccountsSection.jsx` used to borrow the old `Pill` from here; it now has its own copy until its plan
 - `ui/Tag.jsx` — a kit part: a short status label on a card or row, not a control (a filter chip is `Pill`)
+
+`Insurance/` is `/insurance`, rebuilt on the Showroom kit in UX overhaul plan 44 (the old `pages/Insurance.jsx` is gone; `pages/InsuranceRenders.test.jsx` still imports `./Insurance`, which is this folder's `index.jsx`):
+- `index.jsx` — every ship grouped Lifetime insurance, Limited insurance (shortest cover first) and Insurance not known (with a Sync your hangar link), each a compact row (Gavin's call). Insurance `Pill`s keep the old `?lti` values (`lti`, `nonlti`, plus `unknown`); Warbond `Select` `?warbond`; search `?q` over ship, custom name and pledge (Gavin's call); `AccountFilter` `?accts`. Signed out, `RequireAuth signedOut={<InsuranceSignedOut />}`
+- `insuranceList.js` — pure rules: rows from `insurance_summary` (a row with no ship name is left out and logged), the cover in words ("Lifetime", "120 months", "Not known"), cost ("$195", "Gift" for $0, "Paid in UEC"), dates (ISO and RSI "December 15, 2015" both read "15 Dec 2015"), filters and groups. The old claim-time column is gone: the API never sent `claim_time`
+- `InsuranceRow.jsx` — one ship: render on `Stage compact`, name linked to `/ships/:slug` (Gavin's call; a ship with no slug stays plain text and is logged), custom name, pledge, cover, `Tag` Warbond, cost in `PrivacyMask`, pledge date
+- Each `insurance_summary` row in `/api/analysis` carries `slug` since plan 44 (`analyzeFleet` in `src/routes/analysis.ts`)
 
 ## Cron Jobs (wrangler.toml)
 
