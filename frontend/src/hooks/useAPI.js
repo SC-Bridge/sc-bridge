@@ -454,6 +454,22 @@ export function usePublicOp(code) {
   return useAPI(code ? `/ops/join/${code}` : null, { skip: !code })
 }
 
+// Op actions. Each sends a JSON body, even an empty one: the /api/* guard
+// refuses a mutation without Content-Length (411), and a browser adds none to
+// a body-less PATCH or DELETE.
+const opPath = (slug, opId) => `/orgs/${slug}/ops/${opId}`
+
+export const createOp = (slug, op) => apiFetch('POST', `/orgs/${slug}/ops`, op)
+export const joinOp = (slug, opId) => apiFetch('POST', `${opPath(slug, opId)}/join`, {})
+export const leaveOp = (slug, opId) => apiFetch('POST', `${opPath(slug, opId)}/leave`, {})
+export const setOpStatus = (slug, opId, status) => apiFetch('PATCH', opPath(slug, opId), { status })
+export const completeOp = (slug, opId) => apiFetch('POST', `${opPath(slug, opId)}/complete`, {})
+export const logOpEarning = (slug, opId, amount, note) => apiFetch('POST', `${opPath(slug, opId)}/earnings`, { amount, note: note || null })
+export const markOpPaid = (slug, opId, userId) => apiFetch('PATCH', `${opPath(slug, opId)}/payouts/${userId}`, {})
+export const shareOpLink = (slug, opId) => apiFetch('POST', `${opPath(slug, opId)}/code`, {})
+export const rateOpCrew = (slug, opId, userId, ratings, comment) => apiFetch('POST', `${opPath(slug, opId)}/rate/${userId}`, { ratings, comment: comment || null })
+export const joinOpByCode = (code) => apiFetch('POST', `/ops/join/${code}`, {})
+
 export async function updateShipVisibility(fleetEntryId, updates) {
   return patchJSON(`/vehicles/${fleetEntryId}/visibility`, updates)
 }

@@ -4,7 +4,8 @@ import { buttonClass } from './Button'
 
 // A link that looks like a Button. to: a page on this site. href: another
 // site, opened in a new tab without an opener, and says so to screen readers.
-export default function LinkButton({ to, href, variant = 'secondary', className = '', children }) {
+// state goes with a `to` link (sign in passes where to come back to).
+export default function LinkButton({ to, href, state, variant = 'secondary', className = '', children }) {
   const cls = `${buttonClass(variant)} ${className}`
   if (href) {
     return (
@@ -15,5 +16,5 @@ export default function LinkButton({ to, href, variant = 'secondary', className 
       </a>
     )
   }
-  return <Link to={to} className={cls}>{children}</Link>
+  return <Link to={to} state={state} className={cls}>{children}</Link>
 }
