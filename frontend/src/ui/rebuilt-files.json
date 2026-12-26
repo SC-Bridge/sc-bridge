@@ -237,5 +237,8 @@
   "src/pages/LocalizationBuilder/WhatsChangedBanner.jsx",
   "src/pages/LocalizationBuilder/YourFile.jsx",
   "src/pages/LocalizationBuilder/LocalizationSignedOut.jsx",
-  "src/lib/readText.js"
+  "src/lib/readText.js",
+  "src/pages/PublicFleet/index.jsx",
+  "src/pages/PublicFleet/PublicShipRow.jsx",
+  "src/pages/PublicFleet/publicFleetFacts.js"
 ]

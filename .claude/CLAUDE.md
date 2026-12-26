@@ -249,6 +249,12 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `localizationFacts.js` — pure rules: the file summary, `hasAnythingOn`, `moveItem`, ships to add (one per kind; an entry with no ship is left out and logged), ship search, the key browser's range line, the diff counts
 - `lib/readText.js` — a file's text through FileReader, shared by the HangarXplor import and the key browser's .ini import
 
+`PublicFleet/` is `/u/:handle/fleet`, a player's shared fleet, rebuilt on the Showroom kit in UX overhaul plan 48 (the old `pages/PublicFleet.jsx` card grid is gone; `pages/PublicFleet.test.jsx` still imports `./PublicFleet`, which is this folder's `index.jsx`). The route is outside the app shell, so `shell/LegacyPage.jsx` does not wrap it:
+- `index.jsx` — a slim brand bar (SC Bridge home link; Sign in and Create an account, or Open your fleet when signed in; Gavin's call), `PageHeader` "{handle}'s fleet", kit `Segmented` "Show the fleet as" Line-up / List in `?view` (the line-up when any ship has a side view, else the list; Gavin's call). The line-up is `FleetTable/FleetLineup` (it takes a `label`, default "Your fleet to scale"). A 404 says "This fleet is private" whether sharing is off or the handle is unknown (one message, Gavin's call); a failed request is `ErrorState` "Unable to load fleet" with Try again
+- `PublicShipRow.jsx` — one ship in the list: picture, name linked to `/ships/:slug`, maker, the owner's name for it, size, role, status, insurance, paint. Never a price or value
+- `publicFleetFacts.js` — pure rules: ships with no name or slug are left out and logged, the view, the count, the facts
+- `/api/u/:handle/fleet` ships carry `length` and `side_render` since plan 48 (`src/lib/publicFleet.ts`, the same `sideRenderCols` / `stockViewJoin` as `/api/vehicles`). The answer is cached in KV as `public-fleet:<handle>` for 24 h, so an older cached answer has no side views until it expires or is purged; the page then opens on the list
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |
