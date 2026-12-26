@@ -1,49 +1,75 @@
-import React, { useState } from 'react'
-import { Send, Loader, CheckCircle, AlertCircle } from 'lucide-react'
-import CommunityPacksSection from './CommunityPacksSection'
+import { useState } from 'react'
+import Toggle from '../../ui/Toggle'
+import Tag from '../../ui/Tag'
+import Select from '../../ui/Select'
+import Disclosure from '../../ui/Disclosure'
+import TextField from '../../ui/TextField'
+import Button from '../../ui/Button'
+import EmptyState from '../../ui/EmptyState'
+import ErrorState from '../../ui/ErrorState'
+import LoadingState from '../../ui/LoadingState'
 import { KEY_CATEGORIES } from './constants'
+import { countWord } from './localizationFacts'
 
-// Optional advanced control: route specific string categories to specific
-// packs. The chosen pack wins for keys in that category, over the wholesale
-// enabled-pack merge.
-function CategoryAssignment({ packs, categoryPacks, onSetCategoryPack }) {
-  if (!packs || packs.length === 0) return null
+function PackList({ packs, enabledPacks, onTogglePack }) {
+  const on = new Set(enabledPacks)
   return (
-    <div className="panel">
-      <div className="px-5 py-4 border-b border-sc-border">
-        <h3 className="font-display font-semibold text-sm text-white">Per-Category Assignment <span className="text-[10px] font-mono text-gray-500">advanced</span></h3>
-        <p className="text-xs text-gray-500 mt-0.5">Route a string category to a specific pack — it wins for those keys over your enabled packs.</p>
-      </div>
-      <div className="p-4 space-y-2">
-        {KEY_CATEGORIES.map((cat) => (
-          <div key={cat.id} className="flex items-center justify-between gap-3">
-            <span className="text-sm text-gray-300">{cat.label}</span>
-            <select
-              value={(categoryPacks || {})[cat.id] || ''}
-              onChange={(e) => onSetCategoryPack(cat.id, e.target.value)}
-              className="w-56 px-2 py-1 bg-sc-darker border border-sc-border rounded text-xs text-gray-200 focus:outline-none focus:ring-1 focus:ring-sc-accent/50"
-            >
-              <option value="">Default (enabled packs)</option>
-              {packs.map((p) => (
-                <option key={p.name} value={p.name}>{p.label}</option>
-              ))}
-            </select>
+    <ul className="space-y-3">
+      {packs.map((p) => (
+        <li key={p.name} className="rounded-xl border border-line bg-surface-card p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-48 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-semibold text-ink">{p.label}</h3>
+                {Number.isFinite(p.keyCount) && <Tag>{countWord(p.keyCount, 'string')}</Tag>}
+              </div>
+              {p.description && <p className="text-base text-ink-muted">{p.description}</p>}
+            </div>
+            <Toggle
+              label={on.has(p.name) ? 'On' : 'Off'}
+              checked={on.has(p.name)}
+              onChange={() => onTogglePack(p.name)}
+              aria-label={p.label}
+            />
           </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// Optional: a kind of string can take its text from one chosen pack, over
+// the packs switched on.
+function PackPerKind({ packs, categoryPacks, onSetCategoryPack }) {
+  const options = [{ value: '', label: 'The packs switched on' }, ...packs.map((p) => ({ value: p.name, label: p.label }))]
+  return (
+    <Disclosure summary="Choose a pack for each kind of string" detail="Optional">
+      <p className="mb-3 text-base text-ink-muted">The pack you choose wins for that kind of string, over the packs switched on.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {KEY_CATEGORIES.map((cat) => (
+          <Select
+            key={cat.id}
+            label={cat.label}
+            value={categoryPacks[cat.id] || ''}
+            onChange={(v) => onSetCategoryPack(cat.id, v)}
+            options={options}
+          />
         ))}
       </div>
-    </div>
+    </Disclosure>
   )
 }
 
 function RequestPackForm() {
   const [url, setUrl] = useState('')
   const [note, setNote] = useState('')
-  const [submitting, setSubmitting] = useState(false)
+  const [sending, setSending] = useState(false)
   const [result, setResult] = useState(null)
 
-  const submit = async () => {
+  const submit = async (e) => {
+    e.preventDefault()
     if (!url.trim()) return
-    setSubmitting(true)
+    setSending(true)
     setResult(null)
     try {
       const res = await fetch('/api/localization/pack-request', {
@@ -52,66 +78,64 @@ function RequestPackForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: url.trim(), note: note.trim() || undefined }),
       })
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Request failed')
-      setResult({ type: 'success', text: "Thanks! Your request was sent — we'll take a look." })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'The request didn’t send. Try again.')
+      setResult({ ok: true, text: 'Request sent. Thanks: we’ll take a look.' })
       setUrl('')
       setNote('')
-    } catch (e) {
-      setResult({ type: 'error', text: e.message })
+    } catch (err) {
+      setResult({ ok: false, text: err.message })
     } finally {
-      setSubmitting(false)
+      setSending(false)
     }
   }
 
   return (
-    <div className="panel">
-      <div className="px-5 py-4 border-b border-sc-border">
-        <h3 className="font-display font-semibold text-sm text-white">Request a Pack</h3>
-        <p className="text-xs text-gray-500 mt-0.5">Found a community localization pack you'd like added? Drop the link and we'll take a look.</p>
-      </div>
-      <div className="p-4 space-y-3">
-        <input
-          type="url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://github.com/… or other pack link"
-          className="w-full bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-sc-accent/40"
-        />
-        <input
-          type="text"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Optional note — what does it add?"
-          maxLength={1000}
-          className="w-full bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-sc-accent/40"
-        />
-        <div className="flex items-center gap-3">
-          <button
-            onClick={submit}
-            disabled={submitting || !url.trim()}
-            className="btn-primary flex items-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
-            {submitting ? <Loader className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            Send Request
-          </button>
-          {result && (
-            <span className={`flex items-center gap-1.5 text-xs ${result.type === 'success' ? 'text-green-400' : 'text-red-400'}`}>
-              {result.type === 'success' ? <CheckCircle className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-              {result.text}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
+    <form onSubmit={submit} aria-labelledby="loc-request" className="space-y-3">
+      <h3 id="loc-request" className="text-base font-semibold text-ink">Ask for a pack</h3>
+      <p className="text-base text-ink-muted">Know a community localization pack that should be here? Send its link.</p>
+      <TextField label="Link to the pack" type="url" value={url} onChange={setUrl} className="max-w-xl" />
+      <TextField label="What it changes (optional)" value={note} onChange={setNote} maxLength={1000} className="max-w-xl" />
+      <Button type="submit" variant="secondary" disabled={sending || !url.trim()}>
+        {sending ? 'Sending…' : 'Send request'}
+      </Button>
+      {result && (
+        <p role={result.ok ? 'status' : 'alert'} className="text-base text-ink">{result.text}</p>
+      )}
+    </form>
   )
 }
 
-export default function CommunityPacksTab({ packs, enabledPacks, onTogglePack, categoryPacks, onSetCategoryPack }) {
+export default function CommunityPacksTab({
+  packs, packsLoading, packsError, onRetryPacks,
+  enabledPacks, onTogglePack, categoryPacks, onSetCategoryPack,
+}) {
+  let body
+  if (packsLoading) body = <LoadingState label="Loading community packs" />
+  else if (packsError) body = <ErrorState title="The community packs didn’t load" onRetry={onRetryPacks} />
+  else if (packs.length === 0) {
+    body = (
+      <EmptyState
+        title="No community packs yet"
+        description="Packs are added as the community makes them. Enhancements has string changes built from SC Bridge’s own data, and you can ask for a pack below."
+      />
+    )
+  } else {
+    body = (
+      <>
+        <PackList packs={packs} enabledPacks={enabledPacks} onTogglePack={onTogglePack} />
+        <PackPerKind packs={packs} categoryPacks={categoryPacks} onSetCategoryPack={onSetCategoryPack} />
+      </>
+    )
+  }
+
   return (
-    <div className="space-y-6">
-      <CommunityPacksSection packs={packs} enabledPacks={enabledPacks} onTogglePack={onTogglePack} />
-      <CategoryAssignment packs={packs} categoryPacks={categoryPacks} onSetCategoryPack={onSetCategoryPack} />
+    <section aria-labelledby="loc-packs" className="space-y-4">
+      <div className="max-w-prose">
+        <h2 id="loc-packs" className="font-wide text-lg font-semibold text-ink">Community packs</h2>
+        <p className="mt-1 text-base text-ink-muted">String changes made by players. Switch a pack on to put its changes in your file.</p>
+      </div>
+      {body}
       <RequestPackForm />
-    </div>
+    </section>
   )
 }

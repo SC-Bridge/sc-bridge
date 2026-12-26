@@ -53,7 +53,7 @@ export default function useDragReorder(items, onReorder) {
       if (sourceRow) {
         const ghost = sourceRow.cloneNode(true)
         const rect = sourceRow.getBoundingClientRect()
-        ghost.style.cssText = `position:fixed;top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px;pointer-events:none;z-index:9999;opacity:0.9;box-shadow:0 4px 20px rgba(0,0,0,0.5);border-radius:6px;transition:none;`
+        ghost.style.cssText = `position:fixed;top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px;pointer-events:none;z-index:9999;opacity:0.9;transition:none;`
         document.body.appendChild(ghost)
         ghostRef.current = ghost
       }

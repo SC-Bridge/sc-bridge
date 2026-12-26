@@ -1,102 +1,64 @@
-import React, { useCallback } from 'react'
-import { GripVertical, Eye, EyeOff } from 'lucide-react'
-import useDragReorder from './useDragReorder'
-import { CATEGORY_FIELDS, FIELD_LABELS, buildPreviewLabel } from './constants'
+import { useCallback } from 'react'
+import { EyeOff, Plus } from 'lucide-react'
+import Segmented from '../../ui/Segmented'
+import Button from '../../ui/Button'
+import OrderList from './OrderList'
+import { CATEGORY_FIELDS, FIELD_LABELS } from './constants'
 
+const POSITIONS = [
+  { value: 'suffix', label: 'After the name' },
+  { value: 'prefix', label: 'Before the name' },
+]
+
+// Which facts go in one kind of item's label, in what order, and where.
 export default function CategoryFieldConfig({ dbKey, catFormat, onChange }) {
   const available = CATEGORY_FIELDS[dbKey] || []
   const { fields, format } = catFormat
+  const hidden = available.filter((f) => !fields.includes(f))
 
-  const handleReorder = useCallback((newFields) => {
-    onChange({ ...catFormat, fields: newFields })
-  }, [catFormat, onChange])
-
-  const { containerRef, dragIdx, overIdx, startDrag } = useDragReorder(fields, handleReorder)
-
-  const toggleField = (field) => {
-    const next = fields.includes(field)
-      ? fields.filter(f => f !== field)
-      : [...fields, field]
-    onChange({ ...catFormat, fields: next })
-  }
-
-  const setFormat = (fmt) => onChange({ ...catFormat, format: fmt })
-
-  const preview = buildPreviewLabel(dbKey, fields, format)
-  const inactive = available.filter(f => !fields.includes(f))
+  const setFields = useCallback((next) => onChange({ ...catFormat, fields: next }), [catFormat, onChange])
 
   return (
-    <div className="px-4 pb-4 space-y-3">
-      {/* Live preview */}
-      <div className="bg-black/40 rounded px-3 py-2">
-        <p className="text-[10px] uppercase tracking-wider text-gray-500 mb-1">Preview</p>
-        <p className="text-sm font-mono text-sc-accent">{preview}</p>
+    <div className="space-y-4">
+      <Segmented
+        label="Where the label goes"
+        options={POSITIONS}
+        value={format}
+        onChange={(v) => onChange({ ...catFormat, format: v })}
+      />
+
+      <div className="space-y-2">
+        <h4 className="text-base font-semibold text-ink">In the label</h4>
+        {fields.length > 0 ? (
+          <OrderList
+            label="Facts in the label"
+            items={fields}
+            itemKey={(f) => f}
+            itemName={(f) => FIELD_LABELS[f] ?? f}
+            renderItem={(f) => FIELD_LABELS[f] ?? f}
+            onReorder={setFields}
+            onRemove={(idx) => setFields(fields.filter((_, i) => i !== idx))}
+            removeLabel="Leave out"
+            removeIcon={EyeOff}
+          />
+        ) : (
+          <p className="text-base text-ink-muted">Nothing yet: the name stays as it is.</p>
+        )}
       </div>
 
-      {/* Position toggle */}
-      <div className="flex gap-4">
-        <div className="space-y-1.5">
-          <p className="text-[10px] uppercase tracking-wider text-gray-500">Position</p>
-          <div className="flex gap-1">
-            {[['suffix', 'Name [...]'], ['prefix', '[...] Name']].map(([key, label]) => (
-              <button
-                key={key}
-                onClick={() => setFormat(key)}
-                className={`text-xs px-2 py-1 rounded border transition-colors cursor-pointer ${
-                  format === key
-                    ? 'bg-sc-accent/10 border-sc-accent/30 text-sc-accent'
-                    : 'border-sc-border text-gray-400 hover:border-gray-500'
-                }`}
-              >
-                {label}
-              </button>
+      {hidden.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="text-base font-semibold text-ink">Left out</h4>
+          <div className="flex flex-wrap gap-2">
+            {hidden.map((f) => (
+              <Button key={f} variant="secondary" onClick={() => setFields([...fields, f])}>
+                <Plus aria-hidden="true" className="h-4 w-4" />
+                Add {FIELD_LABELS[f] ?? f}
+              </Button>
             ))}
           </div>
         </div>
-      </div>
-
-      {/* Active fields — drag to reorder */}
-      <div className="space-y-1">
-        <p className="text-[10px] uppercase tracking-wider text-gray-500">Fields (drag to reorder)</p>
-        <div ref={containerRef} className="space-y-1">
-          {fields.map((field, idx) => (
-            <div
-              key={field}
-              className={`flex items-center gap-2 bg-sc-accent/5 border rounded px-2.5 py-1.5 select-none transition-colors ${
-                dragIdx === idx ? 'opacity-40 border-sc-accent/40' :
-                overIdx === idx && dragIdx !== null ? 'border-sc-accent bg-sc-accent/10' :
-                'border-sc-accent/20'
-              }`}
-            >
-              <GripVertical
-                className="w-3.5 h-3.5 text-gray-500 shrink-0 cursor-grab active:cursor-grabbing touch-none"
-                onPointerDown={(e) => startDrag(e, idx)}
-              />
-              <span className="text-xs text-gray-200 flex-1">{FIELD_LABELS[field]}</span>
-              <button
-                onClick={() => toggleField(field)}
-                className="p-0.5 rounded hover:bg-red-500/20 cursor-pointer"
-                title="Remove field"
-              >
-                <EyeOff className="w-3.5 h-3.5 text-gray-500 hover:text-red-400" />
-              </button>
-            </div>
-          ))}
-        </div>
-
-        {/* Inactive fields — click to add */}
-        {inactive.map(field => (
-          <button
-            key={field}
-            onClick={() => toggleField(field)}
-            className="flex items-center gap-2 w-full bg-black/20 border border-dashed border-sc-border rounded px-2.5 py-1.5 text-gray-500 hover:text-gray-300 hover:border-gray-500 transition-colors cursor-pointer"
-          >
-            <Eye className="w-3.5 h-3.5 shrink-0" />
-            <span className="text-xs flex-1 text-left">{FIELD_LABELS[field]}</span>
-            <span className="text-[10px]">click to add</span>
-          </button>
-        ))}
-      </div>
+      )}
     </div>
   )
 }

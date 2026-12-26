@@ -1,13 +1,75 @@
-import React, { useState, useEffect, useCallback } from 'react'
-import { Search, Loader, ChevronLeft, ChevronRight, Copy, Check, AlertCircle, Pencil, Save, RotateCcw, X, Upload, Trash2 } from 'lucide-react'
-import ConfirmDialog from '../../components/ConfirmDialog'
+import { useState, useEffect, useCallback } from 'react'
+import { Copy, Check, Pencil, RotateCcw } from 'lucide-react'
+import SearchField from '../../ui/SearchField'
+import IconButton from '../../ui/IconButton'
+import Button from '../../ui/Button'
+import TextArea from '../../ui/TextArea'
+import Tag from '../../ui/Tag'
+import Pagination from '../../ui/Pagination'
+import Disclosure from '../../ui/Disclosure'
+import FileDrop from '../../ui/FileDrop'
+import Dialog from '../../ui/Dialog'
+import ErrorState from '../../ui/ErrorState'
+import LoadingState from '../../ui/LoadingState'
+import EmptyState from '../../ui/EmptyState'
+import readText from '../../lib/readText'
+import { rangeLine, countWord } from './localizationFacts'
 
 const PAGE = 50
 
-// Read-only explorer over the active version's base global.ini with inline
-// per-key edits ("My Customizations"). Server-side paginated search (key OR
-// value); each row shows the base value, the effective pack override (when
-// packs are enabled), and the user's own override — editable in place.
+async function failMessage(res, fallback) {
+  return (await res.json().catch(() => ({}))).error || fallback
+}
+
+function KeyRow({ it, editing, busy, copied, draft, setDraft, onCopy, onEdit, onCancel, onSave, onReset }) {
+  const custom = it.userOverride !== undefined
+  return (
+    <li className="rounded-lg border border-line bg-surface-card px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <code data-code className="min-w-0 flex-1 basis-48 break-all font-mono text-sm text-ink">{it.key}</code>
+        {custom && <Tag strong>Yours</Tag>}
+        <span className="flex shrink-0">
+          <IconButton label={copied ? `Copied ${it.key}` : `Copy ${it.key}`} icon={copied ? Check : Copy} onClick={() => onCopy(it.key)} />
+          {!editing && <IconButton label={`Edit ${it.key}`} icon={Pencil} onClick={() => onEdit(it)} />}
+          {!editing && custom && (
+            <IconButton label={`Put ${it.key} back to the game’s text`} icon={RotateCcw} disabled={busy} onClick={() => onReset(it.key)} />
+          )}
+        </span>
+      </div>
+      {editing ? (
+        <div className="mt-2 space-y-2">
+          <TextArea label={`Your text for ${it.key}`} value={draft} onChange={setDraft} rows={2} autoFocus />
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => onSave(it.key)} disabled={busy}>{busy ? 'Saving…' : 'Save text'}</Button>
+            <Button variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>
+          </div>
+        </div>
+      ) : (
+        <dl className="mt-1 space-y-1 text-base">
+          <div>
+            <dt className="sr-only">Game text</dt>
+            <dd className="break-words text-ink">{it.value}</dd>
+          </div>
+          {(it.packs || []).map((p) => (
+            <div key={p.name} className="flex flex-wrap gap-x-2">
+              <dt className="text-ink-muted">{p.label}:</dt>
+              <dd className="break-words text-ink">{p.value}</dd>
+            </div>
+          ))}
+          {custom && (
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="text-ink-muted">Yours:</dt>
+              <dd className="break-words text-ink">{it.userOverride}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+    </li>
+  )
+}
+
+// Search the game's localization strings and change any one of them. Edits
+// win over everything else and go into the download.
 export default function KeyBrowserSection() {
   const [q, setQ] = useState('')
   const [debouncedQ, setDebouncedQ] = useState('')
@@ -15,13 +77,13 @@ export default function KeyBrowserSection() {
   const [reloadToken, setReloadToken] = useState(0)
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
+  const [loadError, setLoadError] = useState(false)
+  const [message, setMessage] = useState(null)
   const [copied, setCopied] = useState(null)
   const [editingKey, setEditingKey] = useState(null)
   const [draft, setDraft] = useState('')
   const [savingKey, setSavingKey] = useState(null)
   const [importing, setImporting] = useState(false)
-  const [importMsg, setImportMsg] = useState(null)
   const [confirmingClear, setConfirmingClear] = useState(false)
   const [clearing, setClearing] = useState(false)
 
@@ -33,21 +95,27 @@ export default function KeyBrowserSection() {
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    setError(null)
+    setLoadError(false)
     const params = new URLSearchParams()
     if (debouncedQ) params.set('q', debouncedQ)
     params.set('offset', String(offset))
     params.set('limit', String(PAGE))
     fetch(`/api/localization/keys?${params}`, { credentials: 'same-origin' })
       .then(async (r) => {
-        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Search failed')
+        if (!r.ok) throw new Error(await failMessage(r, 'Search failed'))
         return r.json()
       })
       .then((d) => { if (!cancelled) setData(d) })
-      .catch((e) => { if (!cancelled) setError(e.message) })
+      .catch((e) => {
+        if (cancelled) return
+        console.error('Localization key search failed', e)
+        setLoadError(true)
+      })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [debouncedQ, offset, reloadToken])
+
+  const reload = () => setReloadToken((t) => t + 1)
 
   const copyKey = useCallback((key) => {
     navigator.clipboard?.writeText(key)
@@ -63,6 +131,7 @@ export default function KeyBrowserSection() {
 
   const saveEdit = async (key) => {
     setSavingKey(key)
+    setMessage(null)
     try {
       const res = await fetch('/api/localization/override', {
         method: 'PUT',
@@ -70,11 +139,12 @@ export default function KeyBrowserSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ key, value: draft }),
       })
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed')
+      if (!res.ok) throw new Error(await failMessage(res, `${key} didn’t save. Try again.`))
       setEditingKey(null)
-      setReloadToken((t) => t + 1)
+      setMessage({ ok: true, text: `${key} saved.` })
+      reload()
     } catch (e) {
-      setError(e.message)
+      setMessage({ ok: false, text: e.message })
     } finally {
       setSavingKey(null)
     }
@@ -82,29 +152,30 @@ export default function KeyBrowserSection() {
 
   const resetKey = async (key) => {
     setSavingKey(key)
+    setMessage(null)
     try {
       const res = await fetch(`/api/localization/override?key=${encodeURIComponent(key)}`, {
         method: 'DELETE',
         credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
       })
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Reset failed')
+      if (!res.ok) throw new Error(await failMessage(res, `${key} wasn’t put back. Try again.`))
       if (editingKey === key) setEditingKey(null)
-      setReloadToken((t) => t + 1)
+      setMessage({ ok: true, text: `${key} is back to the game’s text.` })
+      reload()
     } catch (e) {
-      setError(e.message)
+      setMessage({ ok: false, text: e.message })
     } finally {
       setSavingKey(null)
     }
   }
 
-  const onImport = async (e) => {
-    const file = e.target.files?.[0]
-    e.target.value = '' // allow re-selecting the same file
-    if (!file) return
+  const importFile = async (file) => {
     setImporting(true)
-    setImportMsg(null)
+    setMessage(null)
     try {
-      const text = await file.text()
+      const text = await readText(file)
       const res = await fetch('/api/localization/import', {
         method: 'POST',
         credentials: 'same-origin',
@@ -112,11 +183,14 @@ export default function KeyBrowserSection() {
         body: text,
       })
       const body = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(body.error || 'Import failed')
-      setImportMsg({ type: 'success', text: body.imported > 0 ? `Imported ${body.imported} customisation${body.imported === 1 ? '' : 's'}` : 'No changes vs the base file' })
-      setReloadToken((t) => t + 1)
+      if (!res.ok) throw new Error(body.error || 'The import didn’t finish. Try again.')
+      setMessage({
+        ok: true,
+        text: body.imported > 0 ? `Imported ${countWord(body.imported, 'change')}.` : 'Nothing in that file differs from the game’s text.',
+      })
+      reload()
     } catch (err) {
-      setImportMsg({ type: 'error', text: err.message })
+      setMessage({ ok: false, text: err.message })
     } finally {
       setImporting(false)
     }
@@ -125,15 +199,20 @@ export default function KeyBrowserSection() {
   const clearAll = async () => {
     setConfirmingClear(false)
     setClearing(true)
-    setImportMsg(null)
+    setMessage(null)
     try {
-      const res = await fetch('/api/localization/overrides', { method: 'DELETE', credentials: 'same-origin' })
+      const res = await fetch('/api/localization/overrides', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
       const body = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(body.error || 'Clear failed')
-      setImportMsg({ type: 'success', text: `Cleared ${body.cleared} customisation${body.cleared === 1 ? '' : 's'}` })
-      setReloadToken((t) => t + 1)
+      if (!res.ok) throw new Error(body.error || 'Your changes weren’t cleared. Try again.')
+      setMessage({ ok: true, text: `Cleared ${countWord(body.cleared ?? 0, 'change')}.` })
+      reload()
     } catch (err) {
-      setImportMsg({ type: 'error', text: err.message })
+      setMessage({ ok: false, text: err.message })
     } finally {
       setClearing(false)
     }
@@ -141,160 +220,85 @@ export default function KeyBrowserSection() {
 
   const total = data?.total ?? 0
   const items = data?.items ?? []
-  const userOverrideTotal = data?.userOverrideTotal ?? 0
-  const from = total === 0 ? 0 : offset + 1
-  const to = Math.min(offset + PAGE, total)
+  const mine = data?.userOverrideTotal ?? 0
+  const range = rangeLine(offset, PAGE, total)
+
+  let list
+  if (loadError) list = <ErrorState title="The strings didn’t load" onRetry={reload} />
+  else if (!data && loading) list = <LoadingState label="Loading strings" />
+  else if (items.length === 0) {
+    list = <EmptyState title="No strings match" description={debouncedQ ? `Nothing matches “${debouncedQ}”. Try part of a name or key.` : undefined} />
+  } else {
+    list = (
+      <ul aria-label="Strings" className="space-y-2">
+        {items.map((it) => (
+          <KeyRow
+            key={it.key}
+            it={it}
+            editing={editingKey === it.key}
+            busy={savingKey === it.key}
+            copied={copied === it.key}
+            draft={draft}
+            setDraft={setDraft}
+            onCopy={copyKey}
+            onEdit={startEdit}
+            onCancel={cancelEdit}
+            onSave={saveEdit}
+            onReset={resetKey}
+          />
+        ))}
+      </ul>
+    )
+  }
 
   return (
-    <div className="panel">
-      <div className="px-5 py-4 border-b border-sc-border flex items-start justify-between gap-3">
-        <div>
-          <h3 className="font-display font-semibold text-sm text-white">Key Browser</h3>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Search the game's localization keys{data?.version ? ` (${data.version})` : ''} and edit any single value. Your edits override everything and flow into your download.
-          </p>
-        </div>
-        <div className="shrink-0 flex items-center gap-2">
-          <button
-            onClick={() => setConfirmingClear(true)}
-            disabled={clearing || userOverrideTotal === 0}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-white/[0.08] text-xs text-gray-400 hover:border-red-500/40 hover:text-red-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            title="Remove all your per-key customisations"
-          >
-            {clearing ? <Loader className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-            Clear all{userOverrideTotal > 0 ? ` (${userOverrideTotal})` : ''}
-          </button>
-          <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-white/[0.08] text-xs text-gray-300 hover:border-sc-accent/40 hover:text-sc-accent cursor-pointer" title="Import an edited global.ini — changed lines become your overrides">
-            {importing ? <Loader className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-            Import .ini
-            <input type="file" accept=".ini,.txt" onChange={onImport} disabled={importing} className="hidden" />
-          </label>
-        </div>
-      </div>
-      {importMsg && (
-        <div className={`px-5 py-2 text-xs ${importMsg.type === 'success' ? 'text-green-400' : 'text-red-400'}`}>{importMsg.text}</div>
-      )}
-
-      <div className="p-4 space-y-4">
-        <div className="relative">
-          <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search keys or values… e.g. Gladius, item_Name, Repeater"
-            className="w-full bg-white/[0.03] border border-white/[0.08] rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-sc-accent/40"
-          />
-          {loading && <Loader className="w-4 h-4 animate-spin text-sc-accent absolute right-3 top-1/2 -translate-y-1/2" />}
-        </div>
-
-        {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded text-sm bg-red-500/10 text-red-400 border border-red-500/20">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            {error}
-          </div>
-        )}
-
-        <div className="flex items-center justify-between text-xs text-gray-500">
-          <span>{total > 0 ? `${from.toLocaleString()}–${to.toLocaleString()} of ${total.toLocaleString()}` : (loading ? 'Searching…' : 'No matches')}</span>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setOffset((o) => Math.max(0, o - PAGE))}
-              disabled={offset === 0}
-              className="p-1 rounded border border-white/[0.06] disabled:opacity-30 disabled:cursor-not-allowed hover:border-white/[0.12] cursor-pointer"
-              aria-label="Previous page"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setOffset((o) => (o + PAGE < total ? o + PAGE : o))}
-              disabled={to >= total}
-              className="p-1 rounded border border-white/[0.06] disabled:opacity-30 disabled:cursor-not-allowed hover:border-white/[0.12] cursor-pointer"
-              aria-label="Next page"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="divide-y divide-white/[0.04] border border-white/[0.06] rounded-lg overflow-hidden">
-          {items.map((it) => {
-            const editing = editingKey === it.key
-            const busy = savingKey === it.key
-            return (
-              <div key={it.key} className="px-3 py-2 hover:bg-white/[0.02]">
-                <div className="flex items-center gap-2">
-                  <code className="text-[11px] font-mono text-sc-accent break-all">{it.key}</code>
-                  {it.userOverride !== undefined && (
-                    <span className="text-[9px] uppercase tracking-wide px-1 py-0.5 rounded bg-sc-accent/15 text-sc-accent border border-sc-accent/30">custom</span>
-                  )}
-                  <button onClick={() => copyKey(it.key)} className="shrink-0 text-gray-600 hover:text-gray-300 cursor-pointer" aria-label="Copy key">
-                    {copied === it.key ? <Check className="w-3 h-3 text-green-400" /> : <Copy className="w-3 h-3" />}
-                  </button>
-                  <div className="flex-1" />
-                  {!editing && (
-                    <button onClick={() => startEdit(it)} className="shrink-0 text-gray-500 hover:text-sc-accent cursor-pointer" aria-label="Edit value">
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  {!editing && it.userOverride !== undefined && (
-                    <button onClick={() => resetKey(it.key)} disabled={busy} className="shrink-0 text-gray-500 hover:text-amber-400 cursor-pointer disabled:opacity-40" aria-label="Reset to default">
-                      {busy ? <Loader className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                    </button>
-                  )}
-                </div>
-
-                {editing ? (
-                  <div className="mt-1.5 flex items-start gap-2">
-                    <textarea
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      rows={2}
-                      className="flex-1 bg-black/40 border border-sc-accent/30 rounded px-2 py-1 text-xs text-white font-mono focus:outline-none focus:border-sc-accent/60 resize-y"
-                      autoFocus
-                    />
-                    <div className="flex flex-col gap-1 shrink-0">
-                      <button onClick={() => saveEdit(it.key)} disabled={busy} className="p-1 rounded bg-sc-accent/15 text-sc-accent border border-sc-accent/30 hover:bg-sc-accent/25 cursor-pointer disabled:opacity-40" aria-label="Save">
-                        {busy ? <Loader className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                      </button>
-                      <button onClick={cancelEdit} disabled={busy} className="p-1 rounded border border-white/[0.08] text-gray-400 hover:text-gray-200 cursor-pointer disabled:opacity-40" aria-label="Cancel">
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="text-xs text-gray-300 mt-0.5 break-words">{it.value}</div>
-                    {(it.packs || []).map((p) => (
-                      <div key={p.name} className="text-xs text-amber-400/90 mt-0.5 break-words">
-                        <span className="text-[10px] uppercase tracking-wide text-amber-500/70 mr-1" title={p.name}>{p.label}</span>{p.value}
-                      </div>
-                    ))}
-                    {it.userOverride !== undefined && (
-                      <div className="text-xs text-sc-accent mt-0.5 break-words">
-                        <span className="text-[10px] uppercase tracking-wide text-sc-accent/70 mr-1">yours</span>{it.userOverride}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )
-          })}
-          {!loading && items.length === 0 && (
-            <div className="px-3 py-8 text-center text-xs text-gray-600">No keys match your search.</div>
-          )}
-        </div>
+    <section aria-labelledby="loc-keys" className="space-y-4">
+      <div className="max-w-prose">
+        <h2 id="loc-keys" className="font-wide text-lg font-semibold text-ink">Find a string</h2>
+        <p className="mt-1 text-base text-ink-muted">
+          Search the game’s text{data?.version ? ` (${data.version})` : ''} and change any line. Your changes win over packs and labels, and go into your file.
+        </p>
       </div>
 
-      <ConfirmDialog
-        open={confirmingClear}
-        onConfirm={clearAll}
-        onCancel={() => setConfirmingClear(false)}
-        title="Clear all customisations"
-        message={`Remove all ${userOverrideTotal} of your per-key customisations? Your community packs and other settings are unaffected. This can't be undone.`}
-        confirmLabel="Clear all"
-        variant="danger"
+      <SearchField label="Search strings by text or key" value={q} onChange={setQ} placeholder="Gladius, item_Name, Repeater" className="max-w-xl" />
+
+      {message && <p role={message.ok ? 'status' : 'alert'} className="text-base text-ink">{message.text}</p>}
+
+      {range && <p className="text-base text-ink-muted">{range}{loading ? ', searching…' : ''}</p>}
+      {list}
+      <Pagination
+        page={Math.floor(offset / PAGE) + 1}
+        pageCount={Math.ceil(total / PAGE)}
+        onChange={(p) => setOffset((p - 1) * PAGE)}
+        label="Pages of strings"
       />
-    </div>
+
+      <Disclosure summary="Import or clear your changes" detail={mine > 0 ? `${countWord(mine, 'change')} of your own` : 'None yet'}>
+        <div className="space-y-4">
+          <FileDrop
+            label="Import an edited global.ini"
+            accept=".ini,.txt"
+            hint={importing ? 'Importing…' : 'Every line that differs from the game’s text becomes one of your changes.'}
+            onFile={importFile}
+          />
+          <div className="space-y-2">
+            <p className="text-base text-ink-muted">Clearing removes every change you made here. Packs and other settings stay.</p>
+            <Button variant="secondary" disabled={clearing || mine === 0} onClick={() => setConfirmingClear(true)}>
+              {clearing ? 'Clearing…' : 'Clear all your changes'}
+            </Button>
+          </div>
+        </div>
+      </Disclosure>
+
+      <Dialog open={confirmingClear} onOpenChange={setConfirmingClear} title="Clear all your changes?">
+        <p className="text-base text-ink-muted">
+          This removes {countWord(mine, 'change')} you made to single strings. Your packs and other settings stay. It can’t be undone.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          <Button variant="secondary" onClick={() => setConfirmingClear(false)}>Keep them</Button>
+          <Button onClick={clearAll}>Clear all</Button>
+        </div>
+      </Dialog>
+    </section>
   )
 }

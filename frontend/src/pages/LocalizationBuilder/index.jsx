@@ -1,8 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Rocket, Tags, Sparkles, Eye, Download, Loader, Save, AlertCircle, CheckCircle, Search, Package } from 'lucide-react'
-import PageHeader from '../../components/PageHeader'
-import StatCard from '../../components/StatCard'
 import {
   useLocalizationConfig,
   saveLocalizationConfig,
@@ -15,7 +12,13 @@ import {
 } from '../../hooks/useAPI'
 import AccountFilter from '../../components/AccountFilter'
 import useAccountFilter from '../../hooks/useAccountFilter'
-import { LABEL_CATEGORIES, CATEGORY_FIELDS } from './constants'
+import PageHeader from '../../ui/PageHeader'
+import Tabs from '../../ui/Tabs'
+import Button from '../../ui/Button'
+import LoadingState from '../../ui/LoadingState'
+import ErrorState from '../../ui/ErrorState'
+import { CATEGORY_FIELDS } from './constants'
+import { fileSummary, hasAnythingOn } from './localizationFacts'
 import FleetOrderSection from './FleetOrderSection'
 import ItemLabelsSection from './ItemLabelsSection'
 import EnhancementsSection from './EnhancementsSection'
@@ -23,39 +26,22 @@ import PreviewDownloadSection from './PreviewDownloadSection'
 import KeyBrowserSection from './KeyBrowserSection'
 import CommunityPacksTab from './CommunityPacksTab'
 import WhatsChangedBanner from './WhatsChangedBanner'
+import YourFile from './YourFile'
 
-// ── Pill nav ────────────────────────────────────────────────────────
-
-function Pill({ active, onClick, children }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200 border whitespace-nowrap cursor-pointer ${
-        active
-          ? 'bg-sc-accent/15 text-sc-accent border-sc-accent/30 shadow-[0_0_8px_rgba(34,211,238,0.15)]'
-          : 'bg-white/[0.03] text-gray-400 border-white/[0.06] hover:border-white/[0.12] hover:text-gray-300'
-      }`}
-    >
-      {children}
-    </button>
-  )
-}
-
-// ── Sections ────────────────────────────────────────────────────────
-
+// The page's sections, as tabs kept in ?section (fleet has no param).
 const SECTIONS = [
-  { key: 'fleet', label: 'Fleet Order', icon: Rocket },
-  { key: 'labels', label: 'Item Labels', icon: Tags },
-  { key: 'enhancements', label: 'Enhancements', icon: Sparkles },
-  { key: 'packs', label: 'Community Packs', icon: Package },
-  { key: 'keys', label: 'Key Browser', icon: Search },
-  { key: 'preview', label: 'Preview & Download', icon: Eye },
+  { id: 'fleet', label: 'Ship order' },
+  { id: 'labels', label: 'Item labels' },
+  { id: 'enhancements', label: 'Enhancements' },
+  { id: 'packs', label: 'Community packs' },
+  { id: 'keys', label: 'Find a string' },
+  { id: 'preview', label: 'Preview and install' },
 ]
 
 // ── Main Page ───────────────────────────────────────────────────────
 
 export default function LocalizationBuilder() {
-  const { data: serverConfig, loading: configLoading, refetch: refetchConfig } = useLocalizationConfig()
+  const { data: serverConfig, loading: configLoading, error: configError, refetch: refetchConfig } = useLocalizationConfig()
   const { data: appStatus } = useStatus()
   const { data: rsiAccountsData } = useRsiAccounts({ skip: !appStatus?.features?.multiAccount })
   const rsiAccounts = rsiAccountsData?.accounts
@@ -89,6 +75,9 @@ export default function LocalizationBuilder() {
   const [dirty, setDirty] = useState(false)
   const [shipSearch, setShipSearch] = useState('')
   const [overlayPacks, setOverlayPacks] = useState([])
+  const [packsLoading, setPacksLoading] = useState(true)
+  const [packsError, setPacksError] = useState(false)
+  const [packsToken, setPacksToken] = useState(0)
 
   const section = searchParams.get('section') || 'fleet'
   const config = localConfig || serverConfig || {}
@@ -122,18 +111,31 @@ export default function LocalizationBuilder() {
   // ── Load active community overlay packs ───────────────────────────
   useEffect(() => {
     let cancelled = false
+    setPacksLoading(true)
+    setPacksError(false)
     fetch('/api/localization/overlay-packs', { credentials: 'same-origin' })
-      .then(r => r.ok ? r.json() : { packs: [] })
-      .then(d => { if (!cancelled) setOverlayPacks(d.packs || []) })
-      .catch(() => { /* non-fatal — section shows the empty state */ })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.json()
+      })
+      .then((d) => { if (!cancelled) setOverlayPacks(d.packs || []) })
+      .catch((e) => {
+        if (cancelled) return
+        console.error('Community packs did not load', e)
+        setPacksError(true)
+      })
+      .finally(() => { if (!cancelled) setPacksLoading(false) })
     return () => { cancelled = true }
-  }, [])
+  }, [packsToken])
 
-  // ── Notification ──────────────────────────────────────────────────
-  const showNotification = useCallback((msg, variant = 'info') => {
-    setNotification({ msg, variant })
-    setTimeout(() => setNotification(null), 3000)
+  // ── Message under Your file ───────────────────────────────────────
+  const messageTimer = useRef(null)
+  const showNotification = useCallback((text, variant = 'info') => {
+    setNotification({ text, ok: variant !== 'error' })
+    clearTimeout(messageTimer.current)
+    messageTimer.current = setTimeout(() => setNotification(null), 6000)
   }, [])
+  useEffect(() => () => clearTimeout(messageTimer.current), [])
 
   // ── Config helpers ────────────────────────────────────────────────
   const updateConfig = (patch) => {
@@ -248,7 +250,7 @@ export default function LocalizationBuilder() {
       setDirty(false)
       showNotification('Settings saved', 'success')
     } catch (e) {
-      showNotification(e.message, 'error')
+      showNotification(`Your changes didn’t save: ${e.message}`, 'error')
     } finally {
       setSaving(false)
     }
@@ -272,7 +274,7 @@ export default function LocalizationBuilder() {
           setOrderDirty(false)
         }
       } catch (e) {
-        showNotification('Save failed: ' + e.message, 'error')
+        showNotification(`Your changes didn’t save, so nothing downloaded: ${e.message}`, 'error')
         return
       }
     }
@@ -281,8 +283,8 @@ export default function LocalizationBuilder() {
     try {
       const res = await fetch(`/api/localization/download${accountsQuery}`, { credentials: 'same-origin' })
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: 'Download failed' }))
-        throw new Error(err.error || 'Download failed')
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.error || 'The download didn’t finish. Try again.')
       }
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
@@ -299,95 +301,21 @@ export default function LocalizationBuilder() {
     }
   }
 
-  // ── Stats ─────────────────────────────────────────────────────────
-  const enabledLabelCount = LABEL_CATEGORIES.filter(c => config[c.key]).length
-  const enabledEnhancementCount = [config.enhanceContrabandWarnings, config.enhanceMaterialNames, config.enhanceBlueprintPools, config.enhanceContractRep].filter(Boolean).length
-  const hasAnyEnabled = config.asopEnabled || enabledLabelCount > 0 || enabledEnhancementCount > 0
+  const canDownload = hasAnythingOn(config)
 
-  if (configLoading) {
-    return <div className="flex items-center justify-center py-20"><Loader className="w-5 h-5 animate-spin text-sc-accent" /></div>
+  if (configLoading && !serverConfig) return <LoadingState label="Loading your settings" />
+  if (configError && !serverConfig) {
+    return <ErrorState title="Your localization settings didn’t load" onRetry={() => refetchConfig?.()} />
   }
 
-  return (
-    <div className="space-y-6 animate-fade-in-up">
-      <PageHeader
-        title="LOCALIZATION BUILDER"
-        subtitle="Customize your Star Citizen global.ini with personal overrides and community packs"
-        actions={
-          <div className="flex items-center gap-2">
-            {dirty && (
-              <button onClick={handleSave} disabled={saving} className="btn-primary flex items-center gap-2 text-sm disabled:opacity-50 cursor-pointer">
-                {saving ? <Loader className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                Save
-              </button>
-            )}
-            <button
-              onClick={handleDownload}
-              disabled={downloading || !hasAnyEnabled}
-              className="btn-primary flex items-center gap-2 text-sm disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-            >
-              {downloading ? <Loader className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-              Download
-            </button>
-          </div>
-        }
-      />
-
-      {/* Notification */}
-      {notification && (
-        <div className={`flex items-center gap-2 px-4 py-2 rounded text-sm ${
-          notification.variant === 'success' ? 'bg-green-500/10 text-green-400 border border-green-500/20' :
-          notification.variant === 'error' ? 'bg-red-500/10 text-red-400 border border-red-500/20' :
-          'bg-blue-500/10 text-blue-400 border border-blue-500/20'
-        }`}>
-          {notification.variant === 'success' && <CheckCircle className="w-4 h-4 shrink-0" />}
-          {notification.variant === 'error' && <AlertCircle className="w-4 h-4 shrink-0" />}
-          {notification.msg}
-        </div>
-      )}
-
-      {/* What's changed in the latest patch — renders nothing when
-          there's no previous version to compare against. */}
-      <WhatsChangedBanner />
-
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard icon={Rocket} label="ASOP Ships" value={config.asopEnabled ? orderedShips.length : 'Off'} color={config.asopEnabled ? 'text-sc-accent' : 'text-gray-500'} />
-        <StatCard icon={Tags} label="Label Categories" value={`${enabledLabelCount} / ${LABEL_CATEGORIES.length}`} color={enabledLabelCount > 0 ? 'text-sc-accent' : 'text-gray-500'} />
-        <StatCard icon={Sparkles} label="Enhancements" value={`${enabledEnhancementCount} / 4`} color={enabledEnhancementCount > 0 ? 'text-purple-400' : 'text-gray-500'} />
-        <StatCard icon={Download} label="Ready" value={hasAnyEnabled ? 'Yes' : 'No features enabled'} color={hasAnyEnabled ? 'text-emerald-400' : 'text-gray-500'} />
-      </div>
-
-      <AccountFilter accounts={rsiAccounts} filter={guardedFilter} />
-
-      {/* Section pills */}
-      <div className="flex flex-wrap gap-2">
-        {SECTIONS.map(s => (
-          <Pill key={s.key} active={section === s.key} onClick={() => setSection(s.key)}>
-            <span className="flex items-center gap-1.5">
-              <s.icon className="w-3 h-3" />
-              {s.label}
-              {s.key === 'labels' && enabledLabelCount > 0 && (
-                <span className="opacity-60">{enabledLabelCount}</span>
-              )}
-              {s.key === 'enhancements' && enabledEnhancementCount > 0 && (
-                <span className="opacity-60">{enabledEnhancementCount}</span>
-              )}
-              {s.key === 'fleet' && config.asopEnabled && orderedShips.length > 0 && (
-                <span className="opacity-60">{orderedShips.length}</span>
-              )}
-            </span>
-          </Pill>
-        ))}
-      </div>
-
-      {/* Active section */}
-      {section === 'fleet' && orderError && (
-        <p role="alert" className="mb-3 px-3 py-2 rounded-lg text-xs bg-red-500/10 text-red-400 border border-red-500/20">
-          Couldn't load your ship order. Reload the page before editing it.
-        </p>
-      )}
-      {section === 'fleet' && (
+  const content = {
+    fleet: (
+      <div className="space-y-4">
+        {orderError && (
+          <p role="alert" className="text-base text-ink">
+            Couldn't load your ship order. Reload the page before editing it.
+          </p>
+        )}
         <FleetOrderSection
           config={config}
           orderedShips={orderedShips}
@@ -395,59 +323,73 @@ export default function LocalizationBuilder() {
           fleet={fleet}
           shipSearch={shipSearch}
           setShipSearch={setShipSearch}
-          onToggle={() => updateConfig({ asopEnabled: !config.asopEnabled })}
+          onToggle={(v) => updateConfig({ asopEnabled: v })}
           onReorder={handleShipReorder}
           onRemove={removeShip}
           onAdd={addShip}
           onAddFromFleet={addFromFleet}
           readOnly={orderReadOnly}
         />
-      )}
+      </div>
+    ),
+    labels: (
+      <ItemLabelsSection
+        config={config}
+        onUpdateConfig={updateConfig}
+        getCatFormat={getCatFormat}
+        onUpdateCatFormat={updateCatFormat}
+      />
+    ),
+    enhancements: <EnhancementsSection config={config} onUpdateConfig={updateConfig} />,
+    packs: (
+      <CommunityPacksTab
+        packs={overlayPacks}
+        packsLoading={packsLoading}
+        packsError={packsError}
+        onRetryPacks={() => setPacksToken((t) => t + 1)}
+        enabledPacks={config.enabledPacks || []}
+        onTogglePack={togglePack}
+        categoryPacks={config.categoryPacks || {}}
+        onSetCategoryPack={setCategoryPack}
+      />
+    ),
+    keys: <KeyBrowserSection />,
+    preview: <PreviewDownloadSection accountsQuery={accountsQuery} />,
+  }
 
-      {section === 'labels' && (
-        <ItemLabelsSection
-          config={config}
-          onUpdateConfig={updateConfig}
-          getCatFormat={getCatFormat}
-          onUpdateCatFormat={updateCatFormat}
-        />
-      )}
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Localization builder"
+        description="Build your own global.ini, the file Star Citizen reads its text from: your ships in your order at the ASOP terminal, labels on item names, and community packs."
+      />
 
-      {section === 'enhancements' && (
-        <EnhancementsSection
-          config={config}
-          onUpdateConfig={updateConfig}
-        />
-      )}
+      <YourFile
+        lines={fileSummary(config, orderedShips.length, overlayPacks)}
+        canDownload={canDownload}
+        downloading={downloading}
+        onDownload={handleDownload}
+        dirty={dirty}
+        saving={saving}
+        onSave={handleSave}
+        message={notification}
+      />
 
-      {section === 'packs' && (
-        <CommunityPacksTab
-          packs={overlayPacks}
-          enabledPacks={config.enabledPacks || []}
-          onTogglePack={togglePack}
-          categoryPacks={config.categoryPacks || {}}
-          onSetCategoryPack={setCategoryPack}
-        />
-      )}
+      <WhatsChangedBanner />
 
-      {section === 'keys' && <KeyBrowserSection />}
+      <AccountFilter accounts={rsiAccounts} filter={guardedFilter} />
 
-      {section === 'preview' && (
-        <PreviewDownloadSection
-          hasAnyEnabled={hasAnyEnabled}
-          onDownload={handleDownload}
-          downloading={downloading}
-          accountsQuery={accountsQuery}
-        />
-      )}
+      <Tabs
+        label="Sections"
+        value={SECTIONS.some((t) => t.id === section) ? section : 'fleet'}
+        onChange={setSection}
+        tabs={SECTIONS.map((t) => ({ ...t, content: content[t.id] }))}
+      />
 
-      {/* Floating save bar */}
       {dirty && (
-        <div className="sticky bottom-4 flex justify-end">
-          <button onClick={handleSave} disabled={saving} className="btn-primary flex items-center gap-2 text-sm shadow-lg shadow-black/50 disabled:opacity-50 cursor-pointer">
-            {saving ? <Loader className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Save All Changes
-          </button>
+        <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-3 border-t border-line bg-surface-page px-4 py-3">
+          <p className="text-base text-ink-muted">You have changes that aren’t saved.</p>
+          <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</Button>
         </div>
       )}
     </div>

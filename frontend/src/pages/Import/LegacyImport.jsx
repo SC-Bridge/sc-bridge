@@ -5,16 +5,7 @@ import FileDrop from '../../ui/FileDrop'
 import KeyNumbers from '../../ui/KeyNumbers'
 import Button from '../../ui/Button'
 import { hangarXplorPreview } from './syncFacts'
-
-// A file's text, through FileReader (every browser has it).
-function readText(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(new Error('The file could not be read.'))
-    reader.readAsText(file)
-  })
-}
+import readText from '../../lib/readText'
 
 // Import a HangarXplor JSON export: the older way in, before SC Bridge Sync.
 // The file is read in the browser first so the player sees what it holds
