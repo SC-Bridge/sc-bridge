@@ -262,5 +262,11 @@
   "src/pages/OrgOps/RateCrewDialog.jsx",
   "src/pages/OrgOps/JoinOp.jsx",
   "src/pages/OrgOps/OpSignedOut.jsx",
-  "src/pages/OrgOps/opFacts.js"
+  "src/pages/OrgOps/opFacts.js",
+  "src/ui/RadioList.jsx",
+  "src/pages/Settings/index.jsx",
+  "src/pages/Settings/AiKeys.jsx",
+  "src/pages/Settings/Section.jsx",
+  "src/pages/Settings/SettingsSignedOut.jsx",
+  "src/pages/Settings/settingsFacts.js"
 ]
