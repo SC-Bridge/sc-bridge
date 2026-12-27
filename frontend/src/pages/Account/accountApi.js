@@ -28,6 +28,16 @@ export const setGravatarOptOut = (optOut) => call('/api/account/gravatar-opt-out
 
 export const unlinkProvider = (providerId) => call('/api/account/unlink-provider', { method: 'POST', body: { providerId }, fallback: 'That sign-in method wasn’t unlinked.' })
 export const emailExport = () => call('/api/account/export-email', { method: 'POST', body: {}, fallback: 'The email wasn’t sent.' })
+export const setPassword = (newPassword) => call('/api/account/set-password', { method: 'POST', body: { newPassword }, fallback: 'Your password wasn’t set.' })
+
+// Better Auth's client answers { data, error } instead of throwing, so a
+// refused change (a wrong password) looked like success on the old page.
+// This throws the error's message (or the fallback) and returns the data.
+export async function authCall(promise, fallback) {
+  const result = await promise
+  if (result?.error) throw new Error(result.error.message || fallback)
+  return result?.data
+}
 export const deleteAccount = () => call('/api/account', { method: 'DELETE', body: { confirmation: 'DELETE' }, fallback: 'Your account wasn’t deleted.' })
 
 // Shrink a picture to at most 512 px on its long side, as WebP.

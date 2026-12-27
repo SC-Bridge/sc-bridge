@@ -278,5 +278,10 @@
   "src/pages/Account/AccountSignedOut.jsx",
   "src/pages/Account/accountParts.jsx",
   "src/pages/Account/accountFacts.js",
-  "src/pages/Account/accountApi.js"
+  "src/pages/Account/accountApi.js",
+  "src/pages/Account/PasswordTab.jsx",
+  "src/pages/Account/TwoFactorTab.jsx",
+  "src/pages/Account/PasskeysTab.jsx",
+  "src/pages/Account/SessionsTab.jsx",
+  "src/pages/Account/securityFacts.js"
 ]

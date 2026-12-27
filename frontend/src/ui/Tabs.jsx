@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { useId, useRef, useEffect } from 'react'
 import { focusRing } from './focusRing'
 import { nextIndex } from './rovingKeys'
 
@@ -9,7 +9,21 @@ const KEYS = { prev: ['ArrowLeft'], next: ['ArrowRight'] }
 export default function Tabs({ label, tabs, value, onChange, className = '' }) {
   const base = useId()
   const refs = useRef([])
+  const listRef = useRef(null)
   const selected = Math.max(0, tabs.findIndex((t) => t.id === value))
+
+  // On a narrow screen the row scrolls sideways: keep the selected tab in
+  // view (a page opened at ?tab=sessions showed Profile first). Only the row
+  // scrolls, never the page.
+  useEffect(() => {
+    const list = listRef.current
+    const tab = refs.current[selected]
+    if (!list || !tab) return
+    const start = tab.offsetLeft
+    const end = start + tab.offsetWidth
+    if (start < list.scrollLeft) list.scrollLeft = start
+    else if (end > list.scrollLeft + list.clientWidth) list.scrollLeft = end - list.clientWidth
+  }, [selected])
 
   function onKeyDown(e) {
     const i = nextIndex(e.key, selected, tabs.length, KEYS)
@@ -22,7 +36,7 @@ export default function Tabs({ label, tabs, value, onChange, className = '' }) {
   const active = tabs[selected]
   return (
     <div className={className}>
-      <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line" onKeyDown={onKeyDown}>
+      <div ref={listRef} role="tablist" aria-label={label} className="relative flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line" onKeyDown={onKeyDown}>
         {tabs.map((t, i) => {
           const isSelected = i === selected
           return (
