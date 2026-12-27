@@ -268,5 +268,15 @@
   "src/pages/Settings/AiKeys.jsx",
   "src/pages/Settings/Section.jsx",
   "src/pages/Settings/SettingsSignedOut.jsx",
-  "src/pages/Settings/settingsFacts.js"
+  "src/pages/Settings/settingsFacts.js",
+  "src/pages/Account/index.jsx",
+  "src/pages/Account/ProfileTab.jsx",
+  "src/pages/Account/RsiProfileTab.jsx",
+  "src/pages/Account/RsiAccountsSection.jsx",
+  "src/pages/Account/LinkedAccountsTab.jsx",
+  "src/pages/Account/DataPrivacyTab.jsx",
+  "src/pages/Account/AccountSignedOut.jsx",
+  "src/pages/Account/accountParts.jsx",
+  "src/pages/Account/accountFacts.js",
+  "src/pages/Account/accountApi.js"
 ]
