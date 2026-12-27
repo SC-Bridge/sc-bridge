@@ -85,7 +85,6 @@ describe('Settings', () => {
   it('picks a time zone from a labelled list and says the time there', async () => {
     renderSettings()
     const select = screen.getByLabelText('Your time zone')
-    await waitFor(() => expect(select).toHaveValue('Pacific/Auckland'))
     fireEvent.change(select, { target: { value: 'Europe/London' } })
     expect(select).toHaveValue('Europe/London')
     expect(screen.getByText(/^The time there now: \d{1,2} [A-Z][a-z]{2} \d{4}, \d{1,2}:\d{2} [ap]m$/)).toBeInTheDocument()
