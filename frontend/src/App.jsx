@@ -40,6 +40,7 @@ const Admin = lazy(() => import('./pages/Admin'))
 const UiKit = lazy(() => import('./pages/UiKit'))
 const UserManagement = lazy(() => import('./pages/UserManagement'))
 const Account = lazy(() => import('./pages/Account'))
+const AccountSignedOut = lazy(() => import('./pages/Account/AccountSignedOut'))
 const TwoFactorVerify = lazy(() => import('./pages/TwoFactorVerify'))
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
 const Privacy = lazy(() => import('./pages/Privacy'))
@@ -217,7 +218,7 @@ export default function App() {
                       <Route path="/sync-import" element={<RequireAuth signedOut={<SyncImportSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Import /></Suspense></RequireAuth>} />
                       <Route path="/localization" element={<RequireAuth signedOut={<LocalizationSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><LocalizationBuilder /></Suspense></RequireAuth>} />
                       <Route path="/settings" element={<RequireAuth signedOut={<SettingsSignedOut />}><Settings /></RequireAuth>} />
-                      <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
+                      <Route path="/account" element={<RequireAuth signedOut={<AccountSignedOut />}><Account /></RequireAuth>} />
                       <Route path="/admin/*" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><Admin /></RequireRole></RequireAuth>} />
                       <Route path="/ui-kit" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><UiKit /></RequireRole></RequireAuth>} />
                       <Route path="/users" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><UserManagement /></RequireRole></RequireAuth>} />
