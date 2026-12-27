@@ -1,6 +1,6 @@
 /**
  * Shared SSO provider metadata — icons and labels.
- * Used by SocialLoginButtons and Account page Linked Accounts section.
+ * Used by the sign-in provider buttons (pages/SignIn/ProviderButtons) and the Account page's Linked accounts tab.
  */
 export const ssoProviders = [
   {
