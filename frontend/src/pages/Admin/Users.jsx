@@ -1,134 +1,105 @@
-import React, { useState, useEffect, useRef } from 'react'
-import { Ticket, Copy, Check } from 'lucide-react'
-import PanelSection from '../../components/PanelSection'
-import ConfirmDialog from '../../components/ConfirmDialog'
+import { useState, useEffect, useCallback } from 'react'
+import useTimezone from '../../hooks/useTimezone'
+import Section from '../Settings/Section'
+import Button from '../../ui/Button'
+import TextField from '../../ui/TextField'
+import DataTable from '../../ui/DataTable'
+import LoadingState from '../../ui/LoadingState'
+import ErrorState from '../../ui/ErrorState'
+import { Message, ok, failed } from '../Account/accountParts'
+import ConfirmAction from './ConfirmAction'
+import Accounts from './Accounts'
+import { adminRequest } from './adminApi'
+import { adminDate } from './adminFacts'
 
-function InvitePanel() {
-  const [invites, setInvites] = useState([])
-  const [generating, setGenerating] = useState(false)
+function Invites() {
+  const { timezone } = useTimezone()
+  const [invites, setInvites] = useState(null)
+  const [loadError, setLoadError] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [newUrl, setNewUrl] = useState(null)
-  const [copied, setCopied] = useState(false)
-  // F276: confirm before generating — guards against accidental one-click
-  // invite minting (every invite is an open door).
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  const urlRef = useRef(null)
+  const [result, setResult] = useState(null)
 
-  useEffect(() => {
-    fetch('/api/admin/invites', { credentials: 'same-origin' })
-      .then((r) => r.json())
-      .then(setInvites)
-      .catch(() => {})
+  const load = useCallback(async () => {
+    setLoadError(false)
+    try {
+      const data = await adminRequest('/api/admin/invites')
+      setInvites(Array.isArray(data) ? data : [])
+    } catch {
+      setLoadError(true)
+    }
   }, [])
 
-  const handleGenerate = async () => {
-    setConfirmOpen(false)
-    setGenerating(true)
+  useEffect(() => { load() }, [load])
+
+  const make = async () => {
+    setAsking(false)
+    setBusy(true)
     setNewUrl(null)
-    setCopied(false)
+    setResult(null)
     try {
-      const res = await fetch('/api/admin/invites', {
-        method: 'POST',
-        credentials: 'same-origin',
-      })
-      const data = await res.json()
+      const data = await adminRequest('/api/admin/invites', { method: 'POST' })
       setNewUrl(data.url)
-      setInvites((prev) => [{ token: data.token, created_at: new Date().toISOString(), used_at: null }, ...prev])
-    } catch {
-      // silently fail — user can retry
+      setInvites((prev) => [{ token: data.token, created_at: new Date().toISOString(), used_at: null }, ...(prev || [])])
+    } catch (err) {
+      setResult(failed(err, 'The invite link wasn’t made.'))
     } finally {
-      setGenerating(false)
+      setBusy(false)
     }
   }
 
-  const handleCopy = () => {
-    if (!newUrl) return
-    navigator.clipboard.writeText(newUrl).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    })
+  const copy = () => {
+    navigator.clipboard.writeText(newUrl).then(
+      () => setResult(ok('Copied the link.')),
+      () => setResult(failed(null, 'The link wasn’t copied. Select it and copy it yourself.')),
+    )
+  }
+
+  let list
+  if (loadError) list = <ErrorState title="Unable to load the invite links" onRetry={load} />
+  else if (!invites) list = <LoadingState label="Loading the invite links" />
+  else {
+    list = (
+      <DataTable
+        label="Invite links"
+        columns={[{ key: 'token', label: 'Invite' }, { key: 'made', label: 'Made' }, { key: 'status', label: 'Status' }]}
+        rows={invites.map((inv) => ({
+          key: inv.token,
+          token: <span data-code className="font-mono">{inv.token.slice(0, 8)}</span>,
+          made: adminDate(inv.created_at, timezone),
+          status: inv.used_at ? 'Used' : 'Not used yet',
+        }))}
+        empty="Not known"
+      />
+    )
   }
 
   return (
-    <PanelSection title="Invite Links" icon={Ticket}>
-      <div className="p-4 space-y-4">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setConfirmOpen(true)}
-            disabled={generating}
-            className="btn-primary flex items-center gap-2 text-sm disabled:opacity-50"
-          >
-            <Ticket className="w-3.5 h-3.5" />
-            {generating ? 'Generating...' : 'Generate Invite'}
-          </button>
+    <Section id="admin-invites" title="Invite links" description="Each link signs up one new account. Share it only with someone you trust.">
+      <Button variant="secondary" disabled={busy} onClick={() => setAsking(true)}>{busy ? 'Making…' : 'Make an invite link'}</Button>
+      {newUrl && (
+        <div className="flex flex-wrap items-end gap-3">
+          <TextField label="New invite link" value={newUrl} onChange={() => {}} readOnly onFocus={(e) => e.target.select()} className="min-w-0 flex-1" />
+          <Button variant="secondary" onClick={copy}>Copy the link</Button>
         </div>
-
-        <ConfirmDialog
-          open={confirmOpen}
-          onConfirm={handleGenerate}
-          onCancel={() => setConfirmOpen(false)}
-          title="Generate Invite Link"
-          message="This creates a single-use invite link that registers the next person who opens it as a new SC Bridge user. Make sure you trust the recipient before sharing."
-          confirmLabel="Generate"
-          variant="warning"
-        />
-
-        {newUrl && (
-          <div className="flex items-center gap-2">
-            <input
-              ref={urlRef}
-              readOnly
-              value={newUrl}
-              onClick={(e) => e.target.select()}
-              className="flex-1 px-3 py-2 bg-sc-darker border border-sc-accent/40 rounded text-xs font-mono text-sc-accent focus:outline-none focus:ring-1 focus:ring-sc-accent/50 cursor-pointer"
-            />
-            <button
-              onClick={handleCopy}
-              className="p-2 border border-sc-border rounded hover:border-sc-accent/40 transition-colors text-gray-400 hover:text-white"
-              title="Copy URL"
-            >
-              {copied ? <Check className="w-4 h-4 text-sc-success" /> : <Copy className="w-4 h-4" />}
-            </button>
-          </div>
-        )}
-
-        {invites.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <caption className="sr-only">Invite tokens</caption>
-              <thead>
-                <tr className="border-b border-sc-border/50">
-                  <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Token</th>
-                  <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Created</th>
-                  <th scope="col" className="px-3 py-2 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-sc-border/30">
-                {invites.map((inv) => (
-                  <tr key={inv.token} className="hover:bg-white/[0.02] transition-colors">
-                    <td className="px-3 py-2 text-xs font-mono text-gray-400 truncate max-w-[160px]" title={inv.token}>
-                      {inv.token.slice(0, 8)}…
-                    </td>
-                    <td className="px-3 py-2 text-xs font-mono text-gray-500">
-                      {inv.created_at ? new Date(inv.created_at + 'Z').toLocaleString() : '—'}
-                    </td>
-                    <td className="px-3 py-2">
-                      {inv.used_at ? (
-                        <span className="text-xs font-mono text-gray-500">Used</span>
-                      ) : (
-                        <span className="text-xs font-mono text-sc-success">Active</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </PanelSection>
+      )}
+      <Message result={result} />
+      {list}
+      <ConfirmAction open={asking} onOpenChange={setAsking} title="Make an invite link?" confirmLabel="Make the link" onConfirm={make}>
+        <p>The link signs up the next person who opens it as a new SC Bridge account. It works once.</p>
+      </ConfirmAction>
+    </Section>
   )
 }
 
+// The Users tab (UX overhaul plan 57): every account, then invite links. It
+// also answers /users.
 export default function AdminUsers() {
-  return <InvitePanel />
+  return (
+    <div className="space-y-6">
+      <Accounts />
+      <Invites />
+    </div>
+  )
 }

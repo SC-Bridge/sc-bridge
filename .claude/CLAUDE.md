@@ -65,7 +65,7 @@ data, and item stats. Deployed as a Cloudflare Worker with a D1 database and Rea
 ### Frontend (`/frontend/src/pages/`)
 React SPA. 41 page components including: `Dashboard`, `FleetTable`, `ShipDB`, `ShipDetail`,
 `Insurance`, `Analysis`, `AnalysisHistory`, `Insights`, `Import`, `Account/`, `LootDB/`, `POI`, `POIDetail`,
-`Missions/`, `Orgs`, `OrgProfile`, `OrgSettings`, `Settings`, `Admin`, `UserManagement`,
+`Missions/`, `Orgs`, `OrgProfile`, `OrgSettings`, `Settings`, `Admin/`,
 `SignIn/` (sign-in flows), `Shops/`, `Trade/`, `LawSystem`, `Careers`,
 `Mining/`, `PaintBrowser`, `NPCLoadouts`, `ArmorSetDetail`, `Crafting/`,
 `Site/` (About, Changelog, Privacy, Terms, Code signing, not found).
@@ -196,7 +196,7 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `ShipTags.jsx` — a ship's tags as `Pill`s (each filters `?tag`) and a kit Dialog to edit them
 - `pages/AddIngameShipModal.jsx` is on the kit Dialog (sheet on phones), with loading, error and empty states for the ship list
 - `/api/vehicles` and `/api/vehicles/loaners` rows carry `length` and `side_render` (with `metres_per_pixel` and `span_m` when measured) since plan 41 (`sideRenderCols` / `withSideRender` in `src/lib/renders.ts`, shared with the ships list)
-- `shell/LegacyPage.jsx` lists `/fleet`, `/hangar`, `/hangar-cleanup`, `/insurance`, `/insights`, `/analysis`, `/analysis/history`, `/sync-import`, `/localization`, `/orgs`, `/orgs/:slug`, `/orgs/:slug/settings`, `/orgs/:slug/ops/:opId`, `/join/:code`, `/settings` and `/account` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
+- `shell/LegacyPage.jsx` lists `/fleet`, `/hangar`, `/hangar-cleanup`, `/insurance`, `/insights`, `/analysis`, `/analysis/history`, `/sync-import`, `/localization`, `/orgs`, `/orgs/:slug`, `/orgs/:slug/settings`, `/orgs/:slug/ops/:opId`, `/join/:code`, `/settings`, `/account`, `/admin/*` and `/users` as rebuilt. The pages rebuilt in plans 21–40 are not in its list and still get the old navy background
 
 `Hangar/` is `/hangar`, rebuilt on the Showroom kit in UX overhaul plan 42 (the old `pages/Hangar.jsx` grid is gone; `Hangar.helpers.js` and its tests moved into the folder):
 - `index.jsx` — opens on the pledges (Gavin's call), each a kit `Disclosure` that opens to its items; kit `Segmented` "Show the hangar as" Pledges / Items in `?view` (`items`; the old `?view=grid` and `?view=list` links open the item view). The item view shows 60 items, then "Show N more" (Gavin's call). Kind `Pill`s `?kind`, search `?q`, Maker `?mfr`, Sort `?sort` (newest default, oldest, value, name), `AccountFilter` `?accts`, `SyncStalenessBanner`, Pledge/Melt via `useValueMode` (hidden when melt is unknown) and the melt `KeyNumbers` in `PrivacyMask` (whole hangar for the chosen accounts, not the search). Signed out, `RequireAuth signedOut={<HangarSignedOut />}`
@@ -315,6 +315,15 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `NotFound.jsx` — inside the shell (Gavin's call) with the address asked for, `PageSearch` and the five areas as a `LinkList` (flagged pages only while their flag is on). It answers any address, so it claims the Showroom frame with `useRebuiltPage()` from `shell/LegacyPage.jsx`
 - `siteFacts.js` — pure rules: changelog dates read as calendar dates, untitled entries left out and logged. `pages/changelogHelpers.js` (grouping, category words) stays where its test imports it
 - `shell/SiteSearch.jsx` exports `PageSearch`, the top-bar search at every width (both are `SearchBox`)
+
+`Admin/` is `/admin/*` and `/users`, rebuilt on the Showroom kit in UX overhaul plan 57 (the old `pages/UserManagement.jsx`, `components/ConfirmDialog.jsx` and `components/PanelSection.jsx` are gone). Both routes are `RequireAuth signedOut={<AdminSignedOut />}` then `RequireRole` admin / super_admin:
+- `index.jsx` — `PageHeader` "Admin" and kit `Tabs` by address (`tabForPath`): Overview `/admin`, Versions, Data, Sync, Cache, Packs, Users `/admin/users`. `/users` opens the Users tab too (Gavin's call: one Users place; stop impersonating still goes to `/users`). Only the open tab renders
+- `Overview.jsx` (a `LinkList` of the six sections), `Versions.jsx` (default version and clearing a preview channel's data), `Sync.jsx` (RSI and UEX syncs, the full sync, recent syncs as a `DataTable`), `Cache.jsx` (purge by prefix; its test is unchanged), `Packs.jsx` (refresh the localization base file, upload a pack with `ui/FileDrop` or pasted lines, edit, turn on or off, delete)
+- `Data.jsx` holds `ConceptShip.jsx` (add a concept ship; the slug follows name and maker until edited), `ImageCaptures.jsx` (pictures the hangar sync captured: kind `Pill`s, match, promote, ignore; a larger view in a Dialog), `MatchDialog.jsx` (search paints, FPS gear and components to link a capture) and `ItemMedia.jsx` (the item picture library and the titles missing a picture)
+- `Users.jsx` — `Accounts.jsx` (every account: search, role filter, role change, ban, delete, sign in as; your own and deleted accounts are locked) then invite links
+- Every destructive or costly action asks first in `ConfirmAction.jsx` (kit Dialog, sheet on phones) naming what it affects (Gavin's call): default version, clearing preview data, the full sync, purges, promote, ignore, removing an item picture, deleting a pack, role change, ban, delete, sign in as, making an invite link. The old page used `window.confirm` for item pictures and two-click buttons on Versions
+- `adminApi.js` — `adminRequest` sends a JSON body (`{}` when none) with every non-GET, so the 411 guard no longer refuses a body-less DELETE, and throws the server's error. Ignoring a capture, removing an item picture and deleting a pack always failed before, and the first two removed the row anyway; now the row stays and the failure is shown (Gavin's call). The pack upload is a text/plain PUT with its own fetch
+- `adminFacts.js` — pure rules: tabs ↔ address, dates (D1 times read as UTC), sync summaries, concept slugs, capture facts (same "linked" rule as before), match kinds, roles in words (Player, Admin, Super admin), account filters, the role change sentence
 
 ## Cron Jobs (wrangler.toml)
 

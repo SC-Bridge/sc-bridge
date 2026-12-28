@@ -1,61 +1,42 @@
-import React from 'react'
-import { Routes, Route, NavLink } from 'react-router-dom'
-import PageHeader from '../../components/PageHeader'
+import { useLocation, useNavigate } from 'react-router-dom'
+import PageHeader from '../../ui/PageHeader'
+import Tabs from '../../ui/Tabs'
 import AdminOverview from './Overview'
 import AdminVersions from './Versions'
 import AdminData from './Data'
 import AdminSync from './Sync'
 import AdminCache from './Cache'
-import AdminUsers from './Users'
 import AdminPacks from './Packs'
+import AdminUsers from './Users'
+import { ADMIN_TABS, tabForPath, pathForTab } from './adminFacts'
 
-const SUB_NAV = [
-  { to: '/admin', label: 'Overview', end: true },
-  { to: '/admin/versions', label: 'Versions' },
-  { to: '/admin/data', label: 'Data' },
-  { to: '/admin/sync', label: 'Sync' },
-  { to: '/admin/cache', label: 'Cache' },
-  { to: '/admin/packs', label: 'Packs' },
-  { to: '/admin/users', label: 'Users' },
-]
+const CONTENT = {
+  overview: <AdminOverview />,
+  versions: <AdminVersions />,
+  data: <AdminData />,
+  sync: <AdminSync />,
+  cache: <AdminCache />,
+  packs: <AdminPacks />,
+  users: <AdminUsers />,
+}
 
+// Admin (UX overhaul plan 57): one page, a tab per section, each keeping its
+// own address (/admin, /admin/versions … /admin/users). /users, the old
+// account list, opens the Users tab. Only the open tab renders, so only its
+// requests run.
 export default function Admin() {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const tab = tabForPath(pathname)
   return (
-    <div className="space-y-6 animate-fade-in-up">
-      <PageHeader
-        title="ADMIN"
-        subtitle="Sync management and system controls"
+    <div className="space-y-6">
+      <PageHeader title="Admin" description="Game versions, data, syncs, the cache, community packs and accounts." />
+      <Tabs
+        label="Admin sections"
+        value={tab}
+        onChange={(id) => navigate(pathForTab(id))}
+        tabs={ADMIN_TABS.map((t) => ({ id: t.id, label: t.label, content: CONTENT[t.id] }))}
       />
-
-      {/* Horizontal sub-nav pills */}
-      <nav className="flex items-center gap-1 flex-wrap" aria-label="Admin sections">
-        {SUB_NAV.map(({ to, label, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              `px-3 py-1.5 rounded-md text-xs font-display tracking-wider uppercase transition-colors ${
-                isActive
-                  ? 'bg-sc-accent/20 text-sc-accent'
-                  : 'text-gray-500 hover:text-gray-200'
-              }`
-            }
-          >
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-
-      <Routes>
-        <Route index element={<AdminOverview />} />
-        <Route path="versions" element={<AdminVersions />} />
-        <Route path="data" element={<AdminData />} />
-        <Route path="sync" element={<AdminSync />} />
-        <Route path="cache" element={<AdminCache />} />
-        <Route path="packs" element={<AdminPacks />} />
-        <Route path="users" element={<AdminUsers />} />
-      </Routes>
     </div>
   )
 }

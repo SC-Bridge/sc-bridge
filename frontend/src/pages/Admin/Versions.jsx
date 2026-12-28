@@ -1,233 +1,166 @@
-import React, { useState, useEffect } from 'react'
-import { Trash2, FlaskConical, Tag } from 'lucide-react'
-import PanelSection from '../../components/PanelSection'
+import { useState, useEffect, useCallback } from 'react'
+import Section from '../Settings/Section'
+import Button from '../../ui/Button'
+import Select from '../../ui/Select'
+import Tag from '../../ui/Tag'
+import LoadingState from '../../ui/LoadingState'
+import ErrorState from '../../ui/ErrorState'
+import EmptyState from '../../ui/EmptyState'
+import { Message, ok, failed } from '../Account/accountParts'
+import ConfirmAction from './ConfirmAction'
+import { adminRequest } from './adminApi'
 
-function VersionControlPanel() {
+function DefaultVersion() {
   const [versions, setVersions] = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [flipping, setFlipping] = useState(null) // code being flipped
-  const [confirming, setConfirming] = useState(null) // code in confirm state
+  const [loadError, setLoadError] = useState(false)
+  const [target, setTarget] = useState(null)
+  const [busy, setBusy] = useState(null)
   const [result, setResult] = useState(null)
 
-  const load = async () => {
-    setLoading(true)
+  const load = useCallback(async () => {
+    setLoadError(false)
     try {
-      const res = await fetch('/api/patches', { credentials: 'same-origin' })
-      if (!res.ok) throw new Error('Failed to load versions')
-      const data = await res.json()
+      const data = await adminRequest('/api/patches')
       setVersions(Array.isArray(data) ? data : data.data || [])
+    } catch {
+      setLoadError(true)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const flip = async () => {
+    const v = target
+    setTarget(null)
+    setBusy(v.code)
+    setResult(null)
+    try {
+      const data = await adminRequest('/api/admin/versions/default', { method: 'PUT', body: { code: v.code } })
+      const cleared = data.cache_purged ?? 0
+      setResult(ok(`Players now see ${data.code} (${data.channel}). ${cleared.toLocaleString('en-US')} cached answer${cleared === 1 ? '' : 's'} cleared.`))
+      await load()
     } catch (err) {
-      setResult({ type: 'error', message: err.message })
+      setResult(failed(err, 'Unable to change the default version.'))
     } finally {
-      setLoading(false)
+      setBusy(null)
     }
   }
 
-  useEffect(() => { load() }, [])
-
-  const handleFlip = async (code) => {
-    if (confirming !== code) {
-      setConfirming(code)
-      return
-    }
-    setFlipping(code)
-    setConfirming(null)
-    setResult(null)
-    try {
-      const res = await fetch('/api/admin/versions/default', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ code }),
-      })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(err.error || 'Flip failed')
-      }
-      const data = await res.json()
-      setResult({
-        type: 'success',
-        message: `Default → ${data.code} (${data.channel}). Purged ${data.cache_purged ?? 0} cache keys.`,
-      })
-      setTimeout(() => setResult(null), 8000)
-      await load()
-    } catch (err) {
-      setResult({ type: 'error', message: err.message })
-    } finally {
-      setFlipping(null)
-    }
+  let body
+  if (loadError) body = <ErrorState title="Unable to load the game versions" onRetry={load} />
+  else if (!versions) body = <LoadingState label="Loading the game versions" />
+  else if (versions.length === 0) body = <EmptyState title="No game versions yet" description="A data load adds the versions." />
+  else {
+    body = (
+      <ul aria-label="Game versions" className="divide-y divide-line">
+        {versions.map((v) => (
+          <li key={v.code} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span data-code className="font-mono text-base text-ink">{v.code}</span>
+                {v.channel && <Tag>{v.channel}</Tag>}
+              </div>
+              {v.build_number && <p className="text-sm text-ink-muted">Build <span data-code className="font-mono">{v.build_number}</span></p>}
+            </div>
+            {v.is_default === 1 ? (
+              <Tag strong>Players see this</Tag>
+            ) : (
+              <Button variant="secondary" disabled={busy !== null} onClick={() => setTarget(v)}>
+                {busy === v.code ? 'Changing…' : 'Set as default'}
+                <span className="sr-only"> {v.code}</span>
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    )
   }
 
   return (
-    <PanelSection title="Game Version Default" icon={Tag}>
-      <div className="p-4 space-y-3">
-        <p className="text-xs text-gray-500">
-          Flips the public default game version. Updates <code className="text-gray-400">is_default</code> in D1
-          and auto-purges <code className="text-gray-400">SC_BRIDGE_CACHE</code> so every endpoint
-          immediately resolves to the new version's data. PTU shadow tables are unaffected.
-        </p>
-        {loading && !versions ? (
-          <p className="text-xs text-gray-500">Loading versions…</p>
-        ) : versions && versions.length === 0 ? (
-          <p className="text-xs text-gray-500">No game versions found.</p>
-        ) : (
-          <div className="overflow-hidden rounded border border-sc-border">
-            <table className="w-full text-sm">
-              <thead className="bg-sc-darker">
-                <tr className="text-left text-xs uppercase text-gray-500">
-                  <th className="px-3 py-2 font-medium">Code</th>
-                  <th className="px-3 py-2 font-medium">Channel</th>
-                  <th className="px-3 py-2 font-medium">Build</th>
-                  <th className="px-3 py-2 font-medium"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {(versions || []).map((v) => {
-                  const isDefault = v.is_default === 1
-                  const isConfirm = confirming === v.code
-                  const isFlipping = flipping === v.code
-                  return (
-                    <tr key={v.code} className="border-t border-sc-border">
-                      <td className="px-3 py-2 text-gray-200 font-mono text-xs">{v.code}</td>
-                      <td className="px-3 py-2 text-xs">
-                        <span className={`px-1.5 py-0.5 rounded font-medium ${
-                          v.channel === 'LIVE' ? 'bg-emerald-500/15 text-emerald-300' :
-                          v.channel === 'PTU' ? 'bg-amber-500/15 text-amber-300' :
-                          'bg-gray-500/15 text-gray-300'
-                        }`}>{v.channel || '—'}</span>
-                      </td>
-                      <td className="px-3 py-2 text-gray-400 font-mono text-xs">{v.build_number || '—'}</td>
-                      <td className="px-3 py-2 text-right">
-                        {isDefault ? (
-                          <span className="text-xs font-medium text-sc-accent">CURRENT DEFAULT</span>
-                        ) : (
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              onClick={() => handleFlip(v.code)}
-                              disabled={isFlipping || flipping}
-                              className={`text-xs px-3 py-1.5 rounded font-medium transition-colors disabled:opacity-50 ${
-                                isConfirm
-                                  ? 'bg-sc-danger text-white hover:bg-sc-danger/80'
-                                  : 'btn-primary'
-                              }`}
-                            >
-                              {isFlipping ? 'Flipping…' : isConfirm ? `Confirm flip to ${v.code}?` : 'Set as default'}
-                            </button>
-                            {isConfirm && (
-                              <button
-                                onClick={() => setConfirming(null)}
-                                className="text-xs text-gray-500 hover:text-gray-300"
-                              >
-                                Cancel
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {result && (
-          <p className={`text-xs font-mono ${result.type === 'success' ? 'text-sc-success' : 'text-sc-danger'}`}>
-            {result.message}
+    <Section
+      id="admin-default-version"
+      title="Default game version"
+      description="The version every player sees unless they choose a preview. Changing it clears the cached answers, so every page reads the new version’s data at once. Preview data is not touched."
+    >
+      {body}
+      <Message result={result} />
+      <ConfirmAction
+        open={!!target}
+        onOpenChange={(open) => { if (!open) setTarget(null) }}
+        title={target ? `Show players ${target.code}?` : ''}
+        confirmLabel="Set as default"
+        onConfirm={flip}
+      >
+        {target && (
+          <p>
+            Every player who hasn’t chosen a preview sees {target.code} ({target.channel || 'no channel'}) from now on, and every cached
+            answer is cleared, so the first requests after this read the database.
           </p>
         )}
-      </div>
-    </PanelSection>
+      </ConfirmAction>
+    </Section>
   )
 }
 
-
-function PTUPurgePanel() {
+function PreviewData() {
   const [channel, setChannel] = useState('PTU')
-  const [purging, setPurging] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
-  const [confirming, setConfirming] = useState(false)
 
-  const handlePurge = async () => {
-    if (!confirming) {
-      setConfirming(true)
-      return
-    }
-    setPurging(true)
+  const purge = async () => {
+    setAsking(false)
+    setBusy(true)
     setResult(null)
-    setConfirming(false)
     try {
-      const res = await fetch('/api/admin/versions/ptu', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ channel }),
-      })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(err.error || 'Purge failed')
-      }
-      const data = await res.json()
-      setResult({ type: 'success', message: `Purged ${data.tables_purged} tables for ${data.channel}` })
-      setTimeout(() => setResult(null), 6000)
+      const data = await adminRequest('/api/admin/versions/ptu', { method: 'DELETE', body: { channel } })
+      setResult(ok(`Cleared ${data.channel}’s data from ${data.tables_purged} tables.`))
     } catch (err) {
-      setResult({ type: 'error', message: err.message })
+      setResult(failed(err, `Unable to clear ${channel}’s data.`))
     } finally {
-      setPurging(false)
+      setBusy(false)
     }
   }
 
   return (
-    <PanelSection title="PTU Data" icon={FlaskConical}>
-      <div className="p-4 space-y-3">
-        <p className="text-xs text-gray-500">
-          Purge all game data for a PTU/EPTU channel. The version row is preserved so users don't need to reselect after new data is loaded.
-        </p>
-        <div className="flex items-center gap-2">
-          <select
-            value={channel}
-            onChange={(e) => { setChannel(e.target.value); setConfirming(false) }}
-            className="px-3 py-2 bg-sc-darker border border-sc-border rounded text-sm text-gray-200 focus:outline-none focus:ring-1 focus:ring-sc-accent/50"
-          >
-            <option value="PTU">PTU</option>
-            <option value="EPTU">EPTU</option>
-          </select>
-          <button
-            onClick={handlePurge}
-            disabled={purging}
-            className={`flex items-center gap-2 text-sm px-3 py-2 rounded font-medium transition-colors disabled:opacity-50 ${
-              confirming
-                ? 'bg-sc-danger text-white hover:bg-sc-danger/80'
-                : 'btn-primary'
-            }`}
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            {purging ? 'Purging...' : confirming ? `Confirm purge ${channel}?` : `Purge ${channel} Data`}
-          </button>
-          {confirming && (
-            <button
-              onClick={() => setConfirming(false)}
-              className="text-xs text-gray-500 hover:text-gray-300"
-            >
-              Cancel
-            </button>
-          )}
-        </div>
-        {result && (
-          <p className={`text-xs font-mono ${result.type === 'success' ? 'text-sc-success' : 'text-sc-danger'}`}>
-            {result.message}
-          </p>
-        )}
+    <Section
+      id="admin-preview-data"
+      title="Preview channel data"
+      description="Delete every table’s data for a preview channel. The channel stays listed, so players who chose it keep their choice when new data is loaded."
+    >
+      <div className="flex flex-wrap items-end gap-3">
+        <Select
+          label="Channel"
+          value={channel}
+          onChange={setChannel}
+          options={[{ value: 'PTU', label: 'PTU' }, { value: 'EPTU', label: 'EPTU' }]}
+        />
+        <Button variant="secondary" disabled={busy} onClick={() => setAsking(true)}>
+          {busy ? 'Clearing…' : `Clear ${channel} data`}
+        </Button>
       </div>
-    </PanelSection>
+      <Message result={result} />
+      <ConfirmAction
+        open={asking}
+        onOpenChange={setAsking}
+        title={`Clear ${channel} data?`}
+        confirmLabel={`Clear ${channel} data`}
+        onConfirm={purge}
+      >
+        <p>
+          Every {channel} row is deleted from every game data table. Players on {channel} see nothing until its data is
+          loaded again. This can’t be undone.
+        </p>
+      </ConfirmAction>
+    </Section>
   )
 }
 
 export default function AdminVersions() {
   return (
     <div className="space-y-6">
-      <VersionControlPanel />
-      <PTUPurgePanel />
+      <DefaultVersion />
+      <PreviewData />
     </div>
   )
 }
