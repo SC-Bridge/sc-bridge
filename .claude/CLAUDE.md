@@ -67,8 +67,8 @@ React SPA. 41 page components including: `Dashboard`, `FleetTable`, `ShipDB`, `S
 `Insurance`, `Analysis`, `AnalysisHistory`, `Insights`, `Import`, `Account/`, `LootDB/`, `POI`, `POIDetail`,
 `Missions/`, `Orgs`, `OrgProfile`, `OrgSettings`, `Settings`, `Admin`, `UserManagement`,
 `SignIn/` (sign-in flows), `Shops/`, `Trade/`, `LawSystem`, `Careers`,
-`Mining/`, `PaintBrowser`, `NPCLoadouts`, `ArmorSetDetail`, `Crafting/`, `About`,
-`Privacy`, `Terms`, `NotFound`.
+`Mining/`, `PaintBrowser`, `NPCLoadouts`, `ArmorSetDetail`, `Crafting/`,
+`Site/` (About, Changelog, Privacy, Terms, Code signing, not found).
 
 **Public pages** (no login required): All Game Data pages (loot, POI, contracts, shops, trade, mining, NPC loadouts), all Reference pages (ships, paints, careers, reputation, law), About, crafting.
 
@@ -308,6 +308,13 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `ProviderButtons.jsx` — Google, GitHub, Discord, Twitch as kit buttons with the logo in the text colour (Gavin's call: no brand colours); the visible text is the provider, the accessible name "Sign in with Google". Better Auth answers `{ error }` without throwing; it is shown now (the old buttons ignored it)
 - `ForgotPassword.jsx`, `ResetPassword.jsx` (no token or `?error=INVALID_TOKEN` → ask for a new link; success → `/login` after 3 s), `TwoFactorVerify.jsx` (6-digit code or a backup code), `VerifyEmail.jsx` (resend shows its failure; it used to say nothing), `AcceptInvitation.jsx` (signed out: Sign in and Create an account come back here; a thrown request gets `ErrorState` with Try again)
 - `authFacts.js` — pure rules. `returnTo(state)` is the full address the player came from (path, query, hash; only this site, never a sign-in page). Every sign-in method returns there (Gavin's call): email, passkey, email link (`callbackURL`), providers (`callbackURL`) and two-factor, which reloads the page, so Login keeps the address in sessionStorage `signInReturnTo` (`rememberReturn` / `takeReturn`). Before plan 55 only email and passkey came back, without the query. `authErrorText` turns Better Auth codes into sentences (rate limiting by status 429); an unknown code gets the page's own fallback, never the raw message
+
+`Site/` holds the footer's pages and the not-found page, rebuilt on the Showroom kit in UX overhaul plan 56 (the old `pages/About.jsx`, `Changelog.jsx`, `Privacy.jsx`, `Terms.jsx`, `CodeSigning.jsx` and `NotFound.jsx` are gone). All six sit inside the app shell with no area bar: Privacy, Terms and Code signing used to open without it (Gavin's call):
+- `SiteDoc.jsx` — the long-page frame: `PageHeader`, then running text at 16 px in a `MEASURE` column (`max-w-[55ch]`, about 75 characters; `max-w-prose` held about 89 in the body font). Also `DocSection`, `TermList` (term, optional note, explanation), `StepList`, `Trademark`, `SupportEmail`, `docLink`, `useDocTitle`
+- `About.jsx` (same words and pictures, Gavin's call; the dogs' pink and amber badges are kit `Tag`s), `Changelog.jsx` (a section per day, the kind as a `Tag`; loading, empty and error with retry), `Privacy.jsx`, `Terms.jsx`, `CodeSigning.jsx` (the team as a `DataTable`) — the policy words are unchanged
+- `NotFound.jsx` — inside the shell (Gavin's call) with the address asked for, `PageSearch` and the five areas as a `LinkList` (flagged pages only while their flag is on). It answers any address, so it claims the Showroom frame with `useRebuiltPage()` from `shell/LegacyPage.jsx`
+- `siteFacts.js` — pure rules: changelog dates read as calendar dates, untitled entries left out and logged. `pages/changelogHelpers.js` (grouping, category words) stays where its test imports it
+- `shell/SiteSearch.jsx` exports `PageSearch`, the top-bar search at every width (both are `SearchBox`)
 
 ## Cron Jobs (wrangler.toml)
 

@@ -179,8 +179,9 @@ function useIds() {
   return { listId: `${base}-results`, optionId: (i) => `${base}-option-${i}` }
 }
 
-// The box in the top bar, from lg up. Its results drop down below it.
-export function InlineSearch() {
+// A search box whose results drop down below it. kind names it for tests and
+// styles; outer, field and panel place it.
+function SearchBox({ kind, outer, field, panel, label = LABEL }) {
   const box = useSearchBox()
   const { listId, optionId } = useIds()
   const [focused, setFocused] = useState(false)
@@ -189,13 +190,13 @@ export function InlineSearch() {
 
   return (
     <div
-      data-search="inline"
-      className="relative hidden lg:block"
+      data-search={kind}
+      className={`relative ${outer}`}
       onFocus={() => setFocused(true)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}
     >
       <SearchField
-        label={LABEL}
+        label={label}
         placeholder="Search ships, items, places"
         value={box.query}
         onChange={(v) => { box.setQuery(v); setDismissed(false) }}
@@ -213,18 +214,28 @@ export function InlineSearch() {
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-activedescendant={open && box.flat.length > 0 ? optionId(box.active) : undefined}
-        className="w-72"
+        className={field}
       />
       {open && (
         <div
           data-testid="search-panel"
-          className="absolute right-0 top-full z-50 mt-2 max-h-[70vh] w-[28rem] overflow-y-auto rounded-xl border border-line bg-surface-card p-2 shadow-xl"
+          className={`absolute top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-line bg-surface-card p-2 shadow-xl ${panel}`}
         >
           <SearchResults box={box} listId={listId} optionId={optionId} />
         </div>
       )}
     </div>
   )
+}
+
+// The box in the top bar, from lg up. Its results drop down below it.
+export function InlineSearch() {
+  return <SearchBox kind="inline" outer="hidden lg:block" field="w-72" panel="right-0 w-[28rem]" />
+}
+
+// The same search on a page (the not-found page), at every width.
+export function PageSearch({ label = LABEL, className = '' }) {
+  return <SearchBox kind="page" label={label} outer={className} field="w-full" panel="inset-x-0" />
 }
 
 // Below lg: a Search button that opens the search full screen on phones and

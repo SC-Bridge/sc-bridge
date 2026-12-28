@@ -293,5 +293,14 @@
   "src/pages/SignIn/ResetPassword.jsx",
   "src/pages/SignIn/TwoFactorVerify.jsx",
   "src/pages/SignIn/VerifyEmail.jsx",
-  "src/pages/SignIn/AcceptInvitation.jsx"
+  "src/pages/SignIn/AcceptInvitation.jsx",
+  "src/pages/Site/SiteDoc.jsx",
+  "src/pages/Site/siteFacts.js",
+  "src/pages/Site/About.jsx",
+  "src/pages/Site/Changelog.jsx",
+  "src/pages/Site/Privacy.jsx",
+  "src/pages/Site/Terms.jsx",
+  "src/pages/Site/CodeSigning.jsx",
+  "src/pages/Site/NotFound.jsx",
+  "src/pages/changelogHelpers.js"
 ]
