@@ -1,53 +1,78 @@
-import React, { useState, useEffect, useCallback } from 'react'
-import { Upload, Trash2, Power, Loader, FileText, Pencil, Save, X, RefreshCw } from 'lucide-react'
-import PanelSection from '../../components/PanelSection'
-import ConfirmDialog from '../../components/ConfirmDialog'
+import { useState, useEffect, useCallback } from 'react'
+import Section from '../Settings/Section'
+import Button from '../../ui/Button'
+import TextField from '../../ui/TextField'
+import TextArea from '../../ui/TextArea'
+import FileDrop from '../../ui/FileDrop'
+import Tag from '../../ui/Tag'
+import LoadingState from '../../ui/LoadingState'
+import ErrorState from '../../ui/ErrorState'
+import EmptyState from '../../ui/EmptyState'
+import readText from '../../lib/readText'
+import { Message, ok, failed } from '../Account/accountParts'
+import ConfirmAction from './ConfirmAction'
+import { adminRequest } from './adminApi'
+import { iniKeyCount } from './adminFacts'
 
-// Admin management for community localization overlay packs:
-// upload/replace (PUT), activate/deactivate (PATCH), delete (DELETE).
-export default function AdminPacks() {
-  const [packs, setPacks] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [form, setForm] = useState({ name: '', label: '', description: '', version_code: '', content: '' })
-  const [uploading, setUploading] = useState(false)
-  const [busyName, setBusyName] = useState(null)
-  const [message, setMessage] = useState(null)
-  const [deleteTarget, setDeleteTarget] = useState(null)
-  const [editName, setEditName] = useState(null)
-  const [editForm, setEditForm] = useState({ label: '', description: '', sort_order: 0 })
+const PACK = (name) => `/api/admin/localization/overlay-pack/${encodeURIComponent(name)}`
+const EMPTY_FORM = { name: '', label: '', description: '', version_code: '', content: '' }
 
-  const load = useCallback(async () => {
-    setLoading(true)
+function BaseFile() {
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState(null)
+
+  const ingest = async () => {
+    setBusy(true)
+    setResult(null)
     try {
-      const res = await fetch('/api/admin/localization/overlay-packs', { credentials: 'same-origin' })
-      if (!res.ok) throw new Error('Failed to load packs')
-      const data = await res.json()
-      setPacks(data.packs || [])
-    } catch (e) {
-      setMessage({ type: 'error', text: e.message })
+      const body = await adminRequest('/api/admin/localization/ingest', { method: 'POST' })
+      const delta = body.delta >= 0 ? `+${body.delta}` : String(body.delta)
+      setResult(ok(body.status === 'ingested'
+        ? `Refreshed ${body.versionCode} from ${body.source}: ${body.keyCount} keys (${delta}).`
+        : `Not refreshed (${body.status}): ${body.reason}`))
+    } catch (err) {
+      setResult(failed(err, 'Unable to refresh the base file.'))
     } finally {
-      setLoading(false)
+      setBusy(false)
     }
-  }, [])
+  }
 
-  useEffect(() => { load() }, [load])
+  return (
+    <Section
+      id="admin-base-file"
+      title="Localization base file"
+      description="The game’s own global.ini for the default version, from the community sources. It refreshes every hour on the live site; refresh it here to test or to force it."
+    >
+      <Button variant="secondary" disabled={busy} onClick={ingest}>{busy ? 'Refreshing…' : 'Refresh the base file now'}</Button>
+      <Message result={result} />
+    </Section>
+  )
+}
 
-  const flash = (type, text) => { setMessage({ type, text }); setTimeout(() => setMessage(null), 4000) }
+function UploadPack({ onUploaded }) {
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [fileName, setFileName] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState(null)
+  const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }))
 
-  const onFile = (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => setForm((f) => ({ ...f, content: String(reader.result || '') }))
-    reader.readAsText(file)
+  const onFile = async (file) => {
+    try {
+      const content = await readText(file)
+      setForm((f) => ({ ...f, content }))
+      setFileName(file.name)
+    } catch (err) {
+      setResult(failed(err, 'The file could not be read.'))
+    }
   }
 
   const upload = async () => {
     if (!form.name || !form.label || !form.version_code || form.content.length < 10) {
-      flash('error', 'Name, label, version, and pack content (>10 chars) are required')
+      setResult(failed(null, 'A name, label, version and the pack’s lines are needed.'))
       return
     }
-    setUploading(true)
+    setBusy(true)
+    setResult(null)
     try {
       const params = new URLSearchParams({ name: form.name, label: form.label, version_code: form.version_code })
       if (form.description) params.set('description', form.description)
@@ -58,229 +83,181 @@ export default function AdminPacks() {
         body: form.content,
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || 'Upload failed')
-      flash('success', `Stored '${form.name}' — ${data.keyCount} keys, ${data.sizeKB}KB`)
-      setForm({ name: '', label: '', description: '', version_code: form.version_code, content: '' })
-      load()
-    } catch (e) {
-      flash('error', e.message)
+      if (!res.ok) throw new Error(data.error || 'The upload failed.')
+      setResult(ok(`Saved ${form.name}: ${data.keyCount} keys, ${data.sizeKB} KB.`))
+      setForm({ ...EMPTY_FORM, version_code: form.version_code })
+      setFileName(null)
+      onUploaded()
+    } catch (err) {
+      setResult(failed(err, 'The upload failed.'))
     } finally {
-      setUploading(false)
+      setBusy(false)
     }
   }
 
-  const toggle = async (pack) => {
-    setBusyName(pack.name)
-    try {
-      const res = await fetch(`/api/admin/localization/overlay-pack/${encodeURIComponent(pack.name)}`, {
-        method: 'PATCH',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_active: !pack.is_active }),
-      })
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Toggle failed')
-      load()
-    } catch (e) {
-      flash('error', e.message)
-    } finally {
-      setBusyName(null)
-    }
+  const keys = iniKeyCount(form.content)
+  return (
+    <Section id="admin-upload-pack" title="Upload or replace a pack" description="A pack with the same name replaces the one already stored.">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Name (a–z, 0–9 and hyphens)" value={form.name} onChange={set('name')} placeholder="starstrings" />
+        <TextField label="Label" value={form.label} onChange={set('label')} placeholder="MrKraken StarStrings" />
+        <TextField label="Game version" value={form.version_code} onChange={set('version_code')} placeholder="4.10.3-live" />
+        <TextField label="Description (optional)" value={form.description} onChange={set('description')} />
+      </div>
+      <FileDrop label="Load a .ini file" accept=".ini,.txt" fileName={fileName} onFile={onFile} />
+      <TextArea label={`Or paste the lines (${keys.toLocaleString('en-US')} key${keys === 1 ? '' : 's'})`} value={form.content} onChange={set('content')} rows={6} placeholder="key=value" />
+      <Button disabled={busy} onClick={upload}>{busy ? 'Uploading…' : 'Upload the pack'}</Button>
+      <Message result={result} />
+    </Section>
+  )
+}
+
+function PackRow({ pack, busy, onToggle, onSave, onDelete }) {
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState(null)
+
+  const startEdit = () => {
+    setForm({ label: pack.label || '', description: pack.description || '', sort_order: String(pack.sort_order ?? 0) })
+    setEditing(true)
+  }
+  const save = async () => {
+    if (await onSave(pack, form)) setEditing(false)
   }
 
-  const startEdit = (p) => {
-    setEditName(p.name)
-    setEditForm({ label: p.label || '', description: p.description || '', sort_order: p.sort_order ?? 0 })
-  }
-
-  const saveMeta = async () => {
-    const name = editName
-    setBusyName(name)
-    try {
-      const res = await fetch(`/api/admin/localization/overlay-pack/${encodeURIComponent(name)}`, {
-        method: 'PATCH',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          label: editForm.label,
-          description: editForm.description || null,
-          sort_order: Number(editForm.sort_order) || 0,
-        }),
-      })
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed')
-      setEditName(null)
-      load()
-    } catch (e) {
-      flash('error', e.message)
-    } finally {
-      setBusyName(null)
-    }
-  }
-
-  const [ingesting, setIngesting] = useState(false)
-  const ingestNow = async () => {
-    setIngesting(true)
-    try {
-      const res = await fetch('/api/admin/localization/ingest', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-      })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(body.error || 'Ingest failed')
-      const detail = body.status === 'ingested'
-        ? `refreshed ${body.versionCode} from ${body.source} — ${body.keyCount} keys (Δ${body.delta >= 0 ? '+' : ''}${body.delta})`
-        : `${body.status}: ${body.reason}`
-      flash('success', `Base ingest — ${detail}`)
-    } catch (e) {
-      flash('error', e.message)
-    } finally {
-      setIngesting(false)
-    }
-  }
-
-  const doDelete = async () => {
-    const name = deleteTarget?.name
-    setDeleteTarget(null)
-    if (!name) return
-    setBusyName(name)
-    try {
-      const res = await fetch(`/api/admin/localization/overlay-pack/${encodeURIComponent(name)}`, {
-        method: 'DELETE',
-        credentials: 'same-origin',
-      })
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Delete failed')
-      flash('success', `Deleted '${name}'`)
-      load()
-    } catch (e) {
-      flash('error', e.message)
-    } finally {
-      setBusyName(null)
-    }
+  if (editing) {
+    return (
+      <li className="space-y-4 py-4">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <TextField label="Label" value={form.label} onChange={(v) => setForm((f) => ({ ...f, label: v }))} />
+          <TextField label="Description" value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} />
+          <TextField label="Order" type="number" inputMode="numeric" value={form.sort_order} onChange={(v) => setForm((f) => ({ ...f, sort_order: v }))} />
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Button disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save changes'}</Button>
+          <Button variant="secondary" disabled={busy} onClick={() => setEditing(false)}>Cancel</Button>
+        </div>
+      </li>
+    )
   }
 
   return (
-    <div className="space-y-4">
-      {message && (
-        <p className={`text-xs font-mono ${message.type === 'success' ? 'text-sc-success' : 'text-sc-danger'}`}>{message.text}</p>
-      )}
-
-      <PanelSection title="Localization Base (auto-ingest)" icon={RefreshCw}>
-        <div className="p-4 flex items-center justify-between gap-3">
-          <p className="text-xs text-gray-500">Pull a fresh vanilla base global.ini from the community sources (BeltaKoda → Dymerz) for the current default version. Runs hourly in production; trigger it here to test or force a refresh.</p>
-          <button onClick={ingestNow} disabled={ingesting} className="btn-primary flex items-center gap-2 text-sm px-3 py-2 shrink-0 disabled:opacity-50">
-            {ingesting ? <Loader className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-            {ingesting ? 'Ingesting…' : 'Refresh base now'}
-          </button>
+    <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-base font-semibold text-ink">{pack.label}</span>
+          <span data-code className="font-mono text-sm text-ink-muted">{pack.name}</span>
+          <Tag strong={!!pack.is_active}>{pack.is_active ? 'On' : 'Off'}</Tag>
         </div>
-      </PanelSection>
+        <p className="text-sm text-ink-muted">
+          {[pack.version_code, pack.key_count != null && `${Number(pack.key_count).toLocaleString('en-US')} keys`, `order ${pack.sort_order ?? 0}`].filter(Boolean).join(', ')}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" disabled={busy} onClick={startEdit}>Edit<span className="sr-only"> {pack.label}</span></Button>
+        <Button variant="secondary" disabled={busy} onClick={() => onToggle(pack)}>
+          {pack.is_active ? 'Turn off' : 'Turn on'}<span className="sr-only"> {pack.label}</span>
+        </Button>
+        <Button variant="secondary" disabled={busy} onClick={() => onDelete(pack)}>Delete<span className="sr-only"> {pack.label}</span></Button>
+      </div>
+    </li>
+  )
+}
 
-      <PanelSection title="Upload / Replace Pack" icon={Upload}>
-        <div className="p-4 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              placeholder="name (a-z0-9-, e.g. starstrings)"
-              className="px-3 py-2 bg-sc-darker border border-sc-border rounded text-sm text-gray-200 focus:outline-none focus:ring-1 focus:ring-sc-accent/50" />
-            <input value={form.label} onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
-              placeholder="Label (e.g. MrKraken StarStrings)"
-              className="px-3 py-2 bg-sc-darker border border-sc-border rounded text-sm text-gray-200 focus:outline-none focus:ring-1 focus:ring-sc-accent/50" />
-            <input value={form.version_code} onChange={(e) => setForm((f) => ({ ...f, version_code: e.target.value }))}
-              placeholder="version_code (e.g. 4.8.0-live)"
-              className="px-3 py-2 bg-sc-darker border border-sc-border rounded text-sm text-gray-200 focus:outline-none focus:ring-1 focus:ring-sc-accent/50" />
-            <input value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="description (optional)"
-              className="px-3 py-2 bg-sc-darker border border-sc-border rounded text-sm text-gray-200 focus:outline-none focus:ring-1 focus:ring-sc-accent/50" />
-          </div>
-          <div className="flex items-center gap-2 text-xs text-gray-500">
-            <label className="flex items-center gap-1.5 cursor-pointer text-gray-400 hover:text-gray-200">
-              <FileText className="w-3.5 h-3.5" />
-              <span>Load .ini file</span>
-              <input type="file" accept=".ini,.txt" onChange={onFile} className="hidden" />
-            </label>
-            <span>or paste below · {form.content.split('\n').filter((l) => l.includes('=')).length} keys</span>
-          </div>
-          <textarea value={form.content} onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
-            rows={6} placeholder="key=value lines…"
-            className="w-full px-3 py-2 bg-black/40 border border-sc-border rounded text-xs font-mono text-gray-200 focus:outline-none focus:ring-1 focus:ring-sc-accent/50 resize-y" />
-          <button onClick={upload} disabled={uploading} className="btn-primary flex items-center gap-2 text-sm px-3 py-2 disabled:opacity-50">
-            {uploading ? <Loader className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-            {uploading ? 'Uploading…' : 'Upload Pack'}
-          </button>
-        </div>
-      </PanelSection>
+// Community localization packs (UX overhaul plan 57): upload or replace
+// (PUT), turn on or off and edit (PATCH), delete (DELETE).
+export default function AdminPacks() {
+  const [packs, setPacks] = useState(null)
+  const [loadError, setLoadError] = useState(false)
+  const [busyName, setBusyName] = useState(null)
+  const [result, setResult] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
 
-      <PanelSection title={`Packs (${packs.length})`} icon={FileText}>
-        <div className="p-4">
-          {loading ? (
-            <div className="flex justify-center py-6"><Loader className="w-5 h-5 animate-spin text-sc-accent" /></div>
-          ) : packs.length === 0 ? (
-            <p className="text-xs text-gray-500 text-center py-6">No packs loaded yet.</p>
-          ) : (
-            <div className="divide-y divide-sc-border">
-              {packs.map((p) => (
-                <div key={p.name} className="py-2">
-                  {editName === p.name ? (
-                    <div className="flex items-start gap-2">
-                      <div className="flex-1 space-y-1.5">
-                        <input value={editForm.label} onChange={(e) => setEditForm((f) => ({ ...f, label: e.target.value }))}
-                          placeholder="label"
-                          className="w-full px-2 py-1 bg-sc-darker border border-sc-accent/30 rounded text-sm text-gray-200 focus:outline-none focus:border-sc-accent/60" />
-                        <input value={editForm.description} onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
-                          placeholder="description"
-                          className="w-full px-2 py-1 bg-sc-darker border border-sc-border rounded text-xs text-gray-300 focus:outline-none focus:border-sc-accent/40" />
-                        <input type="number" value={editForm.sort_order} onChange={(e) => setEditForm((f) => ({ ...f, sort_order: e.target.value }))}
-                          placeholder="sort order"
-                          className="w-28 px-2 py-1 bg-sc-darker border border-sc-border rounded text-xs text-gray-300 focus:outline-none focus:border-sc-accent/40" />
-                      </div>
-                      <button onClick={saveMeta} disabled={busyName === p.name}
-                        className="p-1.5 rounded bg-sc-accent/15 text-sc-accent border border-sc-accent/30 cursor-pointer disabled:opacity-40" title="Save">
-                        {busyName === p.name ? <Loader className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                      </button>
-                      <button onClick={() => setEditName(null)} disabled={busyName === p.name}
-                        className="p-1.5 rounded border border-white/[0.08] text-gray-400 cursor-pointer disabled:opacity-40" title="Cancel">
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm text-gray-200">{p.label}</span>
-                          <code className="text-[10px] font-mono text-gray-500">{p.name}</code>
-                          {!p.is_active && <span className="text-[9px] uppercase px-1 py-0.5 rounded bg-gray-700/50 text-gray-400">inactive</span>}
-                        </div>
-                        <div className="text-[11px] text-gray-500">{p.version_code} · {p.key_count} keys · sort {p.sort_order ?? 0}</div>
-                      </div>
-                      <button onClick={() => startEdit(p)} disabled={busyName === p.name}
-                        className="p-1.5 rounded border border-white/[0.08] text-gray-500 hover:text-sc-accent cursor-pointer disabled:opacity-40" title="Edit metadata">
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button onClick={() => toggle(p)} disabled={busyName === p.name}
-                        className={`p-1.5 rounded border cursor-pointer disabled:opacity-40 ${p.is_active ? 'border-sc-accent/30 text-sc-accent' : 'border-white/[0.08] text-gray-500'}`}
-                        title={p.is_active ? 'Deactivate' : 'Activate'}>
-                        {busyName === p.name ? <Loader className="w-4 h-4 animate-spin" /> : <Power className="w-4 h-4" />}
-                      </button>
-                      <button onClick={() => setDeleteTarget(p)} disabled={busyName === p.name}
-                        className="p-1.5 rounded border border-white/[0.08] text-gray-500 hover:text-sc-danger cursor-pointer disabled:opacity-40" title="Delete">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </PanelSection>
+  const load = useCallback(async () => {
+    setLoadError(false)
+    try {
+      const data = await adminRequest('/api/admin/localization/overlay-packs')
+      setPacks(data.packs || [])
+    } catch {
+      setLoadError(true)
+    }
+  }, [])
 
-      <ConfirmDialog
+  useEffect(() => { load() }, [load])
+
+  const change = async (pack, body, fallback) => {
+    setBusyName(pack.name)
+    setResult(null)
+    try {
+      await adminRequest(PACK(pack.name), { method: 'PATCH', body })
+      await load()
+      return true
+    } catch (err) {
+      setResult(failed(err, fallback))
+      return false
+    } finally {
+      setBusyName(null)
+    }
+  }
+
+  const toggle = (pack) => change(pack, { is_active: !pack.is_active }, `Unable to turn ${pack.label} ${pack.is_active ? 'off' : 'on'}.`)
+  const save = (pack, form) => change(pack, {
+    label: form.label,
+    description: form.description || null,
+    sort_order: Number(form.sort_order) || 0,
+  }, `Unable to save ${pack.label}.`)
+
+  const remove = async () => {
+    const pack = deleteTarget
+    setDeleteTarget(null)
+    setBusyName(pack.name)
+    setResult(null)
+    try {
+      await adminRequest(PACK(pack.name), { method: 'DELETE' })
+      setResult(ok(`Deleted ${pack.label}.`))
+      await load()
+    } catch (err) {
+      setResult(failed(err, `Unable to delete ${pack.label}.`))
+    } finally {
+      setBusyName(null)
+    }
+  }
+
+  let list
+  if (loadError) list = <ErrorState title="Unable to load the packs" onRetry={load} />
+  else if (!packs) list = <LoadingState label="Loading the packs" />
+  else if (packs.length === 0) list = <EmptyState title="No packs yet" description="Upload one above." />
+  else {
+    list = (
+      <ul aria-label="Packs" className="divide-y divide-line">
+        {packs.map((p) => (
+          <PackRow key={p.name} pack={p} busy={busyName === p.name} onToggle={toggle} onSave={save} onDelete={setDeleteTarget} />
+        ))}
+      </ul>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <BaseFile />
+      <UploadPack onUploaded={load} />
+      <Section id="admin-packs" title={packs ? `Packs (${packs.length})` : 'Packs'}>
+        <Message result={result} />
+        {list}
+      </Section>
+      <ConfirmAction
         open={!!deleteTarget}
-        onConfirm={doDelete}
-        onCancel={() => setDeleteTarget(null)}
-        title="Delete Pack"
-        message={`Delete overlay pack "${deleteTarget?.label}" (${deleteTarget?.name})? This removes its metadata and stored content. Users with it enabled will simply stop getting its overrides.`}
-        confirmLabel="Delete"
-        variant="danger"
-      />
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+        title={deleteTarget ? `Delete ${deleteTarget.label}?` : ''}
+        confirmLabel="Delete the pack"
+        onConfirm={remove}
+      >
+        {deleteTarget && (
+          <p>
+            The pack {deleteTarget.label} (<span data-code className="font-mono text-ink">{deleteTarget.name}</span>) and its lines are
+            deleted. Players who turned it on stop getting its changes.
+          </p>
+        )}
+      </ConfirmAction>
     </div>
   )
 }

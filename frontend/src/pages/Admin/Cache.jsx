@@ -1,46 +1,47 @@
-import React, { useState } from 'react'
-import { Trash2 } from 'lucide-react'
-import PanelSection from '../../components/PanelSection'
-import ConfirmDialog from '../../components/ConfirmDialog'
+import { useState } from 'react'
+import Section from '../Settings/Section'
+import Select from '../../ui/Select'
+import Button from '../../ui/Button'
+import { Message } from '../Account/accountParts'
 import { useSession } from '../../lib/auth-client'
+import ConfirmAction from './ConfirmAction'
 
 // Aligned with the real `cachedJson()` call sites in src/routes/* (verified
 // 2026-05-18 — prior labels like `gd:vehicles`, `gd:loot`, `gd:factions`,
 // `gd:contracts` matched ZERO actual keys, silently no-op'd on purge).
 //
-// "All Cache" lives at the BOTTOM so the default (first) selection is the
-// safer "All Game Data" prefix — the default previously was "All Cache" which
-// made a single mis-click nuke the entire KV namespace (F274).
+// The whole cache is the last entry, so the default (the first) is the safer
+// "All game data": with the whole cache first, one slip emptied every key.
 const CACHE_PREFIXES = [
-  { value: 'gd:',            label: 'All Game Data' },
-  // Game Data sub-prefixes (gd:* keys live under here)
-  { value: 'gd:npc-loadout', label: 'NPC Loadouts' },
-  { value: 'gd:shops',       label: 'Shops + inventory' },
-  { value: 'gd:missions',    label: 'Missions + mission-givers' },
-  { value: 'gd:mission-giver',label: 'Mission Givers' },
+  { value: 'gd:',            label: 'All game data' },
+  // Parts of the game data (gd:*)
+  { value: 'gd:npc-loadout', label: 'NPC loadouts' },
+  { value: 'gd:shops',       label: 'Shops and stock' },
+  { value: 'gd:missions',    label: 'Missions and mission givers' },
+  { value: 'gd:mission-giver',label: 'Mission givers' },
   { value: 'gd:faction',     label: 'Factions' },
-  { value: 'gd:poi',         label: 'POIs' },
-  { value: 'gd:weapon-racks',label: 'Weapon Racks' },
-  { value: 'gd:suit-lockers',label: 'Suit Lockers' },
+  { value: 'gd:poi',         label: 'Locations' },
+  { value: 'gd:weapon-racks',label: 'Weapon racks' },
+  { value: 'gd:suit-lockers',label: 'Suit lockers' },
   { value: 'gd:crafting',    label: 'Crafting' },
-  { value: 'gd:trade',       label: 'Trade Commodities' },
+  { value: 'gd:trade',       label: 'Trade commodities' },
   { value: 'gd:mining',      label: 'Mining' },
   { value: 'gd:law',         label: 'Law' },
   { value: 'gd:careers',     label: 'Careers' },
   { value: 'gd:reputation',  label: 'Reputation' },
-  { value: 'gd:fps-gear',    label: 'FPS Gear' },
-  // Top-level non-gd prefixes
-  { value: 'ships:',         label: 'Ships (list + detail)' },
+  { value: 'gd:fps-gear',    label: 'FPS gear' },
+  // Other prefixes
+  { value: 'ships:',         label: 'Ships (list and detail)' },
   { value: 'paints:',        label: 'Paints' },
-  { value: 'loadout:',       label: 'Loadouts (components + modules)' },
-  { value: 'loot:',          label: 'Loot (items, sets, locations)' },
-  { value: 'contracts:',     label: 'Contracts (Wikelo/GFS/Ruto)' },
+  { value: 'loadout:',       label: 'Loadouts (components and modules)' },
+  { value: 'loot:',          label: 'Loot (items, sets, places)' },
+  { value: 'contracts:',     label: 'Contracts (Wikelo, GFS, Ruto)' },
   { value: 'components:',    label: 'Components' },
-  { value: 'renders:',       label: 'Renders (large view variants)' },
+  { value: 'renders:',       label: 'Renders (large views)' },
   { value: 'patches:',       label: 'Patches' },
   { value: 'localization:',  label: 'Localization' },
-  { value: 'public-fleet:',  label: 'Public fleet share pages' },
-  { value: '',               label: 'All Cache (danger)' },
+  { value: 'public-fleet:',  label: 'Shared fleet pages' },
+  { value: '',               label: 'The whole cache' },
 ]
 
 // Each batch deletes up to ~900 keys; this caps a runaway loop, not a real purge.
@@ -59,10 +60,14 @@ async function describeFailure(res) {
   return `Purge failed: HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}${reason}`
 }
 
+// A label inside a sentence: 'All game data' reads 'all game data'; 'NPC loadouts' stays.
+const inSentence = (label) => (/^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label)
+
+const OPTIONS = CACHE_PREFIXES.map((p) => ({ value: p.value, label: p.value ? `${p.label} (${p.value}*)` : p.label }))
+
 function CachePurgePanel() {
-  // Default to the safer "All Game Data" prefix (first entry). Users have to
-  // explicitly select "All Cache (danger)" at the bottom of the list to nuke
-  // everything. All purges go through ConfirmDialog (F274).
+  // The first entry, "All Game Data", is the default; the whole cache is the
+  // last entry. Every purge asks first.
   const [prefix, setPrefix] = useState(CACHE_PREFIXES[0].value)
   const [purging, setPurging] = useState(false)
   const [result, setResult] = useState(null)
@@ -95,8 +100,7 @@ function CachePurgePanel() {
         deleted += data.deleted
         setProgress(deleted)
         if (data.complete !== false || !data.cursor) {
-          setResult({ type: 'success', message: `Purged ${deleted} key${deleted !== 1 ? 's' : ''}` })
-          setTimeout(() => setResult(null), 4000)
+          setResult({ kind: 'ok', text: `Purged ${deleted} key${deleted !== 1 ? 's' : ''}` })
           return
         }
         cursor = data.cursor
@@ -104,7 +108,7 @@ function CachePurgePanel() {
       throw new Error(`Purge stopped after ${MAX_PURGE_BATCHES} batches; more keys remain`)
     } catch (err) {
       const partial = deleted > 0 ? ` (${deleted} key${deleted !== 1 ? 's' : ''} deleted before the failure)` : ''
-      setResult({ type: 'error', message: `${err.message}${partial}` })
+      setResult({ kind: 'error', text: `${err.message}${partial}` })
     } finally {
       setPurging(false)
       setProgress(0)
@@ -112,49 +116,32 @@ function CachePurgePanel() {
   }
 
   return (
-    <PanelSection title="KV Cache" icon={Trash2}>
-      <div className="p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <select
-            value={prefix}
-            onChange={(e) => setPrefix(e.target.value)}
-            className="flex-1 px-3 py-2 bg-sc-darker border border-sc-border rounded text-sm text-gray-200 focus:outline-none focus:ring-1 focus:ring-sc-accent/50"
-          >
-            {CACHE_PREFIXES.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.label}{p.value ? ` (${p.value}*)` : ''}
-              </option>
-            ))}
-          </select>
-          <button
-            onClick={() => setConfirming(true)}
-            disabled={purging}
-            className="btn-primary flex items-center gap-2 text-sm px-3 py-2 disabled:opacity-50"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            {purging ? `Purging... ${progress || ''}`.trim() : 'Purge'}
-          </button>
-        </div>
-        {result && (
-          <p className={`text-xs font-mono ${result.type === 'success' ? 'text-sc-success' : 'text-sc-danger'}`}>
-            {result.message}
-          </p>
-        )}
+    <Section
+      id="admin-cache"
+      title="Cache"
+      description="Public game data answers are kept for a day. Purge a part when its data changed, so the next request reads the database and keeps a fresh answer."
+    >
+      <div className="flex flex-wrap items-end gap-3">
+        <Select label="What to purge" value={prefix} onChange={setPrefix} options={OPTIONS} className="min-w-0 flex-1 sm:max-w-md" />
+        <Button variant="secondary" disabled={purging} onClick={() => setConfirming(true)}>
+          {purging ? `Purging… ${progress || ''}`.trim() : 'Purge'}
+        </Button>
       </div>
-      <ConfirmDialog
+      <Message result={result} />
+      <ConfirmAction
         open={confirming}
+        onOpenChange={setConfirming}
+        title={isAllCache ? 'Purge the whole cache?' : `Purge ${inSentence(selectedLabel)}?`}
+        confirmLabel={isAllCache ? 'Purge all cache' : 'Purge'}
         onConfirm={doPurge}
-        onCancel={() => setConfirming(false)}
-        title={isAllCache ? 'Purge ALL Cache' : 'Purge Cache'}
-        message={
-          isAllCache
-            ? 'This will drop every KV cache entry site-wide. The next request to each cached endpoint will hit the DB and write a fresh cache entry. Continue?'
-            : `Purge KV entries matching "${prefix}*" (${selectedLabel})?`
-        }
-        confirmLabel={isAllCache ? 'Purge All Cache' : 'Purge'}
-        variant={isAllCache ? 'danger' : 'warning'}
-      />
-    </PanelSection>
+      >
+        <p>
+          {isAllCache
+            ? 'Every cached answer on the site is deleted. The next request to each page reads the database and keeps a fresh answer.'
+            : <>Every cached answer whose key starts <span data-code className="font-mono text-ink">{prefix}</span> is deleted. The next request for it reads the database.</>}
+        </p>
+      </ConfirmAction>
+    </Section>
   )
 }
 
@@ -166,12 +153,12 @@ export default function AdminCache() {
   const role = session?.user?.role
   if (role !== 'super_admin') {
     return (
-      <PanelSection title="KV Cache" icon={Trash2}>
-        <p className="p-4 text-sm text-gray-400">
-          Purging the KV cache requires the super_admin role. You are signed in as{' '}
-          <span className="font-mono text-gray-200">{role || 'unknown'}</span>.
+      <Section id="admin-cache" title="Cache">
+        <p className="max-w-prose text-base text-ink-muted">
+          Purging the cache requires the super_admin role. You are signed in as{' '}
+          <span data-code className="font-mono text-ink">{role || 'unknown'}</span>.
         </p>
-      </PanelSection>
+      </Section>
     )
   }
   return <CachePurgePanel />

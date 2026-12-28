@@ -1,58 +1,14 @@
-import React from 'react'
-import { Link } from 'react-router-dom'
-import { Tag, Image, RefreshCw, Trash2, Ticket } from 'lucide-react'
+import LinkList from '../../ui/LinkList'
 
 const SECTIONS = [
-  {
-    to: '/admin/versions',
-    icon: Tag,
-    title: 'Versions',
-    description: 'Flip default game version, purge PTU data',
-  },
-  {
-    to: '/admin/data',
-    icon: Image,
-    title: 'Data',
-    description: 'Add concept ships, manage image captures + media library',
-  },
-  {
-    to: '/admin/sync',
-    icon: RefreshCw,
-    title: 'Sync',
-    description: 'Manual RSI/UEX sync triggers + history',
-  },
-  {
-    to: '/admin/cache',
-    icon: Trash2,
-    title: 'Cache',
-    description: 'Purge SC_BRIDGE_CACHE KV',
-  },
-  {
-    to: '/admin/users',
-    icon: Ticket,
-    title: 'Users',
-    description: 'Generate invite links',
-  },
+  { key: 'versions', label: 'Versions', to: '/admin/versions', detail: 'Choose the game version players see, and clear a preview channel’s data.' },
+  { key: 'data', label: 'Data', to: '/admin/data', detail: 'Add a concept ship, sort the pictures the sync captured, and keep the item picture library.' },
+  { key: 'sync', label: 'Sync', to: '/admin/sync', detail: 'Run the RSI and UEX syncs by hand, and see how recent syncs went.' },
+  { key: 'cache', label: 'Cache', to: '/admin/cache', detail: 'Clear cached answers so the next request reads the database.' },
+  { key: 'packs', label: 'Packs', to: '/admin/packs', detail: 'Upload and switch community localization packs, and refresh the base file.' },
+  { key: 'users', label: 'Users', to: '/admin/users', detail: 'Change roles, ban, delete or sign in as an account, and make invite links.' },
 ]
 
 export default function AdminOverview() {
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      {SECTIONS.map(({ to, icon: Icon, title, description }) => (
-        <Link
-          key={to}
-          to={to}
-          className="bg-sc-darker border border-sc-border rounded p-4 hover:border-sc-accent/40 transition-colors block"
-        >
-          <div className="flex items-start gap-3">
-            <Icon className="w-5 h-5 text-sc-accent mt-0.5 shrink-0" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <h3 className="text-sm font-display tracking-wider uppercase text-gray-200 mb-1">{title}</h3>
-              <p className="text-xs text-gray-500">{description}</p>
-            </div>
-          </div>
-        </Link>
-      ))}
-    </div>
-  )
+  return <LinkList label="Admin sections" items={SECTIONS} />
 }

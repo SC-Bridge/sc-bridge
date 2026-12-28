@@ -302,5 +302,22 @@
   "src/pages/Site/Terms.jsx",
   "src/pages/Site/CodeSigning.jsx",
   "src/pages/Site/NotFound.jsx",
-  "src/pages/changelogHelpers.js"
+  "src/pages/changelogHelpers.js",
+  "src/pages/Admin/index.jsx",
+  "src/pages/Admin/Overview.jsx",
+  "src/pages/Admin/Versions.jsx",
+  "src/pages/Admin/Data.jsx",
+  "src/pages/Admin/ConceptShip.jsx",
+  "src/pages/Admin/ImageCaptures.jsx",
+  "src/pages/Admin/MatchDialog.jsx",
+  "src/pages/Admin/ItemMedia.jsx",
+  "src/pages/Admin/Sync.jsx",
+  "src/pages/Admin/Cache.jsx",
+  "src/pages/Admin/Packs.jsx",
+  "src/pages/Admin/Users.jsx",
+  "src/pages/Admin/Accounts.jsx",
+  "src/pages/Admin/AdminSignedOut.jsx",
+  "src/pages/Admin/ConfirmAction.jsx",
+  "src/pages/Admin/adminApi.js",
+  "src/pages/Admin/adminFacts.js"
 ]
