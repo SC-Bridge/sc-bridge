@@ -57,7 +57,7 @@ export const AREAS = [
 ]
 
 // Routes outside the five areas (navigation.md, "Outside the five areas").
-// The footer's pages keep rendering without the shell, as today.
+// The footer's pages sit in the shell with no area bar (since plan 56).
 export const ROUTE_GROUPS = [
   ...AREAS,
   { id: 'account', matches: under(['/account', '/settings', '/admin', '/users', '/ui-kit']) },

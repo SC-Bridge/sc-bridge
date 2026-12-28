@@ -1,13 +1,14 @@
-// Helpers for the changelog page (#124).
+// Helpers for the changelog page (issue 124; rebuilt in UX overhaul plan 56).
+// A category is named in words; the page shows it as a kit Tag.
 
 export const CATEGORY_META = {
-  feature: { label: 'New', badge: 'border-sc-accent2/30 text-sc-accent2 bg-sc-accent2/10' },
-  improvement: { label: 'Improved', badge: 'border-sc-accent/30 text-sc-accent bg-sc-accent/10' },
-  fix: { label: 'Fixed', badge: 'border-amber-500/30 text-amber-300 bg-amber-500/10' },
+  feature: { label: 'New' },
+  improvement: { label: 'Improved' },
+  fix: { label: 'Fixed' },
 }
 
 export function categoryMeta(category) {
-  return CATEGORY_META[category] || { label: category || 'Change', badge: 'border-gray-500/30 text-gray-400 bg-gray-500/10' }
+  return CATEGORY_META[category] || { label: category || 'Change' }
 }
 
 // Group published entries by entry_date, preserving the server's newest-first
