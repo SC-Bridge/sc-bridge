@@ -66,8 +66,7 @@ data, and item stats. Deployed as a Cloudflare Worker with a D1 database and Rea
 React SPA. 41 page components including: `Dashboard`, `FleetTable`, `ShipDB`, `ShipDetail`,
 `Insurance`, `Analysis`, `AnalysisHistory`, `Insights`, `Import`, `Account/`, `LootDB/`, `POI`, `POIDetail`,
 `Missions/`, `Orgs`, `OrgProfile`, `OrgSettings`, `Settings`, `Admin`, `UserManagement`,
-`Login`, `Register`, `ForgotPassword`, `ResetPassword`, `TwoFactorVerify`, `VerifyEmail`,
-`AcceptInvitation`, `Shops/`, `Trade/`, `LawSystem`, `Careers`,
+`SignIn/` (sign-in flows), `Shops/`, `Trade/`, `LawSystem`, `Careers`,
 `Mining/`, `PaintBrowser`, `NPCLoadouts`, `ArmorSetDetail`, `Crafting/`, `About`,
 `Privacy`, `Terms`, `NotFound`.
 
@@ -276,7 +275,7 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `CreateOp.jsx` — the New op form: name, kind of op (`Select` from `/ops/types`), plan, and "Make a join link now" (Gavin's call), which calls `shareOpLink` straight after. The old Org / Private / Public choice is gone: the API never took it
 - `OpDetail.jsx` — `/orgs/:slug/ops/:opId`: `Breadcrumb`, the op, the actions the player may take (join, start, finish and split the pay, share or renew the join link, leave, cancel; share, renew and cancel ask first in a Dialog), a status or alert message for each, the join link panel for those who manage it, Crew, Ships (linked to `/ships/:slug`), The take (log what you made) and Pay (Mark paid). The old page crashed on every load: a `useState` after its early returns. Signed out, `RequireFeature` then `RequireAuth signedOut={<OpSignedOut />}`
 - `RateCrewDialog.jsx` — rate a crewmate on a finished op: a kit `Segmented` 1 to 5 for each of four things (Gavin's call) and a comment
-- `JoinOp.jsx` — `/join/:code`: the op and Join the op (one step, then the op page). Signed out, Sign in passes `state.from`, so email sign-in comes back to the link (Gavin's call; Discord and Google sign-in still land on home until plan 55). 404 and 410 say the link doesn't work or has run out. Joining by link also makes the player a member of the org (`src/routes/ops.ts`), and the page says so
+- `JoinOp.jsx` — `/join/:code`: the op and Join the op (one step, then the op page). Signed out, Sign in passes `state.from`, so sign-in comes back to the link (Gavin's call; since plan 55 every sign-in method does). 404 and 410 say the link doesn't work or has run out. Joining by link also makes the player a member of the org (`src/routes/ops.ts`), and the page says so
 - `opFacts.js` — pure rules: status words, what a player may do (`opPermissions`), crew, ships, take, pay, times, the join link and its expiry
 - `ui/LinkButton.jsx` takes `state` since plan 51 (for sign-in links that come back)
 
@@ -301,6 +300,14 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - `securityFacts.js` — pure rules: password checks (same rules as before), device names (iPhones were labelled macOS before), live sessions, the TOTP key, passkey names
 - Better Auth's client answers `{ data, error }` rather than throwing: `authCall` in `accountApi.js` turns `error` into a thrown Error. The old page ignored it, so a wrong current password said "Password changed"
 - Panels reuse `pages/Settings/Section.jsx`
+
+`SignIn/` holds the sign-in and account flows, rebuilt on the Showroom kit in UX overhaul plan 55 (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/2fa`, `/verify-email`, `/accept-invitation`; the old `pages/Login.jsx` etc. and `components/SocialLoginButtons.jsx` are gone). The routes are outside the app shell:
+- `AuthLayout.jsx` — the frame: SC Bridge home link, one card with `PageHeader`, a footer line; sets the tab title. Also `Notice` (an alert or status line), `linkClass` and `lineLinkClass` (a 44 px link on its own line)
+- `Login.jsx` — email and password, then "Other ways to sign in": `ProviderButtons`, passkey, and "Email me a sign-in link" in a `Disclosure`. An unconfirmed email (`EMAIL_NOT_VERIFIED`) shows "Send the confirmation link again" (Gavin's call). Create an account passes the router state on
+- `Register.jsx` — name, email, password (rules from `Account/securityFacts` `checkNewPassword`), terms `Checkbox`; `signUp.email` gets `callbackURL`, so the confirmation link comes back to where the player started; then `/verify-email` with the email as state
+- `ProviderButtons.jsx` — Google, GitHub, Discord, Twitch as kit buttons with the logo in the text colour (Gavin's call: no brand colours); the visible text is the provider, the accessible name "Sign in with Google". Better Auth answers `{ error }` without throwing; it is shown now (the old buttons ignored it)
+- `ForgotPassword.jsx`, `ResetPassword.jsx` (no token or `?error=INVALID_TOKEN` → ask for a new link; success → `/login` after 3 s), `TwoFactorVerify.jsx` (6-digit code or a backup code), `VerifyEmail.jsx` (resend shows its failure; it used to say nothing), `AcceptInvitation.jsx` (signed out: Sign in and Create an account come back here; a thrown request gets `ErrorState` with Try again)
+- `authFacts.js` — pure rules. `returnTo(state)` is the full address the player came from (path, query, hash; only this site, never a sign-in page). Every sign-in method returns there (Gavin's call): email, passkey, email link (`callbackURL`), providers (`callbackURL`) and two-factor, which reloads the page, so Login keeps the address in sessionStorage `signInReturnTo` (`rememberReturn` / `takeReturn`). Before plan 55 only email and passkey came back, without the query. `authErrorText` turns Better Auth codes into sentences (rate limiting by status 429); an unknown code gets the page's own fallback, never the raw message
 
 ## Cron Jobs (wrangler.toml)
 

@@ -15,10 +15,10 @@ import AppShell from './shell/AppShell'
 import LegacyPage from './shell/LegacyPage'
 
 import Dashboard from './pages/Dashboard'
-import Login from './pages/Login'
-import Register from './pages/Register'
-import ForgotPassword from './pages/ForgotPassword'
-import ResetPassword from './pages/ResetPassword'
+import Login from './pages/SignIn/Login'
+import Register from './pages/SignIn/Register'
+import ForgotPassword from './pages/SignIn/ForgotPassword'
+import ResetPassword from './pages/SignIn/ResetPassword'
 
 const FleetTable = lazy(() => import('./pages/FleetTable'))
 const FleetSignedOut = lazy(() => import('./pages/FleetTable/FleetSignedOut'))
@@ -41,8 +41,8 @@ const UiKit = lazy(() => import('./pages/UiKit'))
 const UserManagement = lazy(() => import('./pages/UserManagement'))
 const Account = lazy(() => import('./pages/Account'))
 const AccountSignedOut = lazy(() => import('./pages/Account/AccountSignedOut'))
-const TwoFactorVerify = lazy(() => import('./pages/TwoFactorVerify'))
-const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
+const TwoFactorVerify = lazy(() => import('./pages/SignIn/TwoFactorVerify'))
+const VerifyEmail = lazy(() => import('./pages/SignIn/VerifyEmail'))
 const Privacy = lazy(() => import('./pages/Privacy'))
 const PublicFleet = lazy(() => import('./pages/PublicFleet'))
 const Terms = lazy(() => import('./pages/Terms'))
@@ -55,7 +55,7 @@ const OrgSettings = lazy(() => import('./pages/OrgSettings'))
 const OpDetail = lazy(() => import('./pages/OrgOps/OpDetail'))
 const JoinOp = lazy(() => import('./pages/OrgOps/JoinOp'))
 const OpSignedOut = lazy(() => import('./pages/OrgOps/OpSignedOut'))
-const AcceptInvitation = lazy(() => import('./pages/AcceptInvitation'))
+const AcceptInvitation = lazy(() => import('./pages/SignIn/AcceptInvitation'))
 const Missions = lazy(() => import('./pages/Missions'))
 const LootDB = lazy(() => import('./pages/LootDB'))
 const ItemDetail = lazy(() => import('./pages/LootDB/ItemDetail'))

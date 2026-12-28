@@ -283,5 +283,15 @@
   "src/pages/Account/TwoFactorTab.jsx",
   "src/pages/Account/PasskeysTab.jsx",
   "src/pages/Account/SessionsTab.jsx",
-  "src/pages/Account/securityFacts.js"
+  "src/pages/Account/securityFacts.js",
+  "src/pages/SignIn/AuthLayout.jsx",
+  "src/pages/SignIn/ProviderButtons.jsx",
+  "src/pages/SignIn/authFacts.js",
+  "src/pages/SignIn/Login.jsx",
+  "src/pages/SignIn/Register.jsx",
+  "src/pages/SignIn/ForgotPassword.jsx",
+  "src/pages/SignIn/ResetPassword.jsx",
+  "src/pages/SignIn/TwoFactorVerify.jsx",
+  "src/pages/SignIn/VerifyEmail.jsx",
+  "src/pages/SignIn/AcceptInvitation.jsx"
 ]
