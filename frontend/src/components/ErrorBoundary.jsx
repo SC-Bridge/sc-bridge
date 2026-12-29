@@ -1,4 +1,5 @@
 import React from 'react'
+import Button from '../ui/Button'
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -23,25 +24,22 @@ export default class ErrorBoundary extends React.Component {
       this.state.error?.message?.includes('Loading chunk')
 
     return (
-      <div className="min-h-screen flex items-center justify-center bg-sc-dark text-gray-400">
-        <div className="text-center p-8 space-y-4 max-w-sm">
+      <div role="alert" className="flex min-h-screen items-center justify-center bg-surface-page text-ink-muted">
+        <div className="max-w-sm space-y-4 p-8 text-center">
           {isChunkError ? (
             <>
-              <p className="text-white font-display tracking-wide">App Updated</p>
-              <p className="text-sm">A new version is available. Reload to continue.</p>
+              <p className="font-display text-lg font-semibold text-ink">App Updated</p>
+              <p className="text-base">A new version is available. Reload to continue.</p>
             </>
           ) : (
             <>
-              <p className="text-sc-danger font-display tracking-wide">Something went wrong</p>
-              <p className="text-sm text-gray-500">An unexpected error occurred. Please refresh the page.</p>
+              <p className="font-display text-lg font-semibold text-ink">Something went wrong</p>
+              <p className="text-base">An unexpected error occurred. Please refresh the page.</p>
             </>
           )}
-          <button
-            onClick={() => window.location.reload()}
-            className="btn-primary mt-2"
-          >
+          <Button onClick={() => window.location.reload()} className="mt-2">
             Reload
-          </button>
+          </Button>
         </div>
       </div>
     )

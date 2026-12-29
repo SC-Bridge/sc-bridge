@@ -168,11 +168,11 @@ export default function Hangar() {
 
           <div role="group" aria-label="Item kind" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
             <Pill selected={kindFilter === 'all'} onClick={() => set({ kind: '' })} className="shrink-0">
-              All <span className="text-ink-muted">{items.length.toLocaleString('en-US')}</span>
+              All <span className="opacity-80">{items.length.toLocaleString('en-US')}</span>
             </Pill>
             {kinds.map((k) => (
               <Pill key={k} selected={kindFilter === k} onClick={() => set({ kind: k })} className="shrink-0">
-                {kindLabel(k)} <span className="text-ink-muted">{counts[k].toLocaleString('en-US')}</span>
+                {kindLabel(k)} <span className="opacity-80">{counts[k].toLocaleString('en-US')}</span>
               </Pill>
             ))}
           </div>

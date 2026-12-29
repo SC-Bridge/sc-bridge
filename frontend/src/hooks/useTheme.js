@@ -1,10 +1,13 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { createContext, createElement, useContext, useState, useEffect, useRef, useCallback } from 'react'
 import { useSession } from '../lib/auth-client'
 import { usePreferences, setPreferences as persistPreferences } from './useAPI'
 
 // Themes a player may pick. Must match `var allowed` in the boot script in
-// index.html (a test checks this). Only dark until the switch ships in plan 58.
-export const THEMES = ['dark']
+// index.html (a test checks this). Dark stays the default (plan 58).
+export const THEMES = ['dark', 'light']
+
+// The browser bar colour on phones: each theme's page background (--bg-page).
+const BAR_COLOUR = { dark: '#15171b', light: '#eceef1' }
 
 const STORAGE_KEY = 'theme'
 const FALLBACK = 'dark'
@@ -50,6 +53,7 @@ export default function useTheme(allowed = THEMES) {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOUR[theme])
   }, [theme])
 
   const setTheme = useCallback((next) => {
@@ -60,4 +64,16 @@ export default function useTheme(allowed = THEMES) {
   }, [allowed, isLoggedIn])
 
   return { theme, setTheme }
+}
+
+const ThemeContext = createContext(null)
+
+// One theme for the whole app: App renders this once, and the light/dark
+// switch in the account menu and the phone menu reads it with useThemeChoice.
+export function ThemeProvider({ children }) {
+  return createElement(ThemeContext.Provider, { value: useTheme() }, children)
+}
+
+export function useThemeChoice() {
+  return useContext(ThemeContext) ?? { theme: FALLBACK, setTheme: () => {} }
 }

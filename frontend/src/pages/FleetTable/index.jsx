@@ -274,7 +274,7 @@ export default function FleetTable() {
           <div role="group" aria-label="Ship category" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
             {CATEGORIES.map(({ key, label }) => (
               <Pill key={key} selected={f.category === key} onClick={() => set({ category: key })} className="shrink-0">
-                {label} <span className="text-ink-muted">{counts[key] ?? 0}</span>
+                {label} <span className="opacity-80">{counts[key] ?? 0}</span>
               </Pill>
             ))}
           </div>

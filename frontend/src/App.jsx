@@ -6,7 +6,9 @@ import RequireAuth from './components/RequireAuth'
 import RequireFeature from './components/RequireFeature'
 import RequireRole from './components/RequireRole'
 import useFontPreference from './hooks/useFontPreference'
-import useTheme from './hooks/useTheme'
+import { ThemeProvider } from './hooks/useTheme'
+import Button from './ui/Button'
+import { focusRing } from './ui/focusRing'
 import { useVersionSkewGuard } from './hooks/useVersionSkewGuard'
 import { authClient, useSession } from './lib/auth-client'
 import { TimezoneProvider } from './hooks/useTimezone'
@@ -98,15 +100,11 @@ function VersionSkewToast() {
   return (
     <div
       data-testid="skew-toast"
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2 bg-sc-panel border border-sc-border rounded-lg shadow-lg text-sm text-gray-200"
+      role="status"
+      className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-line bg-surface-card px-4 py-2 text-sm text-ink shadow-lg"
     >
       <span>SC Bridge has been updated.</span>
-      <button
-        onClick={reloadNow}
-        className="px-3 py-1 bg-sc-accent/15 hover:bg-sc-accent/25 text-sc-accent rounded text-xs font-display tracking-wide uppercase transition-colors"
-      >
-        Reload
-      </button>
+      <Button onClick={reloadNow}>Reload</Button>
     </div>
   )
 }
@@ -117,7 +115,7 @@ function ImpersonationBanner() {
   if (!isImpersonating) return null
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between gap-4 px-4 py-2 bg-amber-500 text-amber-950 text-sm font-medium">
+    <div role="status" className="fixed left-0 right-0 top-0 z-50 flex items-center justify-between gap-4 bg-ink px-4 py-2 text-sm font-medium text-surface-page">
       <span>
         Impersonating: <strong>{sessionData.user.name || sessionData.user.email}</strong>
       </span>
@@ -126,9 +124,9 @@ function ImpersonationBanner() {
           await authClient.admin.stopImpersonating()
           window.location.href = '/users'
         }}
-        className="px-3 py-1 bg-amber-950/20 hover:bg-amber-950/30 rounded text-xs font-display tracking-wide uppercase transition-colors"
+        className={`min-h-11 rounded-lg border border-surface-page px-4 text-sm font-medium ${focusRing}`}
       >
-        Stop Impersonating
+        Stop impersonating
       </button>
     </div>
   )
@@ -136,9 +134,9 @@ function ImpersonationBanner() {
 
 export default function App() {
   useFontPreference()
-  useTheme()
 
   return (
+    <ThemeProvider>
     <TimezoneProvider>
     <PrivacyModeProvider>
     <Routes>
@@ -152,8 +150,8 @@ export default function App() {
       <Route path="/accept-invitation" element={<Suspense fallback={<LoadingState fullScreen />}><AcceptInvitation /></Suspense>} />
       <Route path="/u/:handle/fleet" element={<Suspense fallback={<LoadingState fullScreen />}><PublicFleet /></Suspense>} />
 
-      {/* App routes — inside the app shell (UX overhaul plan 11). Pages not
-          yet rebuilt render in LegacyPage, which keeps today's look. */}
+      {/* App routes — inside the app shell (UX overhaul plan 11), each in
+          the Showroom page frame. */}
       <Route
         path="*"
         element={
@@ -239,5 +237,6 @@ export default function App() {
     </Routes>
     </PrivacyModeProvider>
     </TimezoneProvider>
+    </ThemeProvider>
   )
 }

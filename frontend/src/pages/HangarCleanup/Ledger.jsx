@@ -107,7 +107,7 @@ export default function Ledger({ rows, decisions, onDecide, onDecideMany, open, 
       <div role="group" aria-label="Pledge type" className="flex flex-wrap gap-2">
         {CATEGORIES.map((c) => {
           const n = base.filter((r) => r.cat === c).length
-          return n ? <Pill key={c} selected={cats.has(c)} onClick={() => toggleCat(c)}>{c} <span className="text-ink-muted">{n}</span></Pill> : null
+          return n ? <Pill key={c} selected={cats.has(c)} onClick={() => toggleCat(c)}>{c} <span className="opacity-80">{n}</span></Pill> : null
         })}
       </div>
       <FilterBar

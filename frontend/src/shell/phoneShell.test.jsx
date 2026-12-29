@@ -104,7 +104,7 @@ describe('phone menu sheet', () => {
     renderShell('/')
     const sheet = await openMenu()
     const account = within(sheet).getByRole('list', { name: 'Account' })
-    expect(within(account).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sign in', 'Register'])
+    expect(within(account).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sign in', 'Register', 'Light theme'])
     const lists = within(sheet).getAllByRole('list')
     expect(lists[lists.length - 1]).toBe(account)
   })
@@ -114,7 +114,7 @@ describe('phone menu sheet', () => {
     renderShell('/')
     const sheet = await openMenu()
     const account = within(sheet).getByRole('list', { name: 'Account' })
-    expect(within(account).getAllByRole('button').map((b) => b.textContent)).toEqual(['Account', 'Settings', 'Admin', 'Sign out'])
+    expect(within(account).getAllByRole('button').map((b) => b.textContent)).toEqual(['Account', 'Settings', 'Admin', 'Light theme', 'Sign out'])
   })
 
   it('closes and opens the page when an account entry is tapped', async () => {
