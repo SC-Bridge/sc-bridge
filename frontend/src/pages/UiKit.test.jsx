@@ -52,11 +52,6 @@ describe('UiKit preview', () => {
     await user.click(within(light).getByRole('button', { name: 'Open sheet' }))
     expect(light.contains(screen.getByRole('dialog', { name: 'Filters' }))).toBe(true)
   })
-
-  it('is in the style guard list', () => {
-    const listed = JSON.parse(readFileSync(resolve(process.cwd(), 'src/ui/rebuilt-files.json'), 'utf8'))
-    expect(listed).toContain('src/pages/UiKit.jsx')
-  })
 })
 
 describe('theme tokens can be scoped to an element', () => {

@@ -5,7 +5,7 @@ import ErrorBoundary from './ErrorBoundary'
 import AvatarCropDialog from './AvatarCropDialog'
 
 // UX overhaul plan 58: shared pieces outside the pages moved onto the theme
-// colours, so they read in dark and light. The style guard (ui/rebuilt-files.json)
+// colours, so they read in dark and light. The style guard (ui/styleGuard.test.js)
 // keeps the old greys out; these check what the player meets.
 
 vi.mock('react-easy-crop', () => ({ default: () => <div data-testid="cropper" /> }))

@@ -1,4 +1,4 @@
-// Pure armour stat engine (#200 slice 2). Crafting quality expresses itself
+// Pure armour stat engine (issue 200 slice 2). Crafting quality expresses itself
 // through three recipe modifier keys (same STAT_INFO family the Quality Sim
 // uses): armor_damagemitigation scales every resistance (capped at 1.0 = full
 // absorb), armor_temperaturemax/min scale the survivable temperature band

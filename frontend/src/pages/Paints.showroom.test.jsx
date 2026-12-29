@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import PaintBrowser from './PaintBrowser'
 import PaintDetail from './PaintDetail'
@@ -256,14 +254,5 @@ describe('Paint detail', () => {
     state.detail = ok({ ...DETAIL, description: null, manufacturer_name: null, uuid: null })
     const { container } = at('/paints/valiant')
     expect(container.textContent).not.toMatch(/undefined|NaN|null/)
-  })
-})
-
-describe('Paints files', () => {
-  it('lists the rebuilt files in the style guard', () => {
-    const listed = JSON.parse(readFileSync(resolve(process.cwd(), 'src/ui/rebuilt-files.json'), 'utf8'))
-    for (const f of ['src/pages/PaintBrowser.jsx', 'src/pages/PaintDetail.jsx', 'src/pages/Paints/paintImages.js']) {
-      expect(listed).toContain(f)
-    }
   })
 })

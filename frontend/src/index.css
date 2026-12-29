@@ -13,13 +13,14 @@
 
   body {
     @apply antialiased;
-    background: linear-gradient(180deg, #09131f 0%, #0d1b2a 40%, #0f1e30 100%);
+    background: var(--bg-page);
     min-height: 100vh;
   }
 
-  /* Global focus-visible ring for keyboard navigation */
+  /* Global focus-visible ring for keyboard navigation (kit parts add their
+   * own, the same as this, through ui/focusRing). */
   :focus-visible {
-    @apply outline-none ring-2 ring-sc-accent ring-offset-2 ring-offset-sc-panel;
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-surface-page;
   }
 
   /* Screen-reader only utility */
@@ -34,33 +35,30 @@
 
   /* Skip link — visible only on focus */
   .skip-link {
-    @apply fixed top-0 left-0 z-[100] bg-sc-accent text-sc-darker font-display font-semibold text-sm px-4 py-2 rounded-br-lg;
+    @apply fixed top-0 left-0 z-[100] bg-ink text-surface-page font-display font-semibold text-sm px-4 py-2 rounded-br-lg;
     transform: translateY(-100%);
     transition: transform 0.2s;
   }
   .skip-link:focus {
     transform: translateY(0);
-    @apply outline-none ring-2 ring-white;
+    @apply outline-none ring-2 ring-accent;
   }
 
+  /* Scrollbars in the theme's colours */
   ::-webkit-scrollbar {
-    width: var(--scrollbar-width);
-    height: var(--scrollbar-width);
+    width: 8px;
+    height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-    border-radius: var(--radius-sm);
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: var(--radius-sm);
-    border: 1px solid rgba(255, 255, 255, 0.03);
+    background: var(--line);
+    border-radius: 4px;
   }
-  ::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
-  }
+  ::-webkit-scrollbar-thumb:hover,
   ::-webkit-scrollbar-thumb:active {
-    background: var(--scrollbar-thumb-active);
+    background: var(--ink-muted);
   }
   ::-webkit-scrollbar-corner {
     background: transparent;
@@ -69,7 +67,7 @@
   /* Firefox */
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-color: var(--line) transparent;
   }
 }
 
@@ -81,138 +79,6 @@
     background:
       radial-gradient(75% 50% at 50% 96%, var(--bg-floor) 0%, transparent 72%),
       linear-gradient(180deg, var(--bg-raised) 0%, var(--bg-raised) 45%, var(--bg-page) 100%);
-  }
-
-  .panel {
-    @apply bg-sc-panel/90 backdrop-blur-sm border border-sc-border rounded-lg transition-all duration-200;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  }
-
-  .panel-hover {
-    @apply panel;
-  }
-  .panel-hover:hover {
-    @apply border-sc-accent/30 -translate-y-0.5;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(34, 211, 238, 0.1);
-  }
-
-  .panel-header {
-    @apply px-5 py-3 border-b border-sc-border font-display font-semibold text-sm uppercase tracking-widest text-sc-accent2;
-  }
-
-  .badge {
-    @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-medium;
-  }
-
-  .badge-lti {
-    @apply bg-sc-lti/20 text-sc-lti border border-sc-lti/30;
-  }
-
-  .badge-nonlti {
-    @apply bg-gray-600/30 text-gray-400 border border-gray-500/30;
-  }
-
-  .badge-warbond {
-    @apply bg-sc-accent/20 text-sc-accent border border-sc-accent/40;
-  }
-
-  .badge-size {
-    @apply bg-sc-accent2/15 text-sc-accent2 border border-sc-accent2/25;
-  }
-
-  .stat-card {
-    @apply panel p-4 flex flex-col gap-1;
-  }
-
-  .stat-value {
-    /* No font-bold here: with the old one-weight display font it forced a
-     * synthetic bold that drew "0" as a tofu square in Chromium (F218/F232). */
-    @apply text-2xl font-display text-white;
-  }
-
-  .stat-label {
-    @apply text-sm font-mono uppercase tracking-wider text-sc-accent2;
-  }
-
-  .btn {
-    @apply px-4 py-2 rounded font-display font-semibold text-sm uppercase tracking-wider transition-all duration-200;
-  }
-
-  .btn:active {
-    transform: scale(0.97);
-  }
-
-  .btn-primary {
-    @apply btn bg-sc-accent text-sc-darker border border-sc-accent hover:bg-sc-accent/85;
-    box-shadow: 0 2px 8px rgba(34, 211, 238, 0.25);
-  }
-
-  .btn-primary:hover {
-    box-shadow: 0 4px 16px rgba(34, 211, 238, 0.35);
-  }
-
-  .btn-secondary {
-    @apply btn bg-sc-accent2/15 text-sc-accent2 border border-sc-accent2/40 hover:bg-sc-accent2/25 hover:border-sc-accent2/60;
-  }
-
-  .btn-danger {
-    @apply btn bg-sc-danger/20 text-sc-danger border border-sc-danger/40 hover:bg-sc-danger/30;
-  }
-
-  .btn-ghost {
-    @apply btn text-gray-400 hover:text-sc-accent2 hover:bg-sc-accent2/10;
-  }
-
-  .table-header {
-    @apply text-xs font-mono uppercase tracking-wider text-sc-accent2 text-left px-3 py-2;
-  }
-
-  .table-cell {
-    @apply px-3 py-2.5 text-sm border-t border-sc-border/50;
-  }
-
-  .glow-line {
-    @apply h-px bg-gradient-to-r from-transparent via-sc-accent/30 to-transparent;
-  }
-
-  .bg-grid {
-    background-image: radial-gradient(rgba(91, 155, 213, 0.08) 1px, transparent 1px);
-    background-size: 20px 20px;
-  }
-
-  .status-bar {
-    @apply h-1.5 rounded-full bg-sc-border/30 overflow-hidden;
-  }
-  .status-bar-fill {
-    @apply h-full rounded-full transition-all duration-500;
-  }
-
-  .bento-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1rem;
-  }
-  @media (max-width: 1024px) {
-    .bento-grid { grid-template-columns: repeat(2, 1fr); }
-  }
-  @media (max-width: 640px) {
-    .bento-grid { grid-template-columns: 1fr; }
-    .bento-grid > * { grid-column: span 1 !important; }
-  }
-
-  .fleet-layout {
-    display: grid;
-    grid-template-columns: 1fr 380px;
-    gap: 1rem;
-    align-items: start;
-  }
-  @media (max-width: 1024px) {
-    .fleet-layout { grid-template-columns: 1fr; }
-  }
-
-  .fleet-row-selected {
-    @apply bg-sc-accent/5;
-    box-shadow: inset 3px 0 0 #22d3ee;
   }
 
   /* Shimmer skeleton for loading states */

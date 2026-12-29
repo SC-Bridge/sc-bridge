@@ -4,12 +4,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AREAS, ROUTE_GROUPS, groupForPath, areaForPath, visiblePages } from './navigation'
-import AppShell from './AppShell'
-import LegacyPage from './LegacyPage'
+import AppShell, { PageFrame } from './AppShell'
 
 // UX overhaul plan 11: the app shell at desktop width. Top bar with the five
 // areas, an area bar with the chosen area's pages, the account menu, the
-// footer, and LegacyPage, the page frame.
+// footer, and the page frame.
 
 let session = { data: null }
 let status = { data: { features: {} } }
@@ -223,17 +222,17 @@ describe('footer', () => {
 
 describe('old pages', () => {
   it('gives every page the Showroom width on the theme background (plan 58)', () => {
-    render(<MemoryRouter initialEntries={['/loot']}><LegacyPage><p>Old</p></LegacyPage></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/loot']}><PageFrame><p>Old</p></PageFrame></MemoryRouter>)
     const width = screen.getByText('Old').parentElement
     expect(width.className).toMatch(/(^|\s)max-w-7xl(\s|$)/)
     expect(width.parentElement.className).not.toMatch(/legacy-page/)
   })
 
   it('keeps the full-width pages full width', () => {
-    const { unmount } = render(<MemoryRouter initialEntries={['/fps-loadout']}><LegacyPage><p>Old</p></LegacyPage></MemoryRouter>)
+    const { unmount } = render(<MemoryRouter initialEntries={['/fps-loadout']}><PageFrame><p>Old</p></PageFrame></MemoryRouter>)
     expect(screen.getByText('Old').parentElement.className).not.toMatch(/max-w-7xl/)
     unmount()
-    render(<MemoryRouter initialEntries={['/components/shields']}><LegacyPage><p>Old</p></LegacyPage></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/components/shields']}><PageFrame><p>Old</p></PageFrame></MemoryRouter>)
     expect(screen.getByText('Old').parentElement.className).not.toMatch(/max-w-7xl/)
   })
 

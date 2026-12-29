@@ -8,7 +8,7 @@
  * The FPS-vs-Ship split for weapons keys on the BP_CRAFT tag's case:
  * CIG ships FPS weapon class names lowercase
  * (BP_CRAFT_behr_lmg_ballistic_01) and ship-mounted weapon class names
- * uppercase (BP_CRAFT_BANU_TachyonCannon_S1). Verified against the full
+ * capitals (BP_CRAFT_BANU_TachyonCannon_S1). Verified against the full
  * 4.8 PTU p4k — every BP follows this convention.
  */
 
@@ -33,8 +33,8 @@ export function deriveCategory(blueprint) {
   if (t === 'weapons') {
     const tag = blueprint.tag || ''
     const stripped = tag.replace(/^BP_CRAFT_/i, '')
-    // First char uppercase A-Z → ship weapon (vehicle class names ship
-    // uppercase). Lowercase or digit → FPS handheld.
+    // First char a capital A-Z → ship weapon (vehicle class names ship
+    // capitals). Lowercase or digit → FPS handheld.
     const first = stripped.charAt(0)
     if (first >= 'A' && first <= 'Z') return 'ship_weapon'
     return 'fps_weapon'

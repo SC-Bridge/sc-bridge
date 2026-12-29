@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import ItemImage from './ItemImage'
-import ShipImage from './ShipImage'
 
 const R = { hash: 'abc', width: 512, height: 512, view: 'front' }
 const RENDER_512 = 'https://renders.scbridge.app/abc/512.webp'
@@ -110,27 +109,5 @@ describe('ItemImage source changes', () => {
     expect(container.querySelector('img').className).toContain('opacity-100')
     rerender(<ItemImage src="https://x/b.jpg" alt="Thing" />)
     expect(container.querySelector('img').className).toContain('opacity-0')
-  })
-})
-
-describe('ShipImage wrapper', () => {
-  it('keeps the Rocket placeholder and variant banner without a render', () => {
-    const { container } = render(<ShipImage src="https://x/v.jpg" baseSrc="https://x/b.jpg" alt="Ship" />)
-    fireEvent.error(container.querySelector('img'))
-    fireEvent.load(container.querySelector('img'))
-    expect(screen.getByText('Variant image unavailable')).toBeInTheDocument()
-    expect(container.querySelector('svg')).toBeNull()
-  })
-
-  it('shows the Rocket icon placeholder on total failure', () => {
-    const { container } = render(<ShipImage src={null} alt="Ship" />)
-    expect(screen.getByRole('img', { name: 'Ship — image unavailable' })).toBeInTheDocument()
-    expect(container.querySelector('svg')).not.toBeNull()
-    expect(screen.queryByText('No image yet')).toBeNull()
-  })
-
-  it('prefers the render when given', () => {
-    const { container } = render(<ShipImage render={R} src="https://x/s.jpg" alt="Ship" />)
-    expect(container.querySelector('img').getAttribute('src')).toBe(RENDER_512)
   })
 })

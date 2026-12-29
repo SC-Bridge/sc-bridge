@@ -1,4 +1,4 @@
-// Per-kind bench behavior (#200 slice 2). ItemBench owns everything shared —
+// Per-kind bench behavior (issue 200 slice 2). ItemBench owns everything shared —
 // sliders, saved builds, divergence warning, layout; adapters answer the four
 // kind-specific questions: attachments?, how do config+quality become stats,
 // which grid renders them, and what the item's display identity is.

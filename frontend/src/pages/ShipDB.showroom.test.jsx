@@ -1,11 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
 import ShipDB, { SalvageableRedirect } from './ShipDB'
-import LegacyPage from '../shell/LegacyPage'
+import { PageFrame } from '../shell/AppShell'
 
 // Ship Database as a Showroom page (UX overhaul plan 15).
 
@@ -270,15 +268,8 @@ describe('pages of results', () => {
 
 describe('Showroom frame', () => {
   it('renders the Ship Database outside the legacy navy wrapper', () => {
-    render(<MemoryRouter initialEntries={['/ships']}><LegacyPage><p>New</p></LegacyPage></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/ships']}><PageFrame><p>New</p></PageFrame></MemoryRouter>)
     const node = screen.getByText('New')
     expect(node.closest('.legacy-page')).toBeNull()
-  })
-
-  it('lists the page in the style guard', () => {
-    const listed = JSON.parse(readFileSync(resolve(process.cwd(), 'src/ui/rebuilt-files.json'), 'utf8'))
-    for (const f of ['src/pages/ShipDB.jsx', 'src/pages/shipDatabase.js', 'src/pages/Ships/SizeLineup.jsx', 'src/ui/Pagination.jsx']) {
-      expect(listed).toContain(f)
-    }
   })
 })

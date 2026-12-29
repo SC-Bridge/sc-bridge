@@ -1,4 +1,3 @@
-import React from 'react'
 import { resolveAccountMarker } from '../lib/accounts'
 
 /**
@@ -17,7 +16,9 @@ export default function AccountMarker({ rsiAccountId, accounts, variant = 'card'
   const marker = resolveAccountMarker(rsiAccountId, accounts)
   if (!marker) return null
   const { name, initial, color } = marker
-  const avatarStyle = { backgroundColor: color, color: '#0b1220' }
+  // The swatch is the player's own account colour, the same in both themes,
+  // and every swatch in lib/accounts is light enough for black text.
+  const avatarStyle = { backgroundColor: color }
 
   if (variant === 'cell') {
     return (
@@ -26,7 +27,7 @@ export default function AccountMarker({ rsiAccountId, accounts, variant = 'card'
         aria-label={name}
         title={name}
         style={avatarStyle}
-        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold"
+        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold text-black"
       >
         {initial}
       </span>
@@ -54,7 +55,7 @@ export default function AccountMarker({ rsiAccountId, accounts, variant = 'card'
           data-testid="account-band"
           title={name}
           style={avatarStyle}
-          className="px-2 py-0.5 text-center text-[11px] font-semibold truncate"
+          className="px-2 py-0.5 text-center text-sm font-semibold text-black truncate"
         >
           {name}
         </div>
@@ -71,7 +72,7 @@ export default function AccountMarker({ rsiAccountId, accounts, variant = 'card'
         aria-label={name}
         title={name}
         style={avatarStyle}
-        className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shadow"
+        className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-black shadow"
       >
         {initial}
       </span>

@@ -14,7 +14,6 @@ import { authClient, useSession } from './lib/auth-client'
 import { TimezoneProvider } from './hooks/useTimezone'
 import { PrivacyModeProvider } from './hooks/usePrivacyMode'
 import AppShell from './shell/AppShell'
-import LegacyPage from './shell/LegacyPage'
 
 import Dashboard from './pages/Dashboard'
 import Login from './pages/SignIn/Login'
@@ -150,8 +149,8 @@ export default function App() {
       <Route path="/accept-invitation" element={<Suspense fallback={<LoadingState fullScreen />}><AcceptInvitation /></Suspense>} />
       <Route path="/u/:handle/fleet" element={<Suspense fallback={<LoadingState fullScreen />}><PublicFleet /></Suspense>} />
 
-      {/* App routes — inside the app shell (UX overhaul plan 11), each in
-          the Showroom page frame. */}
+      {/* App routes — inside the app shell (UX overhaul plan 11) and its
+          page frame. */}
       <Route
         path="*"
         element={
@@ -159,77 +158,75 @@ export default function App() {
             <ImpersonationBanner />
             <VersionSkewToast />
             <AppShell>
-              <LegacyPage>
-                <ErrorBoundary>
-                  <Suspense fallback={<LoadingState fullScreen />}>
-                    <Routes>
-                      {/* Public routes */}
-                      <Route path="/" element={<Dashboard />} />
+              <ErrorBoundary>
+                <Suspense fallback={<LoadingState fullScreen />}>
+                  <Routes>
+                    {/* Public routes */}
+                    <Route path="/" element={<Dashboard />} />
 
-                      {/* Public game data routes */}
-                      <Route path="/ships" element={<ShipDB />} />
-                      <Route path="/salvageable" element={<SalvageableRedirect />} />
-                      <Route path="/ships/:slug" element={<ShipDetail />} />
-                      <Route path="/paints" element={<PaintBrowser />} />
-                      <Route path="/paints/:slug" element={<PaintDetail />} />
-                      <Route path="/loot" element={<LootDB />} />
-                      <Route path="/loot/sets/:setSlug" element={<ArmorSetDetail />} />
-                      <Route path="/loot/:uuid/detail" element={<ItemDetail />} />
-                      <Route path="/loot/:uuid" element={<LootItemRedirect />} />
-                      <Route path="/poi" element={<POI />} />
-                      <Route path="/poi/at/:parentSlug" element={<LocationChildren />} />
-                      <Route path="/poi/:slug" element={<LocationDetail />} />
-                      <Route path="/poi/:type/:slug" element={<LocationDetail />} />
-                      <Route path="/missions" element={<Missions />} />
-                      <Route path="/contracts" element={<Navigate to="/missions" replace />} />
-                      <Route path="/shops" element={<Shops />} />
-                      <Route path="/trade" element={<Trade />} />
-                      <Route path="/mining" element={<Mining />} />
-                      <Route path="/mining/element/:id" element={<MiningElementDetail />} />
-                      <Route path="/mining/location/:id" element={<MiningLocationDetail />} />
-                      <Route path="/mining/:type/:id" element={<MiningEquipmentDetail />} />
-                      <Route path="/crafting" element={<Suspense fallback={<LoadingState fullScreen />}><Crafting /></Suspense>} />
-                      <Route path="/crafting/sim" element={<Suspense fallback={<LoadingState fullScreen />}><QualitySimPage /></Suspense>} />
-                      <Route path="/crafting/saved" element={<Suspense fallback={<LoadingState fullScreen />}><SavedBlueprints /></Suspense>} />
-                      <Route path="/missions/faction/:slug" element={<Suspense fallback={<LoadingState fullScreen />}><FactionDetail /></Suspense>} />
-                      <Route path="/missions/:key" element={<Suspense fallback={<LoadingState fullScreen />}><MissionDetail /></Suspense>} />
-                      <Route path="/crafting/:id" element={<Suspense fallback={<LoadingState fullScreen />}><BlueprintDetail /></Suspense>} />
-                      <Route path="/careers" element={<Careers />} />
-                      <Route path="/law" element={<LawSystem />} />
-                      <Route path="/npc-loadouts" element={<NPCLoadouts />} />
-                      <Route path="/components" element={<Navigate to="/components/weapons" replace />} />
-                      <Route path="/components/:type" element={<Suspense fallback={<LoadingState fullScreen />}><Components /></Suspense>} />
-                      <Route path="/about" element={<Suspense fallback={<LoadingState fullScreen />}><About /></Suspense>} />
-                      <Route path="/changelog" element={<Suspense fallback={<LoadingState fullScreen />}><Changelog /></Suspense>} />
-                      <Route path="/privacy" element={<Suspense fallback={<LoadingState fullScreen />}><Privacy /></Suspense>} />
-                      <Route path="/terms" element={<Suspense fallback={<LoadingState fullScreen />}><Terms /></Suspense>} />
-                      <Route path="/code-signing" element={<Suspense fallback={<LoadingState fullScreen />}><CodeSigning /></Suspense>} />
-                      <Route path="/loadout/:slug" element={<RequireAuth><Suspense fallback={<LoadingState fullScreen />}><Loadout /></Suspense></RequireAuth>} />
-                      <Route path="/fps-loadout" element={<RequireAuth><RequireFeature flag="fpsLoadout"><Suspense fallback={<LoadingState fullScreen />}><FpsLoadout /></Suspense></RequireFeature></RequireAuth>} />
-                      <Route path="/fleet" element={<RequireAuth signedOut={<FleetSignedOut />}><FleetTable /></RequireAuth>} />
-                      <Route path="/hangar" element={<RequireAuth signedOut={<HangarSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Hangar /></Suspense></RequireAuth>} />
-                      <Route path="/hangar-cleanup" element={<RequireFeature flag="hangarCleanup"><RequireAuth signedOut={<HangarCleanupSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><HangarCleanup /></Suspense></RequireAuth></RequireFeature>} />
-                      <Route path="/insurance" element={<RequireAuth signedOut={<InsuranceSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insurance /></Suspense></RequireAuth>} />
-                      <Route path="/insights" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
-                      <Route path="/analysis" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
-                      <Route path="/analysis/history" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
-                      <Route path="/sync-import" element={<RequireAuth signedOut={<SyncImportSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Import /></Suspense></RequireAuth>} />
-                      <Route path="/localization" element={<RequireAuth signedOut={<LocalizationSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><LocalizationBuilder /></Suspense></RequireAuth>} />
-                      <Route path="/settings" element={<RequireAuth signedOut={<SettingsSignedOut />}><Settings /></RequireAuth>} />
-                      <Route path="/account" element={<RequireAuth signedOut={<AccountSignedOut />}><Account /></RequireAuth>} />
-                      <Route path="/admin/*" element={<RequireAuth signedOut={<AdminSignedOut />}><RequireRole roles={["admin", "super_admin"]}><Admin /></RequireRole></RequireAuth>} />
-                      <Route path="/ui-kit" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><UiKit /></RequireRole></RequireAuth>} />
-                      <Route path="/users" element={<RequireAuth signedOut={<AdminSignedOut />}><RequireRole roles={["admin", "super_admin"]}><Admin /></RequireRole></RequireAuth>} />
-                      <Route path="/orgs" element={<RequireAuth signedOut={<OrgsSignedOut />}><Orgs /></RequireAuth>} />
-                      <Route path="/orgs/:slug" element={<RequireAuth signedOut={<OrgsSignedOut />}><OrgProfile /></RequireAuth>} />
-                      <Route path="/orgs/:slug/settings" element={<RequireAuth signedOut={<OrgSettingsSignedOut />}><OrgSettings /></RequireAuth>} />
-                      <Route path="/orgs/:slug/ops/:opId" element={<RequireFeature flag="ops"><RequireAuth signedOut={<OpSignedOut />}><OpDetail /></RequireAuth></RequireFeature>} />
-                      <Route path="/join/:code" element={<RequireFeature flag="ops"><JoinOp /></RequireFeature>} />
-                      <Route path="*" element={<NotFound />} />
-                    </Routes>
-                  </Suspense>
-                </ErrorBoundary>
-              </LegacyPage>
+                    {/* Public game data routes */}
+                    <Route path="/ships" element={<ShipDB />} />
+                    <Route path="/salvageable" element={<SalvageableRedirect />} />
+                    <Route path="/ships/:slug" element={<ShipDetail />} />
+                    <Route path="/paints" element={<PaintBrowser />} />
+                    <Route path="/paints/:slug" element={<PaintDetail />} />
+                    <Route path="/loot" element={<LootDB />} />
+                    <Route path="/loot/sets/:setSlug" element={<ArmorSetDetail />} />
+                    <Route path="/loot/:uuid/detail" element={<ItemDetail />} />
+                    <Route path="/loot/:uuid" element={<LootItemRedirect />} />
+                    <Route path="/poi" element={<POI />} />
+                    <Route path="/poi/at/:parentSlug" element={<LocationChildren />} />
+                    <Route path="/poi/:slug" element={<LocationDetail />} />
+                    <Route path="/poi/:type/:slug" element={<LocationDetail />} />
+                    <Route path="/missions" element={<Missions />} />
+                    <Route path="/contracts" element={<Navigate to="/missions" replace />} />
+                    <Route path="/shops" element={<Shops />} />
+                    <Route path="/trade" element={<Trade />} />
+                    <Route path="/mining" element={<Mining />} />
+                    <Route path="/mining/element/:id" element={<MiningElementDetail />} />
+                    <Route path="/mining/location/:id" element={<MiningLocationDetail />} />
+                    <Route path="/mining/:type/:id" element={<MiningEquipmentDetail />} />
+                    <Route path="/crafting" element={<Suspense fallback={<LoadingState fullScreen />}><Crafting /></Suspense>} />
+                    <Route path="/crafting/sim" element={<Suspense fallback={<LoadingState fullScreen />}><QualitySimPage /></Suspense>} />
+                    <Route path="/crafting/saved" element={<Suspense fallback={<LoadingState fullScreen />}><SavedBlueprints /></Suspense>} />
+                    <Route path="/missions/faction/:slug" element={<Suspense fallback={<LoadingState fullScreen />}><FactionDetail /></Suspense>} />
+                    <Route path="/missions/:key" element={<Suspense fallback={<LoadingState fullScreen />}><MissionDetail /></Suspense>} />
+                    <Route path="/crafting/:id" element={<Suspense fallback={<LoadingState fullScreen />}><BlueprintDetail /></Suspense>} />
+                    <Route path="/careers" element={<Careers />} />
+                    <Route path="/law" element={<LawSystem />} />
+                    <Route path="/npc-loadouts" element={<NPCLoadouts />} />
+                    <Route path="/components" element={<Navigate to="/components/weapons" replace />} />
+                    <Route path="/components/:type" element={<Suspense fallback={<LoadingState fullScreen />}><Components /></Suspense>} />
+                    <Route path="/about" element={<Suspense fallback={<LoadingState fullScreen />}><About /></Suspense>} />
+                    <Route path="/changelog" element={<Suspense fallback={<LoadingState fullScreen />}><Changelog /></Suspense>} />
+                    <Route path="/privacy" element={<Suspense fallback={<LoadingState fullScreen />}><Privacy /></Suspense>} />
+                    <Route path="/terms" element={<Suspense fallback={<LoadingState fullScreen />}><Terms /></Suspense>} />
+                    <Route path="/code-signing" element={<Suspense fallback={<LoadingState fullScreen />}><CodeSigning /></Suspense>} />
+                    <Route path="/loadout/:slug" element={<RequireAuth><Suspense fallback={<LoadingState fullScreen />}><Loadout /></Suspense></RequireAuth>} />
+                    <Route path="/fps-loadout" element={<RequireAuth><RequireFeature flag="fpsLoadout"><Suspense fallback={<LoadingState fullScreen />}><FpsLoadout /></Suspense></RequireFeature></RequireAuth>} />
+                    <Route path="/fleet" element={<RequireAuth signedOut={<FleetSignedOut />}><FleetTable /></RequireAuth>} />
+                    <Route path="/hangar" element={<RequireAuth signedOut={<HangarSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Hangar /></Suspense></RequireAuth>} />
+                    <Route path="/hangar-cleanup" element={<RequireFeature flag="hangarCleanup"><RequireAuth signedOut={<HangarCleanupSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><HangarCleanup /></Suspense></RequireAuth></RequireFeature>} />
+                    <Route path="/insurance" element={<RequireAuth signedOut={<InsuranceSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insurance /></Suspense></RequireAuth>} />
+                    <Route path="/insights" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
+                    <Route path="/analysis" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
+                    <Route path="/analysis/history" element={<RequireAuth signedOut={<InsightsSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Insights /></Suspense></RequireAuth>} />
+                    <Route path="/sync-import" element={<RequireAuth signedOut={<SyncImportSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><Import /></Suspense></RequireAuth>} />
+                    <Route path="/localization" element={<RequireAuth signedOut={<LocalizationSignedOut />}><Suspense fallback={<LoadingState fullScreen />}><LocalizationBuilder /></Suspense></RequireAuth>} />
+                    <Route path="/settings" element={<RequireAuth signedOut={<SettingsSignedOut />}><Settings /></RequireAuth>} />
+                    <Route path="/account" element={<RequireAuth signedOut={<AccountSignedOut />}><Account /></RequireAuth>} />
+                    <Route path="/admin/*" element={<RequireAuth signedOut={<AdminSignedOut />}><RequireRole roles={["admin", "super_admin"]}><Admin /></RequireRole></RequireAuth>} />
+                    <Route path="/ui-kit" element={<RequireAuth><RequireRole roles={["admin", "super_admin"]}><UiKit /></RequireRole></RequireAuth>} />
+                    <Route path="/users" element={<RequireAuth signedOut={<AdminSignedOut />}><RequireRole roles={["admin", "super_admin"]}><Admin /></RequireRole></RequireAuth>} />
+                    <Route path="/orgs" element={<RequireAuth signedOut={<OrgsSignedOut />}><Orgs /></RequireAuth>} />
+                    <Route path="/orgs/:slug" element={<RequireAuth signedOut={<OrgsSignedOut />}><OrgProfile /></RequireAuth>} />
+                    <Route path="/orgs/:slug/settings" element={<RequireAuth signedOut={<OrgSettingsSignedOut />}><OrgSettings /></RequireAuth>} />
+                    <Route path="/orgs/:slug/ops/:opId" element={<RequireFeature flag="ops"><RequireAuth signedOut={<OpSignedOut />}><OpDetail /></RequireAuth></RequireFeature>} />
+                    <Route path="/join/:code" element={<RequireFeature flag="ops"><JoinOp /></RequireFeature>} />
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </Suspense>
+              </ErrorBoundary>
             </AppShell>
           </>
         }

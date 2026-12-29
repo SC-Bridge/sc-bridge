@@ -13,7 +13,6 @@ import DetailLayout from './DetailLayout'
 // desktop / phone split and the floor gradient are checked on classes and CSS.
 
 const read = (p) => readFileSync(resolve(process.cwd(), p), 'utf8')
-const FILES = ['Stage', 'KeyNumbers', 'Tile', 'ListRow', 'DetailLayout'].map((n) => `src/ui/${n}.jsx`)
 const IMG = 'https://renders.scbridge.app/abc/512.webp'
 const NUMBERS = [
   { label: 'Cargo', value: '456', unit: 'SCU' },
@@ -22,11 +21,6 @@ const NUMBERS = [
   { label: 'Price', value: '$600' },
 ]
 const inRouter = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>)
-
-describe('Showroom files are in the style guard list', () => {
-  const listed = JSON.parse(read('src/ui/rebuilt-files.json'))
-  it.each(FILES)('%s is listed', (file) => expect(listed).toContain(file))
-})
 
 describe('studio floor', () => {
   const css = read('src/index.css')

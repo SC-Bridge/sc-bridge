@@ -5,7 +5,6 @@ import PowerPips from './PowerPips'
 import PaintsSection from './PaintsSection'
 import LocationPlanner from './LocationPlanner'
 import CartPanel from './CartPanel'
-import rebuilt from '../../ui/rebuilt-files.json'
 
 const api = vi.hoisted(() => ({
   equipFleetPaint: vi.fn(),
@@ -234,13 +233,5 @@ describe('CartPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to cart' }))
     expect(screen.getByRole('button', { name: 'Remove FR-66' })).toBeInTheDocument()
     vi.unstubAllGlobals()
-  })
-})
-
-describe('rebuilt files', () => {
-  it('lists the 17b parts so the style guard checks them', () => {
-    for (const f of ['PowerPips.jsx', 'PowerIcons.jsx', 'PaintsSection.jsx', 'LocationPlanner.jsx', 'CartPanel.jsx']) {
-      expect(rebuilt).toContain(`src/pages/Loadout/${f}`)
-    }
   })
 })

@@ -23,7 +23,7 @@ import Privacy from './Privacy'
 import Terms from './Terms'
 import CodeSigning from './CodeSigning'
 import NotFound from './NotFound'
-import LegacyPage from '../../shell/LegacyPage'
+import { PageFrame } from '../../shell/AppShell'
 import { changelogDate, showableEntries, groupHeading } from './siteFacts'
 
 function Where() {
@@ -34,12 +34,12 @@ function Where() {
 function show(ui, path = '/') {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <LegacyPage>
+      <PageFrame>
         <Routes>
           <Route path="*" element={ui} />
         </Routes>
         <Where />
-      </LegacyPage>
+      </PageFrame>
     </MemoryRouter>,
   )
 }

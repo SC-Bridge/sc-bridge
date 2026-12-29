@@ -69,7 +69,7 @@ export function humanizeRawDisplayName(raw) {
     .map(t => {
       // Preserve numeric-only tokens
       if (/^\d+$/.test(t)) return t
-      // Short caliber-like tokens keep uppercase ("s2" → "S2", "smg" → "SMG")
+      // Short caliber-like tokens stay in capitals ("s2" → "S2", "smg" → "SMG")
       if (t.length <= 3 && /[a-z]/.test(t)) return t.toUpperCase()
       return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()
     })

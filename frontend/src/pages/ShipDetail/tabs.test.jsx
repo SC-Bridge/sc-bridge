@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { readFileSync, existsSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { MemoryRouter } from 'react-router-dom'
 import { ComponentsTab, WeaponsTab } from './LoadoutTabs'
@@ -251,13 +251,7 @@ describe('component stat units (as the extractor writes them)', () => {
 })
 
 describe('style guard', () => {
-  it('lists the rebuilt tab files and drops the legacy file', () => {
-    const listed = JSON.parse(readFileSync(resolve(process.cwd(), 'src/ui/rebuilt-files.json'), 'utf8'))
-    for (const f of [
-      'src/pages/ShipDetail/LoadoutTabs.jsx', 'src/pages/ShipDetail/componentStats.js',
-      'src/pages/ShipDetail/PaintsTab.jsx', 'src/pages/ShipDetail/SalvageTab.jsx',
-      'src/pages/Loadout/ModulesSection.jsx',
-    ]) expect(listed).toContain(f)
+  it('drops the legacy file', () => {
     expect(existsSync(resolve(process.cwd(), 'src/pages/ShipDetail/legacyTabs.jsx'))).toBe(false)
   })
 })
