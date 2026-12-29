@@ -144,8 +144,8 @@ describe('Fleet signed out', () => {
 
 describe('Fleet page frame', () => {
   it('renders /fleet on the Showroom background, not the old navy one', async () => {
-    const { default: LegacyPage } = await import('../../shell/LegacyPage')
-    render(<MemoryRouter initialEntries={['/fleet']}><LegacyPage><p>Fleet frame</p></LegacyPage></MemoryRouter>)
+    const { PageFrame } = await import('../../shell/AppShell')
+    render(<MemoryRouter initialEntries={['/fleet']}><PageFrame><p>Fleet frame</p></PageFrame></MemoryRouter>)
     expect(screen.getByText('Fleet frame').closest('.legacy-page')).toBeNull()
   })
 })

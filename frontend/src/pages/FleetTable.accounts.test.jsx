@@ -25,7 +25,6 @@ vi.mock('../hooks/useAPI', () => ({
 }))
 vi.mock('../components/SyncStalenessBanner', () => ({ default: () => null }))
 vi.mock('../components/ShareFleetBanner', () => ({ default: () => null }))
-vi.mock('../components/ShipImage', () => ({ default: () => null }))
 vi.mock('../components/CommunityTools', () => ({ default: () => null }))
 
 const ship = (id, acct, pledgeId, cents) => ({

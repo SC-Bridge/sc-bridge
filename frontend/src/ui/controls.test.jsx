@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -17,19 +15,9 @@ import Toggle from './Toggle'
 // Kit controls (UX overhaul plan 07). jsdom cannot measure layout, so the
 // touch-target and focus-ring checks look for the classes that provide them.
 
-const KIT_FILES = [
-  'Button', 'IconButton', 'Pill', 'Tabs', 'Segmented', 'SearchField', 'Select', 'Checkbox', 'Toggle',
-].map((n) => `src/ui/${n}.jsx`)
 
 const FOCUS_RING = 'focus-visible:ring-2'
 const TOUCH = /\bmin-h-11\b|\bh-11\b/
-
-describe('kit controls are in the style guard list', () => {
-  const listed = JSON.parse(readFileSync(resolve(process.cwd(), 'src/ui/rebuilt-files.json'), 'utf8'))
-  for (const file of KIT_FILES) {
-    it(`${file} is listed`, () => expect(listed).toContain(file))
-  }
-})
 
 describe('Button', () => {
   it('is a type="button" by default and runs onClick', async () => {

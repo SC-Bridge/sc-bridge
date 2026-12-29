@@ -30,7 +30,7 @@ function buildChain(urls) {
 
 /**
  * Shows an item image: game render first, then src, fallbackSrc and baseSrc.
- * `placeholderContent` (optional) replaces the default text placeholder, e.g. ShipImage's Rocket icon.
+ * `placeholderContent` (optional) replaces the default text placeholder, such as an icon.
  */
 function ItemImageInner({
   render,

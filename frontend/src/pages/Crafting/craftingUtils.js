@@ -27,30 +27,6 @@ export const SUBTYPE_LABELS = {
   plasma: 'Plasma',
 }
 
-// Deterministic color from resource name → HSL hue
-export function resourceHue(name) {
-  let hash = 0
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash)
-  }
-  return ((hash % 360) + 360) % 360
-}
-
-export function resourceColor(name) {
-  const hue = resourceHue(name)
-  return `hsl(${hue}, 70%, 65%)`
-}
-
-export function resourceBgColor(name) {
-  const hue = resourceHue(name)
-  return `hsla(${hue}, 70%, 50%, 0.15)`
-}
-
-export function resourceBorderColor(name) {
-  const hue = resourceHue(name)
-  return `hsla(${hue}, 70%, 50%, 0.3)`
-}
-
 // Interpolate modifier value at a given quality
 export function interpolateModifier(mod, quality) {
   if (quality <= mod.start_quality) return mod.modifier_at_start
@@ -274,16 +250,6 @@ const LOCATION_NAMES = {
 export function humanizeLocationName(raw) {
   if (LOCATION_NAMES[raw]) return LOCATION_NAMES[raw]
   return raw.replace(/^HPP_/, '').replace(/_/g, ' ')
-}
-
-// Rock tier display labels and colors
-export const ROCK_TIER_INFO = {
-  Ground:    { label: 'Ground',    color: 'text-cyan-400',   bg: 'bg-cyan-500/10',   border: 'border-cyan-500/20' },
-  Common:    { label: 'Common',    color: 'text-gray-400',   bg: 'bg-gray-500/10',   border: 'border-gray-500/20' },
-  Uncommon:  { label: 'Uncommon',  color: 'text-green-400',  bg: 'bg-green-500/10',  border: 'border-green-500/20' },
-  Rare:      { label: 'Rare',      color: 'text-blue-400',   bg: 'bg-blue-500/10',   border: 'border-blue-500/20' },
-  Epic:      { label: 'Epic',      color: 'text-purple-400', bg: 'bg-purple-500/10', border: 'border-purple-500/20' },
-  Legendary: { label: 'Legendary', color: 'text-amber-400',  bg: 'bg-amber-500/10',  border: 'border-amber-500/20' },
 }
 
 // ── Item-type slot helpers ───────────────────────────────────────────

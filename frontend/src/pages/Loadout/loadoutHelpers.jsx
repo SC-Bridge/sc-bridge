@@ -5,28 +5,13 @@ import {
 } from '../../assets/icons/index.js'
 import RenderThumb from '../../components/RenderThumb'
 
-// ─── Damage type shapes (SVG) ────────────────────────────────────────────────
-// Distinct shapes for colorblind accessibility:
-// Physical=square, Energy=diamond, Distortion=hexagon, Thermal=triangle
+// ─── Damage types ────────────────────────────────────────────────────────────
 
 export const DMG_TYPES = {
-  physical: { label: 'Ballistic', color: '#f59e0b', shape: 'square' },
-  energy:   { label: 'Energy',    color: '#22c55e', shape: 'diamond' },
-  distortion: { label: 'Distortion', color: '#6366f1', shape: 'hexagon' },
-  thermal:  { label: 'Thermal',   color: '#ef4444', shape: 'triangle' },
-}
-
-export function DmgShape({ type, size = 12, className = '' }) {
-  const { color, shape } = DMG_TYPES[type] || DMG_TYPES.physical
-  const s = size
-  const svgProps = { width: s, height: s, viewBox: '0 0 10 10', className: `inline-block flex-shrink-0 ${className}` }
-  switch (shape) {
-    case 'square': return <svg {...svgProps}><rect x="1" y="1" width="8" height="8" rx="1" fill={color} /></svg>
-    case 'diamond': return <svg {...svgProps}><polygon points="5,0 10,5 5,10 0,5" fill={color} /></svg>
-    case 'hexagon': return <svg {...svgProps}><polygon points="5,0.5 9.3,2.8 9.3,7.2 5,9.5 0.7,7.2 0.7,2.8" fill={color} /></svg>
-    case 'triangle': return <svg {...svgProps}><polygon points="5,0.5 9.5,8.5 0.5,8.5" fill={color} /></svg>
-    default: return null
-  }
+  physical: { label: 'Ballistic' },
+  energy:   { label: 'Energy' },
+  distortion: { label: 'Distortion' },
+  thermal:  { label: 'Thermal' },
 }
 
 // ─── Port type config ─────────────────────────────────────────────────────────

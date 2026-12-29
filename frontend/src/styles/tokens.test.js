@@ -60,11 +60,9 @@ describe('Showroom tokens', () => {
     })
   }
 
-  it('keeps the old :root variables that pages not yet rebuilt use', () => {
-    const root = css.match(/(^|\n):root\s*\{([^}]*)\}/)[2]
-    expect(root).toMatch(/--surface-page:\s*linear-gradient\(180deg, #09131f 0%, #0d1b2a 40%, #0f1e30 100%\);/)
-    expect(root).toMatch(/--surface-card:\s*rgba\(255, 255, 255, 0\.03\);/)
-    expect(root).toMatch(/--sc-accent:\s*#22d3ee;/)
+  it('no longer has the old :root palette (plan 59)', () => {
+    expect(css).not.toMatch(/(^|\n):root\s*\{/)
+    expect(css).not.toMatch(/--sc-accent|--surface-page|#09131f|#0d1b2a/)
   })
 })
 
@@ -86,8 +84,7 @@ describe('Tailwind mapping', () => {
     expect(value).toBe(`var(${token})`)
   })
 
-  it('keeps the old sc-* colours', () => {
-    expect(colors['sc-accent']).toBe('#22d3ee')
-    expect(colors['sc-dark']).toBe('#0d1b2a')
+  it('no longer has the old sc-* colours (plan 59)', () => {
+    expect(Object.keys(colors).filter((k) => k.startsWith('sc-'))).toEqual([])
   })
 })

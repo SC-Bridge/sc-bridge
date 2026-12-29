@@ -141,8 +141,8 @@ describe('Insurance', () => {
   })
 
   it('is not drawn in the old navy frame', async () => {
-    const { default: LegacyPage } = await import('../../shell/LegacyPage')
-    render(<MemoryRouter initialEntries={['/insurance']}><LegacyPage><p>Insurance frame</p></LegacyPage></MemoryRouter>)
+    const { PageFrame } = await import('../../shell/AppShell')
+    render(<MemoryRouter initialEntries={['/insurance']}><PageFrame><p>Insurance frame</p></PageFrame></MemoryRouter>)
     expect(screen.getByText('Insurance frame').closest('.legacy-page')).toBeNull()
   })
 

@@ -27,10 +27,6 @@ describe('overlay library', () => {
   it.each(OVERLAY_FILES)('%s imports no stylesheet from the library', (file) => {
     expect(read(file)).not.toMatch(/@radix-ui\/[^'"]*\.css/)
   })
-
-  it.each(OVERLAY_FILES)('%s is in the style guard list', (file) => {
-    expect(JSON.parse(read('src/ui/rebuilt-files.json'))).toContain(file)
-  })
 })
 
 describe('reduced motion', () => {

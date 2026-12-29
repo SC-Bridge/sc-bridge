@@ -5,38 +5,7 @@ export {
   QUALITY_BANDS,
   qualityBandProbabilities,
   humanizeLocationName,
-  ROCK_TIER_INFO,
-  resourceColor,
-  resourceBgColor,
-  resourceBorderColor,
 } from '../Crafting/craftingUtils'
-
-// --- System colors ---
-export const SYSTEM_COLORS = {
-  Stanton: { bg: 'bg-blue-500/15', text: 'text-blue-400', border: 'border-blue-500/30', hex: '#60a5fa' },
-  Pyro:    { bg: 'bg-red-500/15', text: 'text-red-400', border: 'border-red-500/30', hex: '#f87171' },
-  Nyx:     { bg: 'bg-purple-500/15', text: 'text-purple-400', border: 'border-purple-500/30', hex: '#c084fc' },
-}
-
-export const LOCATION_TYPE_COLORS = {
-  belt:   { bg: 'bg-violet-500/15', text: 'text-violet-400', border: 'border-violet-500/30' },
-  moon:   { bg: 'bg-emerald-500/15', text: 'text-emerald-400', border: 'border-emerald-500/30' },
-  planet: { bg: 'bg-amber-500/15', text: 'text-amber-400', border: 'border-amber-500/30' },
-  event:  { bg: 'bg-pink-500/15', text: 'text-pink-400', border: 'border-pink-500/30' },
-  lagrange: { bg: 'bg-cyan-500/15', text: 'text-cyan-400', border: 'border-cyan-500/30' },
-  cluster: { bg: 'bg-indigo-500/15', text: 'text-indigo-400', border: 'border-indigo-500/30' },
-}
-
-export const CATEGORY_STYLES = {
-  ore: { bg: 'bg-amber-500/15', text: 'text-amber-400', border: 'border-amber-500/30' },
-  raw: { bg: 'bg-cyan-500/15', text: 'text-cyan-400', border: 'border-cyan-500/30' },
-}
-
-export const EQUIPMENT_TYPE_COLORS = {
-  laser:  { bg: 'bg-red-500/15', text: 'text-red-400', border: 'border-red-500/30' },
-  module: { bg: 'bg-sky-500/15', text: 'text-sky-400', border: 'border-sky-500/30' },
-  gadget: { bg: 'bg-amber-500/15', text: 'text-amber-400', border: 'border-amber-500/30' },
-}
 
 // --- Modifier keys ---
 export const MOD_KEYS = [
@@ -186,28 +155,6 @@ export function instabilityBand(val) {
   const v = typeof val === 'number' ? val : 0
   const band = INSTABILITY_BANDS.find((b) => v < b.max) ?? INSTABILITY_BANDS[INSTABILITY_BANDS.length - 1]
   return { ...band, value: v, barPct: Math.max(0, Math.min(100, (v / 1000) * 100)) }
-}
-
-// --- Instability color helpers ---
-export function instabilityColor(val) {
-  if (val == null) return 'text-gray-400'
-  if (val >= 700) return 'text-red-400'
-  if (val >= 400) return 'text-amber-400'
-  return 'text-green-400'
-}
-
-export function instabilityBarColor(val) {
-  if (val == null) return 'bg-gray-500'
-  if (val >= 700) return 'bg-red-500'
-  if (val >= 400) return 'bg-amber-500'
-  return 'bg-green-500'
-}
-
-export function instabilityBg(val) {
-  if (val == null) return 'bg-gray-700'
-  if (val >= 700) return 'bg-red-500/30'
-  if (val >= 400) return 'bg-amber-500/30'
-  return 'bg-green-500/30'
 }
 
 // --- Mining math ---

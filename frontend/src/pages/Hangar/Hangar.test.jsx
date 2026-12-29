@@ -226,8 +226,8 @@ describe('Hangar signed out', () => {
 
 describe('Hangar page frame', () => {
   it('renders /hangar on the Showroom background, not the old navy one', async () => {
-    const { default: LegacyPage } = await import('../../shell/LegacyPage')
-    render(<MemoryRouter initialEntries={['/hangar']}><LegacyPage><p>Hangar frame</p></LegacyPage></MemoryRouter>)
+    const { PageFrame } = await import('../../shell/AppShell')
+    render(<MemoryRouter initialEntries={['/hangar']}><PageFrame><p>Hangar frame</p></PageFrame></MemoryRouter>)
     expect(screen.getByText('Hangar frame').closest('.legacy-page')).toBeNull()
   })
 })

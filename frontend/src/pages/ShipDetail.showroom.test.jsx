@@ -1,11 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import ShipDetail from './ShipDetail'
-import LegacyPage from '../shell/LegacyPage'
+import { PageFrame } from '../shell/AppShell'
 
 // Ship detail as a Showroom page (UX overhaul plan 16, first half: the frame,
 // Overview, Performance and Interior).
@@ -270,15 +268,7 @@ describe('interior', () => {
 
 describe('Showroom frame', () => {
   it('renders ship detail outside the legacy navy wrapper', () => {
-    render(<MemoryRouter initialEntries={['/ships/anvl-carrack']}><LegacyPage><p>New</p></LegacyPage></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/ships/anvl-carrack']}><PageFrame><p>New</p></PageFrame></MemoryRouter>)
     expect(screen.getByText('New').closest('.legacy-page')).toBeNull()
-  })
-
-  it('lists the rebuilt files in the style guard', () => {
-    const listed = JSON.parse(readFileSync(resolve(process.cwd(), 'src/ui/rebuilt-files.json'), 'utf8'))
-    for (const f of [
-      'src/pages/ShipDetail.jsx', 'src/ui/FactList.jsx', 'src/pages/Ships/HullPanel.jsx',
-      'src/pages/Ships/StorageBreakdown.jsx', 'src/components/PersonalInventoryTile.jsx',
-    ]) expect(listed).toContain(f)
   })
 })

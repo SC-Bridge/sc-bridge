@@ -129,12 +129,6 @@ export const RANKS = [
   { rank: 6, name: 'Elite Contractor', min_rep: 95250 },
 ]
 
-export const SYSTEM_COLORS = {
-  Stanton: 'bg-sc-accent/10 text-sc-accent border-sc-accent/20',
-  Nyx: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-  Pyro: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
-}
-
 // ── Slug humanization ──────────────────────────────────────────────────────
 // Shared by the missions list and the mission and faction pages (pages/Missions).
 
@@ -516,7 +510,7 @@ export function humanizeMissionStem(raw) {
 // not title case.
 export function sentenceCaseTitle(s) {
   if (!s || typeof s !== 'string') return s
-  // Already has an uppercase letter, or contains a template tag/placeholder → leave as-is
+  // Already has a capital letter, or contains a template tag/placeholder → leave as-is
   if (/[A-Z]/.test(s) || s.includes('<var') || s.includes('{')) return s
   // Capitalise the first alphabetic character, keep the rest verbatim
   return s.replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase())

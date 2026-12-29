@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import Components from './Components'
 import { keyColumns, sortComponents, applyFilters, filterOptions, FILTERS } from './Components/componentsConfig'
@@ -289,18 +287,5 @@ describe('components config', () => {
     const items = [{ manufacturer_name: 'A', size: 1 }, { manufacturer_name: 'B', size: 2 }]
     expect(applyFilters(items, dims, new URLSearchParams('f_size=2'))).toEqual([items[1]])
     expect(applyFilters(items, dims, new URLSearchParams('fx_mfr=B'))).toEqual([items[0]])
-  })
-
-  it('lists the rebuilt files in the style guard', () => {
-    const listed = JSON.parse(readFileSync(resolve(process.cwd(), 'src/ui/rebuilt-files.json'), 'utf8'))
-    for (const f of [
-      'src/pages/Components/index.jsx',
-      'src/pages/Components/componentsConfig.js',
-      'src/pages/Components/ComponentTable.jsx',
-      'src/pages/Components/ComponentSheet.jsx',
-      'src/pages/Components/CompareBar.jsx',
-      'src/pages/Components/CompareTable.jsx',
-      'src/pages/Components/useCompareSelection.js',
-    ]) expect(listed).toContain(f)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { paintThumb, pickerPaints, isEquipped, equipTarget, wornPaintName } from './paints'
+import { paintThumb, pickerPaints, isEquipped, equipTarget } from './paints'
 
 const standard = { id: 1, name: 'Avenger Titan Standard', is_standard: 1, is_default: 1 }
 const red = { id: 2, name: 'Red Livery', image_url_small: 'red.png', is_standard: 0, is_default: 0 }
@@ -42,13 +42,5 @@ describe('isEquipped / equipTarget', () => {
   it('equips another paint by id, and clicking the equipped one returns to the default', () => {
     expect(equipTarget(red, null)).toBe(2)
     expect(equipTarget(red, 2)).toBeNull()
-  })
-})
-
-describe('wornPaintName', () => {
-  it('prefers the equipped paint, then the hull default', () => {
-    expect(wornPaintName({ paint_name: 'Red Livery', default_paint_name: 'X Standard' })).toBe('Red Livery')
-    expect(wornPaintName({ paint_name: null, default_paint_name: 'X Standard' })).toBe('X Standard')
-    expect(wornPaintName({})).toBeNull()
   })
 })

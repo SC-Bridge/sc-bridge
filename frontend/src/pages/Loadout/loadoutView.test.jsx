@@ -253,13 +253,6 @@ describe('Loadout view', () => {
 
 describe('plan 17a files', () => {
   const root = path.resolve(__dirname, '../../..')
-  const listed = JSON.parse(fs.readFileSync(path.join(root, 'src/ui/rebuilt-files.json'), 'utf8'))
-
-  it('lists the rebuilt loadout view files for the style guard', () => {
-    for (const f of ['index.jsx', 'slotGroups.js', 'SlotGroup.jsx', 'LoadoutTotals.jsx', 'WeaponBlock.jsx', 'MissileBlock.jsx', 'TurretHeader.jsx', 'LockedPort.jsx']) {
-      expect(listed).toContain(`src/pages/Loadout/${f}`)
-    }
-  })
 
   it('removes the old totals panels', () => {
     expect(fs.existsSync(path.join(root, 'src/pages/Loadout/StatsPanel.jsx'))).toBe(false)

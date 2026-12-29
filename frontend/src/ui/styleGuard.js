@@ -1,8 +1,7 @@
 // Style guard (UX overhaul plan 03, design §9).
-// Rebuilt files may style only with the Showroom tokens and type scale.
-// This finds the patterns that would drag a rebuilt page back to the old look.
-// The list of rebuilt files is rebuilt-files.json; rebuiltFiles.test.js runs
-// the guard over it.
+// Every source file may style only with the Showroom tokens and type scale.
+// This finds the patterns that would drag a page back to the old look.
+// rebuiltFiles.test.js runs the guard over every file under src (plan 59).
 
 const RULES = [
   // Tailwind greys: text-gray-400, hover:bg-slate-800/50, border-zinc-700 …

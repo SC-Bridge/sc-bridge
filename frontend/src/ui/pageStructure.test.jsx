@@ -18,14 +18,6 @@ import ErrorState from './ErrorState'
 // agreed breakpoint is md (768 px), the same as Sheet.
 
 const read = (p) => readFileSync(resolve(process.cwd(), p), 'utf8')
-const FILES = ['PageHeader', 'FilterBar', 'Breadcrumb', 'EmptyState', 'LoadingState', 'ErrorState'].map(
-  (n) => `src/ui/${n}.jsx`,
-)
-
-describe('page structure files are in the style guard list', () => {
-  const listed = JSON.parse(read('src/ui/rebuilt-files.json'))
-  it.each(FILES)('%s is listed', (file) => expect(listed).toContain(file))
-})
 
 describe('PageHeader', () => {
   it('shows the heading, one sentence and the actions', () => {

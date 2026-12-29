@@ -4,7 +4,6 @@ import { render, screen, within, fireEvent, waitFor } from '@testing-library/rea
 import ComponentPicker from './ComponentPicker'
 import GadgetPicker from './GadgetPicker'
 import Dialog from '../../ui/Dialog'
-import rebuilt from '../../ui/rebuilt-files.json'
 
 // UX overhaul plan 18: the part pickers.
 
@@ -221,13 +220,5 @@ describe('Dialog sizes', () => {
     const cls = screen.getByRole('dialog', { name: 'Plain' }).className
     expect(cls).toContain('max-w-lg')
     expect(cls).not.toContain('bottom-0')
-  })
-})
-
-describe('rebuilt files', () => {
-  it('lists the picker files so the style guard checks them', () => {
-    for (const f of ['ComponentPicker.jsx', 'GadgetPicker.jsx', 'GadgetSlots.jsx', 'pickerColumns.js']) {
-      expect(rebuilt).toContain(`src/pages/Loadout/${f}`)
-    }
   })
 })

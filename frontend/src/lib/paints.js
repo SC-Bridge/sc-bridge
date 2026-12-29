@@ -36,8 +36,3 @@ export function equipTarget(paint, equippedPaintId) {
   if (paint.is_default || paint.id === equippedPaintId) return null
   return paint.id
 }
-
-/** The paint a fleet entry is wearing, by name. */
-export function wornPaintName(ship) {
-  return ship.paint_name || ship.default_paint_name || null
-}
