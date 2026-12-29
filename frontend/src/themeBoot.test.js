@@ -32,8 +32,8 @@ describe('index.html theme boot', () => {
     expect(runBoot(() => 'dark')).toBe('dark')
   })
 
-  it('sets dark when the stored theme is not allowed yet', () => {
-    expect(runBoot(() => 'light')).toBe('dark')
+  it('keeps light for a player who chose it', () => {
+    expect(runBoot(() => 'light')).toBe('light')
   })
 
   it('sets dark when the stored value is unknown', () => {
@@ -44,7 +44,7 @@ describe('index.html theme boot', () => {
     expect(runBoot(() => { throw new Error('SecurityError') })).toBe('dark')
   })
 
-  it('allows only dark until the light switch ships', () => {
-    expect(boot).toMatch(/var allowed = \['dark'\];/)
+  it('allows dark and light (plan 58)', () => {
+    expect(boot).toMatch(/var allowed = \['dark', 'light'\];/)
   })
 })

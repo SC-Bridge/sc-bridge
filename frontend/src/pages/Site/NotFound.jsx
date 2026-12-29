@@ -3,14 +3,12 @@ import { useStatus } from '../../hooks/useAPI'
 import PageHeader from '../../ui/PageHeader'
 import LinkList from '../../ui/LinkList'
 import { PageSearch } from '../../shell/SiteSearch'
-import { useRebuiltPage } from '../../shell/LegacyPage'
 import { AREAS, visiblePages } from '../../shell/navigation'
 import { MEASURE, useDocTitle } from './SiteDoc'
 
 // Any address no route answers (UX overhaul plan 56). Inside the site frame
 // (Gavin's call), with search and the five areas on the page itself.
 export default function NotFound() {
-  useRebuiltPage()
   useDocTitle('Page not found')
   const { pathname } = useLocation()
   const { data: status } = useStatus()

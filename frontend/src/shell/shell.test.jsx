@@ -9,7 +9,7 @@ import LegacyPage from './LegacyPage'
 
 // UX overhaul plan 11: the app shell at desktop width. Top bar with the five
 // areas, an area bar with the chosen area's pages, the account menu, the
-// footer, and LegacyPage for pages not yet rebuilt.
+// footer, and LegacyPage, the page frame.
 
 let session = { data: null }
 let status = { data: { features: {} } }
@@ -182,24 +182,24 @@ describe('account menu', () => {
 
   it('offers sign in and register while signed out', async () => {
     renderShell('/')
-    expect(await openMenu()).toEqual(['Sign in', 'Register'])
+    expect(await openMenu()).toEqual(['Sign in', 'Register', 'Light theme'])
   })
 
   it('holds Account, Settings and sign out for a signed-in player', async () => {
     session = { data: { user: { name: 'Gavin', role: 'user' } } }
     renderShell('/')
-    expect(await openMenu()).toEqual(['Account', 'Settings', 'Sign out'])
+    expect(await openMenu()).toEqual(['Account', 'Settings', 'Light theme', 'Sign out'])
   })
 
   it('adds Admin for admins and Users for super admins', async () => {
     session = { data: { user: { name: 'Gavin', role: 'admin' } } }
     const { unmount } = renderShell('/')
-    expect(await openMenu()).toEqual(['Account', 'Settings', 'Admin', 'Sign out'])
+    expect(await openMenu()).toEqual(['Account', 'Settings', 'Admin', 'Light theme', 'Sign out'])
     await userEvent.keyboard('{Escape}')
     unmount()
     session = { data: { user: { name: 'Gavin', role: 'super_admin' } } }
     renderShell('/')
-    expect(await openMenu()).toEqual(['Account', 'Settings', 'Admin', 'Users', 'Sign out'])
+    expect(await openMenu()).toEqual(['Account', 'Settings', 'Admin', 'Users', 'Light theme', 'Sign out'])
   })
 
   it('signs out from the menu', async () => {
@@ -222,12 +222,11 @@ describe('footer', () => {
 })
 
 describe('old pages', () => {
-  it("gives an old page today's background and width", () => {
+  it('gives every page the Showroom width on the theme background (plan 58)', () => {
     render(<MemoryRouter initialEntries={['/loot']}><LegacyPage><p>Old</p></LegacyPage></MemoryRouter>)
-    // The navy spans the whole page; the old width sits inside it.
     const width = screen.getByText('Old').parentElement
     expect(width.className).toMatch(/(^|\s)max-w-7xl(\s|$)/)
-    expect(width.parentElement.className).toMatch(/(^|\s)legacy-page(\s|$)/)
+    expect(width.parentElement.className).not.toMatch(/legacy-page/)
   })
 
   it('keeps the full-width pages full width', () => {
@@ -238,8 +237,8 @@ describe('old pages', () => {
     expect(screen.getByText('Old').parentElement.className).not.toMatch(/max-w-7xl/)
   })
 
-  it('restores the old navy gradient for legacy pages', () => {
-    expect(read('src/index.css')).toMatch(/\.legacy-page\s*\{[^}]*linear-gradient\(180deg, #09131f 0%, #0d1b2a 40%, #0f1e30 100%\)/)
+  it('no longer has the old navy background (plan 58)', () => {
+    expect(read('src/index.css')).not.toMatch(/\.legacy-page/)
   })
 
   it('no longer renders the sidebar or its collapsed preference', () => {

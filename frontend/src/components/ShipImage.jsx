@@ -10,7 +10,7 @@ export default function ShipImage({ aspectRatio = 'landscape', ...props }) {
       aspectRatio={aspectRatio}
       placeholderLabel="Ship image unavailable"
       placeholderContent={
-        <Rocket className={`text-sc-border/60 ${isFixedSize ? 'w-5 h-5' : 'w-8 h-8'}`} aria-hidden="true" />
+        <Rocket className={`text-ink-muted ${isFixedSize ? 'w-5 h-5' : 'w-8 h-8'}`} aria-hidden="true" />
       }
     />
   )

@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Cropper from 'react-easy-crop'
-import { X, Check, RotateCcw, ZoomIn } from 'lucide-react'
+import { Check, RotateCcw, ZoomIn } from 'lucide-react'
+import Dialog from '../ui/Dialog'
+import Button from '../ui/Button'
 
 const OUTPUT_SIZE = 512
 const OUTPUT_MIME = 'image/webp'
@@ -77,7 +79,7 @@ async function cropToBlob(imageSrc, pixelCrop, rotation = 0) {
 }
 
 /**
- * Modern avatar cropping dialog.
+ * Picture cropping dialog (Account picture, character backups).
  *
  * Props:
  *   open        — boolean
@@ -133,101 +135,71 @@ export default function AvatarCropDialog({ open, file, onCancel, onSave, title =
     }
   }
 
-  if (!open) return null
-
+  // Kit Dialog (plan 58): theme colours, focus kept inside, Escape closes.
+  // The crop stage stays black in both themes so the picture reads true.
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-lg bg-sc-bg-secondary border border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
-          <h3 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-300">{title}</h3>
-          <button
-            onClick={onCancel}
-            className="p-1.5 rounded hover:bg-white/[0.06] text-gray-500 hover:text-gray-300 transition-colors cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <Dialog title={title} open={open} onOpenChange={(next) => { if (!next) onCancel() }} sheetOnPhone>
+      <div className="relative mt-4 aspect-square w-full overflow-hidden rounded-lg bg-black">
+        {imageSrc && (
+          <Cropper
+            image={imageSrc}
+            crop={crop}
+            zoom={zoom}
+            rotation={rotation}
+            aspect={aspectRatio}
+            cropShape="round"
+            showGrid={false}
+            onCropChange={setCrop}
+            onZoomChange={setZoom}
+            onRotationChange={setRotation}
+            onCropComplete={onCropComplete}
+            objectFit="contain"
+          />
+        )}
+      </div>
 
-        {/* Cropper canvas — square stage for 1:1 avatars */}
-        <div className="relative w-full aspect-square bg-black">
-          {imageSrc && (
-            <Cropper
-              image={imageSrc}
-              crop={crop}
-              zoom={zoom}
-              rotation={rotation}
-              aspect={aspectRatio}
-              cropShape="round"
-              showGrid={false}
-              onCropChange={setCrop}
-              onZoomChange={setZoom}
-              onRotationChange={setRotation}
-              onCropComplete={onCropComplete}
-              objectFit="contain"
-              style={{ containerStyle: { background: '#000' } }}
-            />
-          )}
-        </div>
+      <div className="mt-4 space-y-3">
+        <label className="flex min-h-11 items-center gap-3 text-sm text-ink-muted">
+          <ZoomIn aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span className="w-14 shrink-0">Zoom</span>
+          <input
+            type="range"
+            min={1}
+            max={3}
+            step={0.05}
+            value={zoom}
+            onChange={(e) => setZoom(parseFloat(e.target.value))}
+            className="flex-1 cursor-pointer accent-accent"
+          />
+          <span className="w-12 text-right text-ink">{zoom.toFixed(2)}×</span>
+        </label>
 
-        {/* Controls */}
-        <div className="px-5 py-4 space-y-3">
-          <label className="flex items-center gap-3 text-xs text-gray-400">
-            <ZoomIn className="w-3.5 h-3.5 shrink-0" />
-            <span className="w-12 shrink-0">Zoom</span>
-            <input
-              type="range"
-              min={1}
-              max={3}
-              step={0.05}
-              value={zoom}
-              onChange={(e) => setZoom(parseFloat(e.target.value))}
-              className="flex-1 accent-sc-accent cursor-pointer"
-            />
-            <span className="w-10 text-right font-mono text-[11px] text-gray-500">{zoom.toFixed(2)}×</span>
-          </label>
+        <label className="flex min-h-11 items-center gap-3 text-sm text-ink-muted">
+          <RotateCcw aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span className="w-14 shrink-0">Rotate</span>
+          <input
+            type="range"
+            min={-180}
+            max={180}
+            step={1}
+            value={rotation}
+            onChange={(e) => setRotation(parseInt(e.target.value, 10))}
+            className="flex-1 cursor-pointer accent-accent"
+          />
+          <span className="w-12 text-right text-ink">{rotation}°</span>
+        </label>
 
-          <label className="flex items-center gap-3 text-xs text-gray-400">
-            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-            <span className="w-12 shrink-0">Rotate</span>
-            <input
-              type="range"
-              min={-180}
-              max={180}
-              step={1}
-              value={rotation}
-              onChange={(e) => setRotation(parseInt(e.target.value, 10))}
-              className="flex-1 accent-sc-accent cursor-pointer"
-            />
-            <span className="w-10 text-right font-mono text-[11px] text-gray-500">{rotation}°</span>
-          </label>
+        {error && <p role="alert" className="text-sm text-ink">{error}</p>}
 
-          {error && <p className="text-xs text-red-400">{error}</p>}
-
-          <div className="flex items-center justify-between pt-2">
-            <p className="text-[10px] text-gray-600">
-              Exported as {OUTPUT_SIZE}×{OUTPUT_SIZE} WebP
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={onCancel}
-                className="px-3 py-1.5 rounded-lg text-xs text-gray-400 hover:text-gray-200 hover:bg-white/[0.04] transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={!croppedAreaPixels || saving}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-sc-accent/15 text-sc-accent border border-sc-accent/30 hover:bg-sc-accent/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
-              >
-                <Check className="w-3.5 h-3.5" />
-                {saving ? 'Saving…' : 'Save headshot'}
-              </button>
-            </div>
-          </div>
+        <p className="text-sm text-ink-muted">Exported as {OUTPUT_SIZE}×{OUTPUT_SIZE} WebP</p>
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
+          <Button variant="secondary" onClick={onCancel}>Cancel</Button>
+          <Button onClick={handleSave} disabled={!croppedAreaPixels || saving}>
+            <Check aria-hidden="true" className="h-4 w-4" />
+            {saving ? 'Saving…' : 'Save headshot'}
+          </Button>
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }

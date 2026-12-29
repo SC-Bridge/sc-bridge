@@ -6,6 +6,7 @@ import { useRenderVariants } from '../hooks/useRenderVariants'
 import { renderUrl } from '../lib/renders'
 import { hasWebGL2 } from '../lib/webgl'
 import ItemImage from './ItemImage'
+import { focusRing } from '../ui/focusRing'
 
 // three.js and the 3D view: their own chunk, fetched only when 3D is opened.
 const ModelViewer = lazy(() => import('./ModelViewer'))
@@ -168,30 +169,30 @@ export default function RenderViewer({ kind, itemKey, initialVariant = '', title
         aria-modal="true"
         aria-label={title ? `${title} renders` : 'Renders'}
         tabIndex={-1}
-        className="relative flex max-h-full w-full max-w-5xl flex-col gap-3 rounded-lg p-4 outline-none"
+        className="relative flex max-h-full w-full max-w-5xl flex-col gap-3 rounded-xl border border-line bg-surface-card p-4 text-ink shadow-lg outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           aria-label="Close"
           onClick={close}
-          className="absolute right-2 top-2 rounded p-1 text-gray-400 hover:text-white"
+          className={`absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-raised hover:text-ink ${focusRing}`}
         >
-          <X className="h-5 w-5" />
+          <X aria-hidden="true" className="h-5 w-5" />
         </button>
 
         {can3d && (
-          <div className="flex items-center gap-3 pr-8">
+          <div className="flex items-center gap-3 pr-12">
             <button
               type="button"
               aria-pressed={show3d}
               onClick={toggle3d}
-              className={`rounded border px-2 py-0.5 text-xs font-semibold ${show3d ? 'border-sc-accent text-sc-accent' : 'border-gray-600 text-gray-300 hover:text-white'}`}
+              className={`min-h-11 rounded-lg border px-4 text-sm font-medium transition-colors ${show3d ? 'border-ink bg-ink text-surface-page' : 'border-line bg-surface-card text-ink hover:bg-surface-raised'} ${focusRing}`}
             >
               3D
             </button>
             {unavailable && (
-              <p role="status" className="text-xs text-gray-400">
+              <p role="status" className="text-sm text-ink-muted">
                 {NO_WEBGL}
               </p>
             )}
@@ -200,7 +201,7 @@ export default function RenderViewer({ kind, itemKey, initialVariant = '', title
 
         <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
           {show3d ? (
-            <Suspense fallback={<p className="py-16 text-sm text-gray-400">Loading 3D viewer…</p>}>
+            <Suspense fallback={<p className="py-16 text-sm text-ink-muted">Loading 3D viewer…</p>}>
               <ModelViewer
                 manifest={model.manifest}
                 bytesStock={model.bytesStock}
@@ -221,13 +222,13 @@ export default function RenderViewer({ kind, itemKey, initialVariant = '', title
               className="h-auto max-h-[70vh] w-full object-contain"
             />
           ) : current ? (
-            <p className="py-16 text-sm text-gray-400">Image unavailable</p>
+            <p className="py-16 text-sm text-ink-muted">Image unavailable</p>
           ) : (
-            <p className="py-16 text-sm text-gray-400">{loading ? 'Loading renders…' : 'No renders available'}</p>
+            <p className="py-16 text-sm text-ink-muted">{loading ? 'Loading renders…' : 'No renders available'}</p>
           )}
         </div>
 
-        <p data-testid="caption" className="text-center text-sm text-gray-300">
+        <p data-testid="caption" className="text-center text-base text-ink">
           {caption}
         </p>
 
@@ -242,7 +243,7 @@ export default function RenderViewer({ kind, itemKey, initialVariant = '', title
                   aria-label={`Show ${label}`}
                   aria-current={i === index ? 'true' : undefined}
                   onClick={() => select(i)}
-                  className={`shrink-0 rounded border-2 ${i === index ? 'border-sc-accent' : 'border-transparent'}`}
+                  className={`shrink-0 overflow-hidden rounded-lg border-2 ${i === index ? 'border-accent' : 'border-transparent'} ${focusRing}`}
                 >
                   <ItemImage render={v} alt={label} aspectRatio="thumbnail-lg" />
                 </button>

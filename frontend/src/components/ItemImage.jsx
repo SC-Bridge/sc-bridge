@@ -86,19 +86,19 @@ function ItemImageInner({
   const canOpen = Boolean(onOpen) && isRender && status === 'loaded'
 
   return (
-    <div className={`relative overflow-hidden bg-sc-darker/50 ${isFixedSize ? aspectClass : `w-full ${aspectClass}`} ${className}`}>
+    <div className={`relative overflow-hidden bg-surface-raised ${isFixedSize ? aspectClass : `w-full ${aspectClass}`} ${className}`}>
       {status === 'loading' && (
         <div className="absolute inset-0 skeleton" />
       )}
 
       {status === 'error' && (
         <div
-          className="absolute inset-0 flex items-center justify-center bg-sc-darker/50"
+          className="absolute inset-0 flex items-center justify-center bg-surface-raised"
           role="img"
           aria-label={alt ? `${alt} — image unavailable` : (placeholderLabel || 'Image unavailable')}
         >
           {placeholderContent || (!BLANK_PLACEHOLDER.has(aspectRatio) && (
-            <span className={`text-sc-border/80 text-center px-2 ${isFixedSize ? 'text-[9px]' : 'text-xs'}`}>
+            <span className="px-2 text-center text-sm text-ink-muted">
               {placeholderText}
             </span>
           ))}
@@ -117,8 +117,8 @@ function ItemImageInner({
       ) : img}
 
       {isVariantFallback && status === 'loaded' && !isFixedSize && (
-        <div className="absolute bottom-0 inset-x-0 bg-black/70 px-2 py-0.5 text-center">
-          <span className="text-[10px] font-mono text-gray-400 tracking-wide uppercase">Variant image unavailable</span>
+        <div className="absolute inset-x-0 bottom-0 bg-surface-card/90 px-2 py-0.5 text-center">
+          <span className="text-sm text-ink-muted">Variant image unavailable</span>
         </div>
       )}
     </div>

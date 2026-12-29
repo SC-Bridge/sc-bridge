@@ -1,9 +1,10 @@
 import { useNavigate } from 'react-router-dom'
-import { LogIn, LogOut, Settings, Shield, User, UserPlus, Users } from 'lucide-react'
+import { LogIn, LogOut, Moon, Settings, Shield, Sun, User, UserPlus, Users } from 'lucide-react'
 import Menu from '../ui/Menu'
 import Button from '../ui/Button'
 import IconButton from '../ui/IconButton'
 import { useSession, signOut } from '../lib/auth-client'
+import { useThemeChoice } from '../hooks/useTheme'
 
 const ADMIN_ROLES = ['admin', 'super_admin']
 
@@ -15,6 +16,11 @@ export function useAccountItems() {
   const navigate = useNavigate()
   const { data: session } = useSession()
   const user = session?.user ?? null
+  const { theme, setTheme } = useThemeChoice()
+  // One entry that says what it does: the theme you would switch to.
+  const themeItem = theme === 'light'
+    ? { id: 'theme', label: 'Dark theme', icon: Moon, onSelect: () => setTheme('dark') }
+    : { id: 'theme', label: 'Light theme', icon: Sun, onSelect: () => setTheme('light') }
 
   if (!user) {
     return {
@@ -22,6 +28,7 @@ export function useAccountItems() {
       items: [
         { id: 'sign-in', label: 'Sign in', icon: LogIn, onSelect: () => navigate('/login') },
         { id: 'register', label: 'Register', icon: UserPlus, onSelect: () => navigate('/register') },
+        themeItem,
       ],
     }
   }
@@ -32,6 +39,7 @@ export function useAccountItems() {
     { id: 'settings', label: 'Settings', icon: Settings, onSelect: () => navigate('/settings') },
     ADMIN_ROLES.includes(role) && { id: 'admin', label: 'Admin', icon: Shield, onSelect: () => navigate('/admin') },
     role === 'super_admin' && { id: 'users', label: 'Users', icon: Users, onSelect: () => navigate('/users') },
+    themeItem,
     {
       id: 'sign-out',
       label: 'Sign out',

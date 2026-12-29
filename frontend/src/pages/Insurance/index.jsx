@@ -101,11 +101,11 @@ export default function Insurance() {
         <div className="space-y-6">
           <div role="group" aria-label="Insurance" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
             <Pill selected={filters.kind === 'all'} onClick={() => set({ lti: '' })} className="shrink-0">
-              All <span className="text-ink-muted">{rows.length.toLocaleString('en-US')}</span>
+              All <span className="opacity-80">{rows.length.toLocaleString('en-US')}</span>
             </Pill>
             {KINDS.filter((k) => counts[k] > 0).map((k) => (
               <Pill key={k} selected={filters.kind === k} onClick={() => set({ lti: PARAM_FOR_KIND[k] })} className="shrink-0">
-                {PILL_LABEL[k]} <span className="text-ink-muted">{counts[k].toLocaleString('en-US')}</span>
+                {PILL_LABEL[k]} <span className="opacity-80">{counts[k].toLocaleString('en-US')}</span>
               </Pill>
             ))}
           </div>

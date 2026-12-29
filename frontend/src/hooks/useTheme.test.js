@@ -18,6 +18,7 @@ vi.mock('./useAPI', () => ({
 const { default: useTheme, THEMES } = await import('./useTheme')
 
 const BOTH = ['dark', 'light']
+const DARK_ONLY = ['dark']
 const html = () => document.documentElement.getAttribute('data-theme')
 
 function signIn(prefs) {
@@ -37,8 +38,8 @@ beforeEach(() => {
 })
 
 describe('useTheme', () => {
-  it('allows only dark until the switch ships (plan 58)', () => {
-    expect(THEMES).toEqual(['dark'])
+  it('allows dark and light (plan 58)', () => {
+    expect(THEMES).toEqual(['dark', 'light'])
   })
 
   it('matches the boot script allow-list in index.html', () => {
@@ -57,7 +58,7 @@ describe('useTheme', () => {
 
   it('falls back to dark for a stored theme that is not allowed', () => {
     localStorage.setItem('theme', 'light')
-    const { result } = renderHook(() => useTheme())
+    const { result } = renderHook(() => useTheme(DARK_ONLY))
     expect(result.current.theme).toBe('dark')
     expect(html()).toBe('dark')
   })
@@ -79,7 +80,7 @@ describe('useTheme', () => {
 
   it('setTheme ignores a theme that is not allowed', () => {
     signIn({})
-    const { result } = renderHook(() => useTheme())
+    const { result } = renderHook(() => useTheme(DARK_ONLY))
     act(() => result.current.setTheme('light'))
     expect(result.current.theme).toBe('dark')
     expect(html()).toBe('dark')
@@ -113,7 +114,7 @@ describe('useTheme', () => {
 
   it('ignores an account theme that is not allowed', () => {
     signIn({ theme: 'light' })
-    const { result } = renderHook(() => useTheme())
+    const { result } = renderHook(() => useTheme(DARK_ONLY))
     expect(result.current.theme).toBe('dark')
     expect(html()).toBe('dark')
     expect(localStorage.getItem('theme')).toBeNull()

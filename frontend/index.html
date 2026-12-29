@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <!-- Theme boot (UX overhaul plan 04): set data-theme before anything draws, so the first
          frame is already in the player's theme. Anything missing, unknown or unreadable means
-         dark, for players who cannot look at a bright page. Only dark is allowed until every
-         page is rebuilt (plan 58 adds light). Tested by src/themeBoot.test.js. -->
+         dark, for players who cannot look at a bright page. Light is there only for a player who
+         chose it (plan 58). Tested by src/themeBoot.test.js. -->
     <script data-theme-boot>
       (function () {
-        var allowed = ['dark'];
+        var allowed = ['dark', 'light'];
         var theme = 'dark';
         try {
           var stored = localStorage.getItem('theme');
