@@ -21,6 +21,7 @@ import EmptyState from '../ui/EmptyState'
 import ErrorState from '../ui/ErrorState'
 import LoadingState from '../ui/LoadingState'
 import { focusRing } from '../ui/focusRing'
+import { lineUpNumbers } from '../ui/showroomNumbers'
 import SizeLineup from './Ships/SizeLineup'
 import {
   FILTER_KEYS, baseImages, featuredShip, filterAndSort, hasActiveFilters, optionsFor,
@@ -30,6 +31,9 @@ import {
 const PAGE_SIZE = 30
 // The most ships the size line-up draws at once; picking another drops the oldest.
 const MAX_COMPARE = 8
+// A ship's price is its pledge or, for ships not sold for money, its in-game
+// price: one slot, so the tiles and rows line up.
+const SHIP_SLOTS = { alike: [['Pledge', 'In game']], where: 'Ships' }
 
 const SORTS = [
   { value: 'name', label: 'Name' },
@@ -183,14 +187,14 @@ export default function ShipDB() {
           data-view={view}
           className={view === 'tiles' ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'space-y-3'}
         >
-          {shown.map((ship) => {
+          {lineUpNumbers(shown.map((ship) => ({ ship, numbers: shipNumbers(ship) })), SHIP_SLOTS).map(({ ship, numbers }) => {
             const picked = compareSlugs.includes(ship.slug)
             const props = {
               to: linkFor(ship),
               src: shipImage(ship, bases.get(ship.slug)),
               name: ship.name,
               maker: ship.manufacturer_name,
-              numbers: shipNumbers(ship),
+              numbers,
             }
             return (
               <li key={ship.slug} className="relative">

@@ -20,13 +20,18 @@ import { PAGE_SIZE_GRID, PAGE_SIZE_LIST, buildShoppingList, buildSyntheticItem }
 import {
   CATEGORY_NAMES, MAX_COMPARE, SHOW_OPTIONS, SOURCE_OPTIONS, activeFilterCount, categoryCounts,
   dimensionLabel, dimensionOptions, dimensionsFor, featuredItem, filterBuilds, filterItems, hasAnyFilter,
-  makerOptions, rarityOptions, readFilters, setOptions, sortItems, sortOptions,
+  itemNumbers, makerOptions, rarityOptions, readFilters, setOptions, sortItems, sortOptions,
 } from './itemFinder'
+import { lineUpNumbers } from '../../ui/showroomNumbers'
 import CategoryStrip from './CategoryStrip'
 import ItemEntry from './ItemEntry'
 import FeaturedItem from './FeaturedItem'
 import YourCollection from './YourCollection'
 import CompareBar from './CompareBar'
+
+// Items of one category line their numbers up; a list of every category
+// mixes kinds whose numbers differ (a gun's DPS, armour's resistances).
+const ITEM_SLOTS = { groupOf: ({ item }) => effectiveCategory(item), where: 'Items' }
 
 const VIEWS = [
   { value: 'tiles', label: 'Tiles' },
@@ -279,10 +284,11 @@ export default function LootDB() {
           data-view={f.view}
           className={f.view === 'tiles' ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'space-y-3'}
         >
-          {onPage.map((item) => (
+          {lineUpNumbers(onPage.map((item) => ({ item, numbers: itemNumbers(item) })), ITEM_SLOTS).map(({ item, numbers }) => (
             <ItemEntry
               key={item._build ? `build-${item._build.id}` : item.uuid}
               item={item}
+              numbers={numbers}
               view={f.view}
               to={item._build ? buildHref(item._build) : `/loot/${item.uuid}/detail`}
               withCategory={f.category === 'all'}

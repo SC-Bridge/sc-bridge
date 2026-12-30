@@ -12,6 +12,7 @@ import FilterBar from '../../ui/FilterBar'
 import Select from '../../ui/Select'
 import Segmented from '../../ui/Segmented'
 import Tile from '../../ui/Tile'
+import { lineUpNumbers } from '../../ui/showroomNumbers'
 import ListRow from '../../ui/ListRow'
 import Pagination from '../../ui/Pagination'
 import Button from '../../ui/Button'
@@ -90,7 +91,7 @@ function paged(list, page) {
 function Gallery({ label, view, items }) {
   return (
     <ul aria-label={label} data-view={view} className={view === 'tiles' ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'space-y-3'}>
-      {items.map(({ key, ...props }) => (
+      {lineUpNumbers(items, { where: label }).map(({ key, ...props }) => (
         <li key={key}>
           {view === 'tiles' ? <Tile {...props} stage={false} className="h-full" /> : <ListRow {...props} stage={false} />}
         </li>

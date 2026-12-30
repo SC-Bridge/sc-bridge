@@ -10,7 +10,8 @@ import LoadingState from '../../ui/LoadingState'
 import { focusRing } from '../../ui/focusRing'
 import FleetLineup from '../FleetTable/FleetLineup'
 import PublicShipRow from './PublicShipRow'
-import { readView, shipCount, usableShips } from './publicFleetFacts'
+import { readView, shipCount, shipFacts, usableShips } from './publicFleetFacts'
+import { lineUpNumbers } from '../../ui/showroomNumbers'
 
 const VIEWS = [
   { value: 'lineup', label: 'Line-up' },
@@ -107,7 +108,8 @@ function Body({ handle }) {
             <FleetLineup ships={ships} label="The fleet to scale" />
           ) : (
             <ul aria-label="Ships" className="space-y-3">
-              {ships.map((s) => <PublicShipRow key={s.id} ship={s} />)}
+              {lineUpNumbers(ships.map((s) => ({ s, numbers: shipFacts(s) })), { where: 'Shared fleet', max: 5 })
+                .map(({ s, numbers }) => <PublicShipRow key={s.id} ship={s} facts={numbers} />)}
             </ul>
           )}
         </>

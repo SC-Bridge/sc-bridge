@@ -104,6 +104,13 @@ describe('Org profile', () => {
     expect(list.textContent).not.toMatch(/\$|600/)
   })
 
+  it('lines fleet rows up: the same facts in the same cells, a missing one reading None', () => {
+    renderAt('/orgs/nerdz-fleet?view=list')
+    const rows = within(screen.getByRole('list', { name: 'Ships' })).getAllByRole('listitem')
+    const labels = rows.map((li) => [...li.querySelectorAll('dt')].map((dt) => dt.textContent))
+    expect(labels[1]).toEqual(labels[0])
+  })
+
   it('switching view keeps the tab address', () => {
     renderAt('/orgs/nerdz-fleet')
     fireEvent.click(screen.getByRole('radio', { name: 'List' }))

@@ -17,6 +17,10 @@ import Select from '../../ui/Select'
 import Button from '../../ui/Button'
 import LinkList from '../../ui/LinkList'
 import Tile from '../../ui/Tile'
+import { lineUpNumbers } from '../../ui/showroomNumbers'
+
+// Lasers, modules and gadgets each line their numbers up.
+const EQUIPMENT_SLOTS = { groupOf: (t) => t.kind, where: 'Equipment' }
 import Disclosure from '../../ui/Disclosure'
 import DataTable from '../../ui/DataTable'
 import Pagination from '../../ui/Pagination'
@@ -148,7 +152,7 @@ export default function Mining() {
       list = filterEquipment(equipmentRows(data), { ...f, type, size })
       view = (
         <ul aria-label="Equipment" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {list.map(({ key, ...t }) => <li key={key}><Tile className="h-full" {...t} /></li>)}
+          {lineUpNumbers(list, EQUIPMENT_SLOTS).map(({ key, ...t }) => <li key={key}><Tile className="h-full" {...t} /></li>)}
         </ul>
       )
     } else if (id === 'compositions') {

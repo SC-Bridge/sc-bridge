@@ -235,6 +235,52 @@ describe('Tile', () => {
   })
 })
 
+// Cards side by side line their numbers up, whatever the length of the name
+// or note above them: a tile fills its grid cell and its key numbers sit at
+// its foot; in rows each key number is a fixed-width column, right-aligned,
+// so a short value ("128") and a long one ("5,901") end in the same place.
+describe('Key numbers line up across tiles and rows', () => {
+  const ONE = [{ label: 'Items', value: '128' }]
+
+  it('a tile fills its cell and keeps its key numbers at its foot', () => {
+    inRouter(<Tile to="/poi/a" stage={false} name="Floating Islands (Orison)" maker="Named location" note="Finds up to rare" numbers={ONE} />)
+    const link = screen.getByRole('link')
+    expect(link.className).toMatch(/(^|\s)h-full(\s|$)/)
+    expect(link.className).toMatch(/(^|\s)flex-col(\s|$)/)
+    expect(link.querySelector('dl').className).toMatch(/(^|\s)mt-auto(\s|$)/)
+  })
+
+  it('a tile sets its key numbers on a two-column grid, so long and short values wrap the same', () => {
+    inRouter(<Tile to="/ships/a" src={IMG} name="Carrack" numbers={NUMBERS} />)
+    const dl = screen.getByRole('link').querySelector('dl')
+    expect(dl.className).toMatch(/(^|\s)grid(\s|$)/)
+    expect(dl.className).toMatch(/(^|\s)grid-cols-2(\s|$)/)
+  })
+
+  it('in a row each key number is a fixed-width column, right-aligned from sm up', () => {
+    inRouter(<ListRow to="/poi/a" stage={false} name="Battaglia" maker="Named location" numbers={[...ONE, { label: 'Shops', value: '3' }]} />)
+    const cells = screen.getByRole('link').querySelectorAll('dl > div')
+    expect(cells).toHaveLength(2)
+    for (const cell of cells) {
+      expect(cell.className).toMatch(/(^|\s)sm:w-28(\s|$)/)
+      expect(cell.className).toMatch(/(^|\s)sm:items-end(\s|$)/)
+      expect(cell.className).toMatch(/(^|\s)sm:text-right(\s|$)/)
+    }
+    expect(screen.getByRole('link').querySelector('dl').className).toMatch(/(^|\s)sm:ml-auto(\s|$)/)
+  })
+
+  it('a key number value uses figures of one width', () => {
+    inRouter(<ListRow to="/poi/a" stage={false} name="Battaglia" numbers={ONE} />)
+    expect(screen.getByText('128').className).toMatch(/(^|\s)tabular-nums(\s|$)/)
+  })
+
+  it('a row value stays on one line in a column that widens from lg up, so rows keep one height', () => {
+    inRouter(<ListRow to="/poi/a" stage={false} name="Battaglia" numbers={ONE} />)
+    expect(screen.getByText('128').className).toMatch(/(^|\s)whitespace-nowrap(\s|$)/)
+    expect(screen.getByRole('link').querySelector('dl > div').className).toMatch(/(^|\s)lg:w-36(\s|$)/)
+  })
+})
+
 describe('ListRow', () => {
   it('leaves the stage out for things that have no render', () => {
     inRouter(<ListRow to="/poi/Kareah" stage={false} name="Kareah" maker="Named location" />)

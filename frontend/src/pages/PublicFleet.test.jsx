@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import PublicFleet from './PublicFleet'
 
@@ -42,6 +42,26 @@ describe('PublicFleet', () => {
     await waitFor(() => expect(screen.getByText(/JeanLuc/)).toBeInTheDocument())
     expect(screen.getByText('Carrack')).toBeInTheDocument()
     expect(screen.getByText(/Jean-Luc/)).toBeInTheDocument()
+  })
+
+  it('lines ship rows up: the same facts in the same cells, a missing one reading None', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        handle: 'JeanLuc',
+        ships: [
+          { id: 1, vehicle_name: 'Carrack', vehicle_slug: 'carrack', size_label: 'large', production_status: 'flight_ready', paint_name: 'Pyrotechnic' },
+          { id: 2, vehicle_name: 'Arrow', vehicle_slug: 'arrow', size_label: 'small' },
+        ],
+      }),
+    })
+    renderAt('/u/JeanLuc/fleet?view=list')
+    await waitFor(() => expect(screen.getByText('Arrow')).toBeInTheDocument())
+    const labels = (name) => [...screen.getByText(name).closest('li').querySelectorAll('dt')].map((dt) => dt.textContent)
+    expect(labels('Carrack')).toEqual(['Size', 'Status', 'Paint'])
+    expect(labels('Arrow')).toEqual(labels('Carrack'))
+    expect(within(screen.getByText('Arrow').closest('li')).getAllByText('None')).toHaveLength(2)
   })
 
   it('shows 404 message when API returns 404', async () => {

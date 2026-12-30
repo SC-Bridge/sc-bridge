@@ -19,6 +19,7 @@ import EmptyState from '../ui/EmptyState'
 import LoadingState from '../ui/LoadingState'
 import ErrorState from '../ui/ErrorState'
 import Tile from '../ui/Tile'
+import { lineUpNumbers } from '../ui/showroomNumbers'
 import ListRow from '../ui/ListRow'
 import DetailLayout from '../ui/DetailLayout'
 import { renderUrl } from '../lib/renders'
@@ -235,12 +236,12 @@ function KitPanel({ theme, title }) {
       <div className="space-y-3">
         <h3 className="text-sm text-ink-muted">Showroom</h3>
         <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-          {SHIPS.map((ship) => (
+          {lineUpNumbers(SHIPS).map((ship) => (
             <Tile key={ship.slug} to="/ui-kit" src={shipSrc(ship, 512)} name={ship.name} maker={ship.maker} numbers={ship.numbers} />
           ))}
         </div>
         <div className="space-y-2">
-          {SHIPS.map((ship) => (
+          {lineUpNumbers(SHIPS).map((ship) => (
             <ListRow key={ship.slug} to="/ui-kit" src={shipSrc(ship, 512)} name={ship.name} maker={ship.maker} numbers={ship.numbers} />
           ))}
         </div>

@@ -15,8 +15,10 @@ import { blueprintName, blueprintNumbers, blueprintSummary } from './blueprintFa
 // The tile is the link to the blueprint; Compare, Owned, the wishlist and the
 // quality sim sit beside it, not inside it, because a control cannot sit in a
 // link. A saved build links to its quality sim and counts builds made.
+// numbers: the list's lined-up numbers (lineUpNumbers); without them, the
+// blueprint's own.
 export default function BlueprintEntry({
-  bp, view, signedIn, saved = null,
+  bp, numbers, view, signedIn, saved = null,
   compare, onToggleCompare, owned, onToggleOwned, wishlisted, onToggleWishlist, onSetMade, onDeleteBuild,
 }) {
   const name = blueprintName(bp)
@@ -30,7 +32,7 @@ export default function BlueprintEntry({
     name,
     maker: blueprintSummary(bp),
     note: build?.name,
-    numbers: blueprintNumbers(bp, saved?.statsOverride ?? null),
+    numbers: numbers ?? blueprintNumbers(bp, saved?.statsOverride ?? null),
   }
   const twoLines = signedIn && !build
   const room = twoLines ? 'pb-32' : 'pb-20'

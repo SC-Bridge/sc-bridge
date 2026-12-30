@@ -34,10 +34,13 @@ function ShipRow({ s, isPicked, owned, price, remelt, onToggle, onPrice, onRemel
           {owned && <Tag>Owned</Tag>}
           {facts && <span className="text-sm text-ink-muted">{facts}</span>}
         </div>
-        <p className="text-base tabular-nums text-ink">
-          {usd(s.pledge_price_cents)}
-          {s.price_auec ? <span className="text-sm text-ink-muted">, {Number(s.price_auec).toLocaleString('en-US')} aUEC in game</span> : null}
-        </p>
+        {/* Fixed columns from sm up, so every row puts its prices in the same place (the kit's line-up rule). */}
+        <div className="flex flex-wrap items-baseline gap-x-4 tabular-nums sm:flex-nowrap">
+          <p data-column="store" className="text-base text-ink sm:w-24 sm:shrink-0 sm:text-right">{usd(s.pledge_price_cents)}</p>
+          <p data-column="game" className="text-sm text-ink-muted sm:w-52 sm:shrink-0 sm:text-right">
+            {s.price_auec ? `${Number(s.price_auec).toLocaleString('en-US')} aUEC in game` : 'No in-game price'}
+          </p>
+        </div>
       </div>
       {isPicked && (
         <div className="flex flex-wrap items-end gap-3 pb-2">

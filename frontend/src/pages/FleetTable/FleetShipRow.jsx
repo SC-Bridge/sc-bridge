@@ -64,7 +64,9 @@ export default function FleetShipRow({ v, accounts, inOrgs, isMelt, packSize, on
     { label: 'Store price', value: msrp(v).display && <PrivacyMask placeholder="$•••" value={msrp(v).numeric}>{msrp(v).display}</PrivacyMask> },
     { label: 'Status', value: statusLabel(v.production_status) },
     { label: 'Insurance', value: insuranceLabel(v) },
-  ].filter((f) => f.value)
+    // Every ship shows every fact in the same cell, so the rows line up (the
+    // kit's line-up rule); a fact the ship lacks says so.
+  ].map((f) => (f.value ? f : { ...f, value: 'Not known' }))
 
   const loadoutTo = isLoaner
     ? `/loadout/${v.vehicle_slug}?loaner_vehicle_id=${v.vehicle_id}&account=${v.rsi_account_id}`

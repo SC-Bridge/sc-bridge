@@ -87,6 +87,22 @@ describe('Insurance', () => {
     expect(within(pisces).getByText('Gift')).toBeInTheDocument()
   })
 
+  it('lines rows up: cover, cost and pledge date sit in fixed columns, a missing one saying so', () => {
+    renderAt()
+    const columns = (name) => [...screen.getByRole('heading', { level: 3, name }).closest('li').querySelectorAll('[data-column]')]
+    const carrack = columns('Carrack')
+    expect(carrack.map((c) => c.dataset.column)).toEqual(['cover', 'cost', 'date'])
+    for (const c of carrack) {
+      expect(c.className).toMatch(/(^|\s)sm:w-\S+(\s|$)/)
+      expect(c.className).toMatch(/(^|\s)sm:text-right(\s|$)/)
+    }
+    // The warbond tag sits by the name, not in a column, so it moves nothing.
+    const arrow = screen.getByRole('heading', { level: 3, name: 'Arrow' }).closest('li')
+    expect(within(arrow).getByText('Warbond').closest('[data-column]')).toBeNull()
+    const cutlass = columns('Cutlass Black')
+    expect(cutlass.map((c) => c.textContent)).toEqual(['Not known', 'Cost not known', 'Pledge date not known'])
+  })
+
   it('links a ship to its page, and leaves a ship with no page unlinked', () => {
     renderAt()
     expect(screen.getByRole('link', { name: 'Carrack' })).toHaveAttribute('href', '/ships/carrack')

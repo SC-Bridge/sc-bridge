@@ -11,8 +11,10 @@ import { itemName, itemNumbers, itemSummary, sourcesNote } from './itemFinder'
 // The tile is the link to the item's detail page; Compare, wishlist and the
 // collected count sit beside it, not inside it, because a control cannot sit
 // in a link. A saved build links to its build panel and counts builds made.
+// numbers: the list's lined-up numbers (lineUpNumbers); without them, the
+// item's own.
 export default function ItemEntry({
-  item, view, to, withCategory, crafted = 0, signedIn,
+  item, numbers, view, to, withCategory, crafted = 0, signedIn,
   compare, onToggleCompare, wishlisted, onToggleWishlist, collected = 0, onSetCollected, onSetMade,
 }) {
   const build = item._build || null
@@ -23,7 +25,7 @@ export default function ItemEntry({
     name,
     maker: itemSummary(item, { withCategory, crafted }),
     note: sourcesNote(item),
-    numbers: itemNumbers(item),
+    numbers: numbers ?? itemNumbers(item),
   }
   // Room under the facts for the controls: one line for Compare (or a
   // build's Made count), two once the wishlist and Collected count join it.

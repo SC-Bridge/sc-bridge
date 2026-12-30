@@ -106,12 +106,13 @@ function Detail({ r, d, decisions, onDecide }) {
 }
 
 /** A short fact on the card: label and value, left out when there's no value. */
+// Every card shows every fact in the same grid cell, so the cards line up (the
+// kit's line-up rule); a fact the pledge lacks reads None.
 function Fact({ label, children }) {
-  if (!children) return null
   return (
-    <div className="flex gap-1">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="text-ink">{children}</dd>
+    <div className="flex min-w-0 gap-1">
+      <dt className="shrink-0 text-ink-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-ink">{children || 'None'}</dd>
     </div>
   )
 }
@@ -152,7 +153,7 @@ export default function PledgeCard({ r, d, decisions, onDecide, isOpen, onToggle
             </div>
             <p className="text-base font-semibold tabular-nums text-ink">{r.meltable ? `Melts for ${usd(r.value)}` : 'Can’t be melted'}</p>
           </div>
-          <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <dl className="grid grid-cols-1 gap-x-5 gap-y-1 text-sm sm:grid-cols-2 xl:grid-cols-4">
             <Fact label="Role">{roleOf(r)}</Fact>
             <Fact label="Type">{r.cat}</Fact>
             <Fact label="Insurance">{r.cat === 'Ship' || r.ins.tier !== 'none' ? r.ins.label : null}</Fact>

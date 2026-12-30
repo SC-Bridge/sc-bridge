@@ -9,6 +9,7 @@ import ErrorState from '../../ui/ErrorState'
 import LoadingState from '../../ui/LoadingState'
 import LinkButton from '../../ui/LinkButton'
 import { focusRing } from '../../ui/focusRing'
+import { lineUpNumbers } from '../../ui/showroomNumbers'
 import FleetLineup from '../FleetTable/FleetLineup'
 import { fleetFacts, foldedFleet, plural, readView, usableShips } from './orgProfileFacts'
 
@@ -20,10 +21,11 @@ const VIEWS = [
   { value: 'list', label: 'List' },
 ]
 
-function FleetRow({ row, canManage }) {
+// facts: the list's lined-up facts (lineUpNumbers), so every row puts each
+// fact in the same cell.
+function FleetRow({ row, facts }) {
   const s = row.ship
   const src = renderUrl(s.render, 512) || s.image_url
-  const facts = fleetFacts(row, canManage)
   return (
     <li className="flex flex-wrap items-start gap-4 rounded-2xl border border-line bg-surface-card p-4">
       {src
@@ -90,7 +92,8 @@ export default function OrgFleet({ slug, orgName, canManage }) {
         <FleetLineup ships={ships} label={`${orgName}'s fleet to scale`} />
       ) : (
         <ul aria-label="Ships" className="space-y-3">
-          {rows.map((r) => <FleetRow key={r.key} row={r} canManage={canManage} />)}
+          {lineUpNumbers(rows.map((r) => ({ r, numbers: fleetFacts(r, canManage) })), { where: 'Org fleet' })
+            .map(({ r, numbers }) => <FleetRow key={r.key} row={r} facts={numbers} />)}
         </ul>
       )}
     </div>

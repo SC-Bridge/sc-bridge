@@ -90,6 +90,31 @@ describe('HangarCleanup page', () => {
     expect(screen.getByLabelText('Current store credit').value).toBe('77.95')
   })
 
+  it('lines pledge cards up: the same facts in the same grid cells, a missing one reading None', () => {
+    renderPage()
+    const ledger = screen.getByRole('region', { name: 'Ledger' })
+    const cards = [...ledger.querySelectorAll('li[id^="hc-row-"]')]
+    expect(cards.length).toBe(2)
+    for (const card of cards) {
+      const dl = card.querySelector('dl')
+      expect(dl.className).toMatch(/(^|\s)grid(\s|$)/)
+      expect([...dl.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Role', 'Type', 'Insurance', 'CCU’d from'])
+    }
+    const paintCard = cards.find((c) => within(c).queryByText('Fury - 7 Paint Pack'))
+    expect(within(paintCard.querySelector('dl')).getAllByText('None').length).toBeGreaterThan(0)
+  })
+
+  it('lines buy-list rows up: the store and in-game prices sit in fixed columns', () => {
+    renderPage()
+    const row = screen.getByLabelText('Buy Anvil Carrack').closest('li')
+    const cols = [...row.querySelectorAll('[data-column]')]
+    expect(cols.map((c) => c.dataset.column)).toEqual(['store', 'game'])
+    for (const c of cols) {
+      expect(c.className).toMatch(/(^|\s)sm:w-\S+(\s|$)/)
+      expect(c.className).toMatch(/(^|\s)sm:text-right(\s|$)/)
+    }
+  })
+
   it('saves a decision to the account and counts it as a planned melt', async () => {
     renderPage()
     fireEvent.change(screen.getByLabelText('Decision for Fury - 7 Paint Pack'), { target: { value: 'melt' } })

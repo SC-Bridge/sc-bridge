@@ -6,9 +6,10 @@ import { shipFacts } from './publicFleetFacts'
 
 // One ship in the shared fleet's list: picture, name linked to its page, the
 // name its owner gave it, and the facts in words. No prices or values.
-export default function PublicShipRow({ ship }) {
+// facts: the list's lined-up facts (lineUpNumbers); without them, the ship's own.
+export default function PublicShipRow({ ship, facts: given }) {
   const src = renderUrl(ship.render, 512) || ship.paint_image_url_medium || ship.paint_image_url || ship.image_url
-  const facts = shipFacts(ship)
+  const facts = given ?? shipFacts(ship)
   return (
     <li className="flex flex-wrap items-start gap-4 rounded-2xl border border-line bg-surface-card p-4">
       {src

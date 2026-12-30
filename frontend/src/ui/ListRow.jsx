@@ -6,7 +6,8 @@ import { firstKeyNumbers } from './showroomNumbers'
 
 // The same facts as a Tile in one row: a small render, name, maker and note, then
 // the key numbers (they drop under the name when the row is too narrow to
-// hold both). The whole row is
+// hold both). Each number is a fixed-width column at the row's right end, so
+// rows stacked one above another line their numbers up. The whole row is
 // the link. stage={false} leaves the render out (see Tile).
 export default function ListRow({ to, src, name, maker, note, numbers = [], stage = true, className = '' }) {
   return (
@@ -21,7 +22,7 @@ export default function ListRow({ to, src, name, maker, note, numbers = [], stag
         {note && <p className="truncate text-sm text-ink-muted">{note}</p>}
       </div>
       {numbers.length > 0 && (
-        <KeyNumbers items={firstKeyNumbers(numbers, 'ListRow')} className="w-full sm:w-auto sm:flex-nowrap" />
+        <KeyNumbers items={firstKeyNumbers(numbers, 'ListRow')} layout="columns" className="w-full sm:ml-auto sm:w-auto sm:flex-nowrap" />
       )}
     </Link>
   )
