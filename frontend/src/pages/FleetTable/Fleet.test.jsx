@@ -55,6 +55,17 @@ describe('Fleet page', () => {
     Object.assign(api, { fleet: [carrack, arrow], loaners: [], loading: false, error: null, refetch: vi.fn(), sync: null })
   })
 
+  it('lines ships up: every row has the same facts in the same places, a missing one saying so', () => {
+    renderAt()
+    const list = screen.getByRole('list', { name: 'Your ships' })
+    const rows = within(list).getAllByRole('heading', { level: 3 }).map((h) => h.closest('li'))
+    const labels = rows.map((li) => [...li.querySelectorAll('dl dt')].map((dt) => dt.textContent))
+    expect(labels[0]).toEqual(['Size', 'Role', 'Value', 'Store price', 'Status', 'Insurance'])
+    expect(labels[1]).toEqual(labels[0])
+    const arrowRow = rows.find((li) => within(li).queryByRole('link', { name: 'Arrow' }))
+    expect(within(arrowRow).getAllByText('Not known').length).toBeGreaterThan(0)
+  })
+
   it('opens as the list, each ship linking to its page', () => {
     renderAt()
     expect(screen.getByRole('heading', { level: 1, name: 'Fleet' })).toBeInTheDocument()

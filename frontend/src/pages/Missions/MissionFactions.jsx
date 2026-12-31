@@ -3,6 +3,7 @@
 // its page. givers: the useMissionGivers() result.
 import SearchField from '../../ui/SearchField'
 import Tile from '../../ui/Tile'
+import { lineUpNumbers } from '../../ui/showroomNumbers'
 import LoadingState from '../../ui/LoadingState'
 import ErrorState from '../../ui/ErrorState'
 import EmptyState from '../../ui/EmptyState'
@@ -14,7 +15,7 @@ function Gallery({ title, tiles }) {
     <section className="space-y-3">
       <h3 className="text-lg font-semibold text-ink">{title}</h3>
       <ul aria-label={title} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {tiles.map(({ key, ...t }) => (
+        {lineUpNumbers(tiles, { where: title }).map(({ key, ...t }) => (
           <li key={key}><Tile stage={false} className="h-full" {...t} /></li>
         ))}
       </ul>

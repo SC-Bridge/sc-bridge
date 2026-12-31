@@ -338,6 +338,12 @@ The rock calculator (`/mining?tab=calculator`) is rebuilt on the Showroom kit in
 - Gone: `shell/LegacyPage.jsx`, `frontend/themes/`, the old `:root` palette in `tokens.css`, the `sc-*` Tailwind colours, the old component classes in `index.css` (`.panel`, `.btn-*`, `.badge-*`, `.stat-*` …), unused animations, and the unused old components (`components/EmptyState`, `ErrorState`, `PageHeader`, `ShipImage`, `ShipDetailPanel` and others; the kit's `ui/` ones are what pages use), `lib/theme.js`, and the old colour tables in `Mining/miningUtils`, `Crafting/craftingUtils`, `lib/missionConstants` and `Loadout/loadoutHelpers`
 - Scrollbars, the default focus ring, the skip link and the body background use the theme tokens (Gavin's call)
 
+**Cards in a list line up** (Gavin's rule, after plan 59: a number that moves from card to card "makes and breaks a UX"). Every card in a list shows the same numbers or facts in the same order, in fixed places, and one a card lacks keeps its place and reads "None" (Gavin's call), or says what is not known ("Cost not known") where the value is unknown rather than absent:
+- `ui/showroomNumbers.js` `lineUpNumbers(items, { alike, groupOf, max })` fills each card's `numbers` to the list's slots. `alike` puts labels that stand for one another in one slot (a ship's Pledge or In game price); `groupOf` lines up each kind on its own in a list that mixes kinds (Item Finder, blueprints, mining equipment). Builders (`shipNumbers`, `itemNumbers` …) still leave a missing number out; the list lines them up just before rendering
+- `ui/Tile` fills its grid cell and keeps its key numbers at its foot on a two-column grid (`KeyNumbers layout="grid"`); `ui/ListRow` makes each number a fixed-width column, right-aligned from sm up (`layout="columns"`). Values use tabular figures
+- `ui/lineUpRule.test.js` fails when a page renders `Tile` or `ListRow` without calling `lineUpNumbers`, unless it is named there with its reason (its cards carry no numbers, or it is one entry whose list passes the numbers in)
+- Hand-built rows follow the same rule, each with its own test: Insurance (cover, cost, pledge date columns; Warbond sits by the name), Fleet (six facts, "Not known"), Hangar cleanup (pledge card facts grid, buy list price columns), shared fleet and org fleet (lined up with `lineUpNumbers`), and `POI/ItemRows` (shop stock and loot values)
+
 ## Cron Jobs (wrangler.toml)
 
 | Schedule | Task |

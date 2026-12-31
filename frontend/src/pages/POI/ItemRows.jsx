@@ -3,17 +3,22 @@
 // Sell, or the chance to find it). Used by a shop's stock and a location's
 // loot (UX overhaul plans 29 and 30).
 // rows: [{ key, name, to?, render?, detail?, values: [{ label, value }] }].
-// A value that is missing is left out. The name keeps at least 12rem, so on
-// a phone the values wrap under it instead of squeezing it.
+// Rows line up (the kit's line-up rule): every row shows the same values in
+// the same order, each a fixed-width column right-aligned from sm up, and a
+// missing value keeps its column and reads None. The name keeps at least
+// 12rem, so on a phone the values wrap under it instead of squeezing it.
 import { Link } from 'react-router-dom'
 import ItemImage from '../../components/ItemImage'
 import { focusRing } from '../../ui/focusRing'
+import { lineUpNumbers } from '../../ui/showroomNumbers'
+
+const present = (v) => v.value != null && v.value !== ''
 
 export default function ItemRows({ label, rows }) {
+  const lined = lineUpNumbers(rows.map((item) => ({ item, numbers: (item.values || []).filter(present) })), { where: label })
   return (
     <ul aria-label={label} className="divide-y divide-line">
-      {rows.map((item) => {
-        const values = (item.values || []).filter((v) => v.value != null && v.value !== '')
+      {lined.map(({ item, numbers: values }) => {
         const body = (
           <>
             <span className="block w-16 shrink-0">
@@ -35,7 +40,7 @@ export default function ItemRows({ label, rows }) {
             {values.length > 0 && (
               <dl className="flex gap-6 pl-[4.75rem] sm:pl-0 sm:text-right">
                 {values.map((v) => (
-                  <div key={v.label} className="flex flex-col-reverse">
+                  <div key={v.label} className="flex flex-col-reverse sm:w-28 sm:items-end">
                     <dt className="text-sm text-ink-muted">{v.label}</dt>
                     <dd className="text-base font-semibold tabular-nums text-ink">{v.value}</dd>
                   </div>

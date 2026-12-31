@@ -19,9 +19,13 @@ import BlueprintEntry from './BlueprintEntry'
 import BlueprintCompare from './BlueprintCompare'
 import { SUB_FILTERS } from './v2/blueprintCategory'
 import {
-  CATEGORIES, categoryLabel, categoryOf, matchBlueprints, readCategory, readListFilters,
+  CATEGORIES, blueprintNumbers, categoryLabel, categoryOf, matchBlueprints, readCategory, readListFilters,
   savedBuildEntries, subFilterOptions,
 } from './blueprintFacts'
+import { lineUpNumbers } from '../../ui/showroomNumbers'
+
+// Blueprints of one category line their numbers up (a list can mix kinds).
+const BLUEPRINT_SLOTS = { groupOf: ({ bp }) => categoryOf(bp), where: 'Blueprints' }
 
 // Crafting's blueprint list (UX overhaul plan 24): the five categories as a
 // strip, one FilterBar, tiles or rows, compare, and for a signed-in player
@@ -240,10 +244,11 @@ export default function Blueprints() {
             data-view={view}
             className={view === 'tiles' ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'space-y-3'}
           >
-            {onPage.map(({ key, bp, saved }) => (
+            {lineUpNumbers(onPage.map((e) => ({ ...e, numbers: blueprintNumbers(e.bp, e.saved?.statsOverride ?? null) })), BLUEPRINT_SLOTS).map(({ key, bp, saved, numbers }) => (
               <BlueprintEntry
                 key={key}
                 bp={bp}
+                numbers={numbers}
                 view={view}
                 signedIn={signedIn}
                 saved={saved}
